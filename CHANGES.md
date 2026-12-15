@@ -6,6 +6,9 @@ The "### For sessions" subsection under a date is what changed for the sessions 
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
 ## 2026-12-15
+- A direction's board in Clean no longer blinks under a still mouse while the hub works: the board was drawn anew about once a
+  second and every card with it, so the card under the mouse lost its hover colour and faded it in again. A card that did not
+  change now stays as it is, and a changed one is rebuilt. Reload the page after the update, no restart needed — thanks: @eniwito (PR #196)
 - The page in Chrome on Android: the keyboard no longer pushes the chat's header and the top of the feed off the screen.
   The page now shrinks above the keyboard, so the header stays, the feed keeps its last message in view and the input
   sits right on the keyboard. Desktop browsers, Safari and the phone app look as before. Reload the page, no restart
