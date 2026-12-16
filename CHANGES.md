@@ -26,6 +26,12 @@ attaches to each session's next message only what it has not seen yet; the page 
 - iPhone app: a file downloaded from Files (the sheet over the hub's page) now opens the share sheet ("Save to Files",
   AirDrop, another app). Before, nothing appeared and the downloaded copy stayed in the app's storage. Comes with the
   next app build.
+- Settings, Plugins: the "Hide" button on the green notice after a plugin update and the "Update all" button no longer
+  blink under a still mouse while the hub works. The tab was put into a new container about once a second, and the "Update
+  all" button was built again with it, so the button under the mouse lost its hover colour and faded it in again. The
+  tab now stays in its own container, and the bands above the list change only when their text changes. Other tabs of
+  Settings that keep their state (Main, Secrets, External hubs, Look) stay in their container too. Reload the page after
+  the update, no restart needed — thanks: @eniwito (PR #209)
 
 ## 2026-12-15
 - The page in Chrome on Android: the keyboard no longer pushes the chat's header and the top of the feed off the screen.
