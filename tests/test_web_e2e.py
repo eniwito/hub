@@ -8579,6 +8579,64 @@ class PageInChrome(test_web.WebTest):
         self.assertEqual(got[5]["eval"]["n"], 1)               # the mark is in place
         self.assertIsNone(got[6]["eval"])                      # no button while the end of the feed is shown
 
+    FEED_END = ("(() => { const f = document.querySelector('main .feed'), b = document.querySelector('main > .jumpnew'); "
+                "const a = [...f.querySelectorAll('.row.newdiv ~ [data-news]')].pop(); "
+                "return {gap: Math.round(f.scrollHeight - f.scrollTop - f.clientHeight), pinned: !!f.__pinned, "
+                "answer: a ? Math.round(a.getBoundingClientRect().top - f.getBoundingClientRect().top) : null, "
+                "btn: b && {label: b.querySelector('.l').innerText, count: b.querySelector('.n').hidden ? null : b.querySelector('.n').innerText, "
+                "aria: b.getAttribute('aria-label'), "
+                "icon: b.querySelector('svg.icon use')?.getAttribute('href')}}; })()")
+
+    def test_the_jump_button_of_a_session_that_still_works_takes_two_presses_to_the_end(self):
+        self.jump_in_a_working_session("")
+
+    def test_the_jump_button_of_a_working_session_takes_two_presses_in_a_page_without_scroll_anchoring(self):
+        self.jump_in_a_working_session(self.SAFARI)   # Safari: the page keeps the place itself, the two presses must hold as well
+
+    def jump_in_a_working_session(self, init):
+        # the last new answer is short, but the steps of the turn that is going on follow it: from the answer to the end of the feed
+        # there is more than a window. The first press brings the answer to the top of the window (so the reader sees what the button
+        # counted) and the button stays, now saying "To the end"; the second press goes to the very end, the feed follows the new rows
+        self.unread_session(more=2)
+        self.ev("turn.started", "a", marker="work-1")
+        for i in range(60):
+            self.tool("a", f"work-{i}", f"work-step-{i}")
+        self.five_am()
+        self.settle()
+        press = {"eval": "document.querySelector('main > .jumpnew').click(), 1"}
+        fe = "(" + self.FEED_END + ")"
+        label = lambda text: f"{fe}.btn?.label === '{text}'"
+        # every wait is for the state itself, not for a time: the page at the mark with the button, the answer at the top, the end
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": init}, {"wait": "New result about the beacon", "ms": 15000},
+                        {"until": f"{label('Latest')} && {fe}.gap > 100", "ms": 8000}, {"eval": self.FEED_END},
+                        press, {"until": f"{label('To the end')} && 0 <= {fe}.answer && {fe}.answer < 40", "ms": 8000}, {"eval": self.FEED_END})
+        before, first = got[3]["eval"], got[6]["eval"]
+        self.tool("a", "snap-1", "snap-step")   # a snapshot with a new row: the feed is redrawn once more, the button must stay as it is
+        got = self.page({"until": "document.querySelector('main .feed').innerText.includes('snap-step')", "ms": 8000}, {"eval": self.FEED_END},
+                        press, {"until": f"{fe}.gap < 5 && !{fe}.btn", "ms": 8000}, {"eval": self.FEED_END})
+        later, second = got[1]["eval"], got[4]["eval"]
+        self.assertGreater(before["gap"], 100)                   # opened at the mark, the steps are below
+        self.assertEqual(before["btn"]["label"], "Latest")
+        self.assertEqual(before["btn"]["count"], "3")
+        for seen in (first, later):                              # the first press: the answer at the top, the button stays
+            self.assertTrue(0 <= seen["answer"] < 40, seen)
+            self.assertGreater(seen["gap"], 100, seen)
+            self.assertIsNotNone(seen["btn"], "the button went away after the first press")
+            self.assertIsNone(seen["btn"]["count"])              # without a number
+            self.assertEqual(seen["btn"]["label"], "To the end")
+            self.assertEqual(seen["btn"]["aria"], "To the end")
+            self.assertTrue(seen["btn"]["icon"].endswith("i-end"), seen)
+        self.assertLess(second["gap"], 5, second)                # the second press: the very end of the feed, pinned
+        self.assertTrue(second["pinned"], second)
+        self.assertIsNone(second["btn"], "the button stayed at the end of the feed")
+        for i in range(5):                                       # the session works on: rows come, the feed follows the end
+            self.tool("a", f"later-{i}", f"later-step-{i}")
+        got = self.page({"until": f"document.querySelector('main .feed').innerText.includes('later-step-4') && {fe}.gap < 5", "ms": 8000},
+                        {"eval": self.FEED_END})
+        self.assertLess(got[1]["eval"]["gap"], 5, got[1])
+        self.assertTrue(got[1]["eval"]["pinned"], got[1])
+        self.assertIsNone(got[1]["eval"]["btn"])
+
     AT_END_SAID = "A new result about the beacon"
 
     def test_with_open_at_end_a_session_with_news_opens_at_the_bottom_and_is_marked_read(self):
@@ -9421,12 +9479,13 @@ class PageInChrome(test_web.WebTest):
         self.assertTrue(place[1])
         self.assertTrue(0 <= place[0] <= 40, place)            # the reply byline is at the top of the window
         self.assertGreater(place[2], 100)                      # and not at the end: the reply is longer than the window
-        self.assertIsNone(gone)                                # arrived — no button
+        self.assertEqual((gone["label"], gone["count"]), ("To the end", None))   # arrived at the start: the button stays and leads to the end
         self.ev("turn.started", "a", marker="auto-n")
         self.ev("session.said", "a", text="Fresh result about the beacon")
         self.ev("turn.result", "a", text="Fresh result about the beacon", is_error=False)
         got = self.page({"until": "!!document.querySelector('main > .jumpnew')", "ms": 8000}, {"sleep": 300},
                         {"eval": self.JUMP}, {"eval": self.DIVIDER})
+        self.assertEqual(got[2]["eval"]["label"], "Latest")    # new news: the button is the first one again
         self.assertEqual(got[2]["eval"]["count"], "1")         # the counter is only what came while reading
         self.assertEqual(got[2]["eval"]["live"], "New: 1")
         self.assertEqual(got[3]["eval"]["tag"], "New 4")   # the mark is at the old boundary, the number grew
