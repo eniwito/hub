@@ -6,6 +6,10 @@ The "### For sessions" subsection under a date is what changed for the sessions 
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
 ## 2026-12-17
+- The session list on the left no longer slides by itself while you read it. When a session above the visible part
+  changed (a task finished and went to "Asleep or failed", a row came or left), everything below moved by that row's
+  height at every update, about once a second; now the row at the top edge stays where it was. Works in Clean and
+  Classic, and in browsers without scroll anchoring (Safari). Reload the page, no restart needed — thanks: @eniwito (PR #210)
 - "Files" now has a visible way out: × at the right of its header (on a phone, "←" before the title), or Esc. Each
   goes back to the chat or list you opened "Files" from. A file's line no longer breaks off where the agent named a
   path ("the draft is in"): a path inside the words now shows as the file's name ("the draft is in draft.md"); older
