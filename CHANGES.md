@@ -15,6 +15,11 @@ attaches to each session's next message only what it has not seen yet; the page 
   ones already shown. On Linux and Windows picture tiles now come as small copies made by the ffmpeg voice already
   uses (four times less to load on a phone); without ffmpeg the pictures come whole, as before. Reload the page;
   the rest needs `hub restart web`
+- Settings → General → Phone: a paired iPhone is named by its model ("iPhone 17"), not by the id it sends ("iPhone18,3",
+  which read as an iOS version), and the line under the name has no repeats: "iOS 27.2.1 · paired …". iOS names every
+  iPhone just "iPhone", so that name gives way to the model's; a name of your own ("Work phone") stays and the model
+  goes beside it. The same words are in the Telegram messages, the "Phone paired" notice and `hub remote connect`.
+  Reload the page; the rest needs `hub restart web telegram`
 
 ## 2026-12-16
 - A message no longer arrives twice when the hub's core stops at a bad moment (a crash, a power cut, a restart while
