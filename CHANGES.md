@@ -6,6 +6,9 @@ The "### For sessions" subsection under a date is what changed for the sessions 
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
 ## 2026-12-18
+- Clean: on the queue strip above the field, the grey plate under the mouse on "Now", "Send now" and "Undo" has air at the
+  sides, as above and below it; before, it ended at the word. The air is there all the time, so nothing in the row moves
+  when the mouse comes. Reload the page; no setting is needed
 - When a session writes to its own executor with `hub send --about`, the hub refuses a wrong task number before
   sending and suggests numbers to try. The sender can correct the number and get the report without overwriting
   a different task's reply. This also works for tasks still in progress or waiting for the owner. For a closed task
