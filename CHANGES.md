@@ -6,6 +6,8 @@ The "### For sessions" subsection under a date is what changed for the sessions 
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
 ## 2026-12-18
+- In the Clean theme the icon on a direction's tile in the feed stands in the middle of the tile. It sat 3 px too high
+  when the direction's emoji (🛡, for one) has no picture in the theme. Nothing to enable; the page picks it up on reload.
 - When a session writes to its own executor with `hub send --about`, the hub refuses a wrong task number before
   sending and suggests numbers to try. The sender can correct the number and get the report without overwriting
   a different task's reply. This also works for tasks still in progress or waiting for the owner. For a closed task
