@@ -174,6 +174,46 @@ if os.name != "nt":
                  '-i) cat >/dev/null;;\nesac\n'
                  'echo "security: A default keychain could not be found (hub tests)." >&2\nexit 50\n')
     os.chmod(os.path.join(_bin, "security"), 0o755)
+    # ...and the vault key of the macOS code (platforms/posix.py secret_key) does not go to the system `security` by its
+    # absolute path, which the stand-in above never sees: a vault of a test (tests.test_bussecret, test_busfiles, …) wrote
+    # its key into the owner's login Keychain, and the window «A keychain cannot be found» came up again (2026-12-22).
+    # HUB_TEST_SECURITY names a keychain of the run's own: a file per item in the run's folder, the three commands the
+    # code uses (a lookup, `-i` with an add, a removal; 44 is «no such item»)
+    _vault = os.path.join(_RUN, "keychain")
+    os.makedirs(_vault)
+    with open(os.path.join(_bin, "security_vault.py"), "w") as _f:
+        _f.write('import os, shlex, sys\n'
+                 'def run(words):\n'
+                 '    opts = {w: words[i + 1] for i, w in enumerate(words[:-1]) if w in ("-s", "-a", "-w")}\n'
+                 '    path = os.path.join(%r, "-".join(opts.get(k, "") for k in ("-s", "-a")))\n'
+                 '    if words[0] == "add-generic-password":\n'
+                 '        open(path, "w").write(opts["-w"])\n'
+                 '    elif words[0] == "find-generic-password" and os.path.exists(path):\n'
+                 '        print(open(path).read())\n'
+                 '    elif words[0] == "delete-generic-password" and os.path.exists(path):\n'
+                 '        os.unlink(path)\n'
+                 '    else:\n'
+                 '        return 44\n'
+                 '    return 0\n'
+                 'args = sys.argv[1:]\n'
+                 'lines = [shlex.split(l) for l in sys.stdin.read().splitlines() if l.strip()] if args[:1] == ["-i"] else [args]\n'
+                 'sys.exit(max(run(w) for w in lines))\n' % _vault)
+    with open(os.path.join(_bin, "security-vault"), "w") as _f:
+        _f.write('#!/bin/sh\nexec %s %s "$@"\n' % (shlex.quote(sys.executable),
+                                                  shlex.quote(os.path.join(_bin, "security_vault.py"))))
+    os.chmod(os.path.join(_bin, "security-vault"), 0o755)
+    os.environ["HUB_TEST_SECURITY"] = os.path.join(_bin, "security-vault")
+    # ...and nothing in the run starts the system `security` by its path: the guard stops it where it is started
+    # (a subprocess of the run takes the variable above, not this guard)
+    import subprocess as _subprocess
+    _popen_init = _subprocess.Popen.__init__
+
+    def _no_system_security(self, args, *a, **kw):
+        first = args if isinstance(args, (str, bytes, os.PathLike)) else (args[0] if args else "")
+        if "/usr/bin/security" in os.fsdecode(first):
+            raise AssertionError("a test started the system `security`: the Keychain of the machine is not the tests' to touch")
+        _popen_init(self, args, *a, **kw)
+    _subprocess.Popen.__init__ = _no_system_security
     # ...and `python3` from PATH — the fakes (Chrome, MCP, claude) and tools/publish.sh start it by their `#!` line — is the
     # run's interpreter: the shim of a version manager (mise, asdf) finds its version through the profile, and the run's home
     # below has none (a full run with such a shim: test_publish and test_browser red)

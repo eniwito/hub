@@ -1571,6 +1571,17 @@ SECRET_SERVICE = "hub-core-secrets"   # the macOS Keychain item's service; its a
 SECRET_KEY_FILE = "secrets.key"       # Linux: the key in the settings folder, never in the state folder
 
 
+def _security():
+    """The macOS `security` tool: always the system one, by its absolute path, so that neither PATH nor a variable of the
+    hub's environment can replace it (the vault key goes to it). Only a test run names its own (tests/__init__.py): the
+    variable counts only for a tool in `bin` of a run's folder, one that holds the run's `pid` marker."""
+    tool = os.environ.get("HUB_TEST_SECURITY") or ""
+    run = os.path.dirname(os.path.dirname(tool))
+    if tool and os.path.basename(run).startswith("hub-core-tests-run-") and os.path.isfile(os.path.join(run, "pid")):
+        return tool
+    return "/usr/bin/security"
+
+
 def secret_key_file(folder, platform=sys.platform):
     """The file the vault key lives in, or None where the OS keeps it (macOS: the login Keychain)."""
     return None if platform == "darwin" else os.path.join(folder, SECRET_KEY_FILE)
@@ -1584,7 +1595,7 @@ def secret_key(account, folder, create=False, platform=sys.platform, run=None, v
     vault's key from another machine) instead of a random one; never written over another key that is there."""
     run = run or subprocess.run
     if platform == "darwin":
-        got = run(["/usr/bin/security", "find-generic-password", "-s", SECRET_SERVICE, "-a", account, "-w"],
+        got = run([_security(), "find-generic-password", "-s", SECRET_SERVICE, "-a", account, "-w"],
                   capture_output=True, text=True, timeout=30)
         if got.returncode == 0:
             return _key_from_hex(got.stdout.strip())
@@ -1593,7 +1604,7 @@ def secret_key(account, folder, create=False, platform=sys.platform, run=None, v
         if not create:
             return None
         key = _new_key(value)
-        made = run(["/usr/bin/security", "-i"], input=f"add-generic-password -U -s {SECRET_SERVICE} -a {account} "
+        made = run([_security(), "-i"], input=f"add-generic-password -U -s {SECRET_SERVICE} -a {account} "
                    f"-w {key.hex()}\n", capture_output=True, text=True, timeout=30)
         # `security -i` may exit 0 for a command that failed inside it: the key counts only once it reads back
         if made.returncode != 0 or secret_key(account, folder, False, platform, run) != key:
@@ -1636,7 +1647,7 @@ def drop_secret_key(account, folder, platform=sys.platform, run=None):
     the key file. -> whether there was one."""
     run = run or subprocess.run
     if platform == "darwin":
-        got = run(["/usr/bin/security", "delete-generic-password", "-s", SECRET_SERVICE, "-a", account],
+        got = run([_security(), "delete-generic-password", "-s", SECRET_SERVICE, "-a", account],
                   capture_output=True, text=True, timeout=30)
         if got.returncode not in (0, 44):
             raise OSError(f"security delete-generic-password: exit {got.returncode}")

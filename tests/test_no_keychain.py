@@ -9,6 +9,9 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
+
+import platforms
 
 
 @unittest.skipIf(os.name == "nt", "Windows: no `security`, Claude Code keeps sign-ins in the Credential Manager")
@@ -38,6 +41,44 @@ class NoKeychain(unittest.TestCase):
                                timeout=10)
             self.assertEqual((r.returncode, r.stdout), (code, ""), args)
             self.assertIn("keychain", r.stderr)
+
+    def test_the_vault_key_of_the_mac_code_stays_in_the_runs_own_keychain(self):
+        """platforms/posix.py asks the system `security` by its absolute path, which PATH does not reach: the vault of a
+        test (test_bussecret, test_busfiles) wrote its key into the owner's login Keychain and the window came up again
+        (2026-12-22). HUB_TEST_SECURITY is the run's own keychain: a key goes in, reads back, goes out."""
+        stand_in = os.environ["HUB_TEST_SECURITY"]
+        self.assertTrue(os.path.realpath(stand_in).startswith(os.path.realpath(tempfile.gettempdir())), stand_in)
+        folder = tempfile.mkdtemp(prefix="nokc-conf-")
+        key = os.urandom(32)
+        account = "nokc-" + os.path.basename(folder)
+        posix = platforms.posix
+        self.assertIsNone(posix.secret_key(account, folder, platform="darwin"))
+        self.assertEqual(posix.secret_key(account, folder, True, platform="darwin", value=key), key)
+        self.assertEqual(posix.secret_key(account, folder, platform="darwin"), key)
+        self.assertTrue(posix.drop_secret_key(account, folder, platform="darwin"))
+        self.assertIsNone(posix.secret_key(account, folder, platform="darwin"))
+        self.assertFalse(posix.drop_secret_key(account, folder, platform="darwin"))
+
+    def test_a_live_hub_ignores_the_variable(self):
+        """A variable of the hub's environment must not send the vault key to a program of its own: only a tool in `bin` of
+        a test run's folder (name `hub-core-tests-run-…`, with the run's `pid` marker) is taken."""
+        system = "/usr/bin/security"
+        for run in ("nokc-live", "hub-core-tests-run-nokc"):   # a folder of another name; the name, but no marker
+            tool = os.path.join(tempfile.mkdtemp(prefix=run), "bin", "security")
+            with mock.patch.dict(os.environ, {"HUB_TEST_SECURITY": tool}):
+                self.assertEqual(platforms.posix._security(), system, tool)
+        for tool in ("", "security", os.path.join(os.sep, "bin", "security")):
+            with mock.patch.dict(os.environ, {"HUB_TEST_SECURITY": tool}):
+                self.assertEqual(platforms.posix._security(), system, tool)
+        with mock.patch.dict(os.environ):
+            os.environ.pop("HUB_TEST_SECURITY")
+            self.assertEqual(platforms.posix._security(), system)
+
+    def test_the_system_security_is_not_started_by_a_test(self):
+        """The guard: a start of /usr/bin/security (an argument list, a string, `-i`) fails the test, not the Keychain."""
+        for args in (["/usr/bin/security", "-i"], ["/usr/bin/security", "find-generic-password"], "/usr/bin/security -i"):
+            with self.assertRaises(AssertionError):
+                subprocess.run(args, capture_output=True, input="", timeout=10, shell=isinstance(args, str))
 
 
 if __name__ == "__main__":
