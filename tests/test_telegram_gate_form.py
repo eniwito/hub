@@ -64,6 +64,16 @@ class GateForm(base.TelegramTest):
                     between = re.search(r"The cart is ready\.(\s*)We agree to pay \$500", read(card["text"]))[1]
                     self.assertRegex(between, r"\A(?: |\n\n?.?)\Z")   # a space, a line break or an empty line
 
+    def test_a_long_question_with_blanks_at_its_end_keeps_its_buttons(self):
+        # over one message, with nothing but blanks in the last part: Telegram refuses an empty message, and the buttons are on it
+        for n, question in enumerate((f"To: {gate.CONTACT}. " + "a" * 3786 + "\n" * 9, f"To: {gate.CONTACT}. Send?" + "\n" * 8000 + "The end")):
+            with self.subTest(n=n):
+                before = len(self.fake.sent())
+                self.ask(question, "The cart is ready.", rid=f"r{n}")
+                sent = [m for m in self.fake.sent()[before:]]
+                self.assertTrue(all(read(m["text"]).strip() for m in sent), [m["text"][-20:] for m in sent])
+                self.assertIn("reply_markup", sent[-1])
+
     def test_the_press_says_it_was_shown_so_and_the_text_goes(self):
         text = gate.AsItIsWritten.TEXTS[-1]
         sent, _ = self.ask(gate.QUESTION, text)

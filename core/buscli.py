@@ -442,7 +442,7 @@ class Cli:
         basis, args = _opt(args, "--text-from")
         text, args = _opt(args, "--text")
         files_from, args = _opt(args, "--files-from")   # the owner changed the words: the request's files, its own text
-        owner_words, args = _opt(args, "--owner-words")   # the gate: the text stands in this message of his (busgate)
+        owner_words, args = _opt(args, "--owner-words")   # the gate: the text is what he typed in this message (busgate)
         skip = []
         while "--skip" in args:   # «leave this file out»: its number in the request, as the form listed them
             n, args = _opt(args, "--skip")

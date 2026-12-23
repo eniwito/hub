@@ -331,12 +331,13 @@ opus|sonnet|haiku` or a full model id.
 By default the liaison decides itself when a text to another hub needs your word. With `"bus": {"gate": "owner"}` in
 `hub.json` (then `hub restart`) the core decides. A text of the liaison or a session goes to another hub only when you
 pressed «Send» on the liaison's form and your client showed you the whole text in that option's description, as it is
-written, with no Markdown (one press, one message); when the whole text stands word for word in what you typed yourself
+written, with no Markdown (one press, one message); when the text is, whole and alone, what you typed yourself
 (`hub bus send … --owner-words mN`); when a deputy who decides everything in their area answered «Send» through their hub
 while you are away with the deputies; or when it is one of the acknowledgements you listed in `"bus": {"gate_ack": [...]}`.
 Your word is for one hub: the form starts with «To: <contact>.», and so does your own message, unless it is the text alone,
-in answer to the liaison's question about one hub; otherwise (other words around the text, «Tell Marina: …», or the text
-alone typed to a session) the liaison asks you by a form. A file goes only if the form named it when you were asked. The
+in answer to the liaison's question that starts so; otherwise (other words around the text, «Tell Marina: …», or the text
+alone typed to a session) the liaison asks you by a form. A contact you removed and another one you added under its name
+are two hubs: your word for the first does not hold for the second. A file goes only if the form named it when you were asked. The
 gate does not hold your own "Tell the hub", a card to your deputy, or words to the hub's own owners in remote mode.
 
 On Windows, schedule command jobs (`hub schedule add --command`) and the pre-checks of session jobs run in cmd.exe. With

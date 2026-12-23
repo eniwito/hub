@@ -7,13 +7,16 @@ text goes out only on one of these grounds:
   that very option. The core marks the form `plain`: the page and Telegram show it as it is written, with no Markdown, so
   nothing in it is hidden. The press counts when his client says it drew the form so (`plain`) and showed the description
   (`picked`: none for a long one in Telegram, one the page cut, the CLI). One press sends one message, within a day;
-- his dictation: the whole text stands, word for word, in what he typed himself (`hub bus send … --owner-words mN`, or
-  by reference to his own message), within a day (_typed);
+- his dictation: the text, whole and alone, is what he typed himself (`hub bus send … --owner-words mN`, or by reference to
+  his own message), after «To: <contact>.» or in answer to the liaison's question, within a day (_typed);
 - a deputy's "Send" on the liaison's form (_by_deputy), while the owner is away with the deputies;
 - an acknowledgement the owner listed (`"bus": {"gate_ack": [...]}`, by default `words.bus_ack` of the language data and
   ACK): the text is exactly that phrase, and it carries no files.
-A ground is for one hub: a form and a dictation say which on their first line («To: <contact>.», _to); a dictation that is
-the text alone is for the hub the liaison asked him about (_dictated_to). The core guesses no names in his words. The files
+A ground is for one hub: a form and a dictation say which on their first line («To: <contact>.», _to); a dictation without it
+is for the hub that the question he answers names there, or the one he wrote it to (_by_words): never for the hub of the
+request the question came from. The hub is fixed at the moment of the word, by its key (_key): when the form is asked, when
+his message comes (word_taken); the send only compares, whoever has the name by then. The core guesses no names in his
+words. The files
 that go with a form are fixed when it is asked (_files): the send only compares their ids. A session's "words of the owner
 (mN)" in its text is no ground: the core compares texts, it does not read meaning.
 
@@ -46,18 +49,19 @@ NEEDED = T("core.busgate.needed",
            "the turn of the form. A press does not count when his client did not show him the form whole and as it is "
            "written: a long text in Telegram, a cut one on the page, an answer from the CLI, a form asked before the gate "
            "was on or before the hub was updated — ask again by a new form. What he typed himself is another ground: "
-           "--owner-words mN (his message mN starts with «To: <contact>.» and holds the whole text, word for word, or is this "
-           "text alone, in answer to your question about that hub). A session's «words of the owner» in its message do not "
+           "--owner-words mN (his message mN is «To: <contact>.» and this text, whole, with no other words, or this text alone, in "
+           "answer to your question that starts with «To: <contact>.»). A session's «words of the owner» in its message do not "
            "count. Not shown to him: nothing goes out")
 USED = T("core.busgate.used", "gate: the card {ref} has sent a message already: one «Send» sends one message — a new form "
                               "with this text")
 OTHER_HUB = T("core.busgate.other_hub", "gate: {ref} lets this text go to {to}, not to {name}: the owner's word is for one "
                                         "hub — a new form that starts with «To: {name}.»")
 NO_HUB = T("core.busgate.no_hub", "gate: {ref} holds this text, but the core cannot tell which hub it is for: a form says it on its "
-                                  "first line, and so does the owner's own message, unless it is this text alone, in "
-                                  "answer to your question about one hub; other words of his around the text and the hub of "
-                                  "a session's request do not tell it, and a hub not checked yet does not count — a new "
-                                  "form that starts with «To: {name}.», with this very name")
+                                  "first line; the owner's own message is «To: <contact>.» and this text, or this text "
+                                  "alone, in answer to your question that starts with «To: <contact>.»; other words of his "
+                                  "around the text and the hub of a session's request do not tell it, and a hub not "
+                                  "checked yet or changed since his word does not count — a new form that starts with "
+                                  "«To: {name}.», with this very name")
 FILES = T("core.busgate.files", "gate: {ref} holds this text, but does not let these files go: {files}. A file goes when the "
                                 "form, or the owner's own message, names it in quotes, it waited in a request to {name} when "
                                 "the form was asked, and no other file of that name waits there: a new form that lists the "
@@ -66,6 +70,8 @@ FILES = T("core.busgate.files", "gate: {ref} holds this text, but does not let t
                                 "without them (--text)")
 HIDDEN = T("core.busgate.hidden", "gate: the card {ref} holds hidden characters ({chars}), and the owner did not see them — a "
                                   "new form without them in the question and in the text")
+MARKED = T("core.busgate.marked", "gate: the card {ref} holds a label of the core ([hub:m…]) in the text: the core takes it off, so "
+                                  "the owner approved another text than the one that would go — a new form without it")
 UNSEEN = T("core.busgate.unseen", "gate: the owner's card shows {most} characters of the letter (one inside a compound emoji "
                                   "takes 8 of them) and no hidden characters (here: {chars}), and a text he does not see does "
                                   "not go to another hub: shorten it, or take the hidden ones out")
@@ -157,17 +163,36 @@ def _acks(st):
 
 JOINS = {0x200C, 0x200D}                                          # between the parts of an emoji, in some scripts
 VARIANTS = {*range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0)}      # the look of the character before
-BLANKS = {0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, *range(0x180B, 0x1810), 0x2800, 0x3164, 0xFFA0}   # letters with no look
+BLANKS = {0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, *range(0x180B, 0x1810), 0x2065, 0x2800, 0x3164, 0xFFA0,
+          *range(0xFFF0, 0xFFF9), 0x16FE4, 0x1D159}   # letters with no look
+
+
+IDEOGRAPHS = ((0x3400, 0xA000), (0xF900, 0xFB00), (0x20000, 0x33480))
+UNJOINED = (*IDEOGRAPHS, (0x2E80, 0x3400), (0xA000, 0xA4D0), (0xAC00, 0xD800))   # scripts of East Asia: no joiners
+
+
+def _joins(c):
+    """An emoji, or a letter or a mark of a script that uses joiners."""
+    return c >= 0x0590 and unicodedata.category(chr(c)) in ("Lo", "Mn", "Mc", "So", "Sk") and not any(a <= c < b for a, b in UNJOINED)
+
+
+def _glue(c, before, after):
+    """c is how the characters around it are written: a joiner beside an emoji or a letter of a script that uses them, the emoji
+    or text look of a sign, a variant of an ideograph. After any other character it changes nothing and can only carry
+    a text of its own; what an ideograph's variant could carry the core does not tell."""
+    if c in JOINS:
+        return before not in JOINS and (_joins(before) or _joins(after))
+    if c in (0xFE0E, 0xFE0F):
+        return before == 0x2139 or before not in VARIANTS | JOINS and not (chr(before).isalpha() or chr(before).isspace())
+    return c in VARIANTS and any(a <= before < b for a, b in IDEOGRAPHS)
 
 
 def _hidden(text):
-    """The characters of a text that no client shows: control, direction, zero-width, blank and tag ones (a whole
-    instruction can be written in them), as U+XXXX; "" — none. One joiner or variant after a character is how an emoji or
-    a word is written; a row of them is not."""
-    out, before = set(), None
-    for c in map(ord, flat(text)):
-        glue = (c in JOINS and before not in JOINS) or (c in VARIANTS and before not in JOINS | VARIANTS)
-        if before is None or not glue:
+    """The characters of a text that no client shows: control, direction, zero-width, blank and tag ones, and variants
+    and joiners where they change nothing (a whole instruction can be written in them), as U+XXXX; "" — none."""
+    out, before, codes = set(), None, [*map(ord, flat(text))]
+    for c, after in zip(codes, [*codes[1:], 0]):
+        if before is None or not _glue(c, before, after):
             if c in JOINS | VARIANTS | BLANKS or c >> 12 == 0xE0 or unicodedata.category(chr(c)) in ("Cc", "Cf", "Co", "Cs"):
                 out.add(f"U+{c:04X}")
         before = c
@@ -184,48 +209,41 @@ def _contacts(st):
     return (st.get("bus") or {}).get("contacts") or {}
 
 
-def _one(st, hubs):
-    """The hub, if these are one, known and checked; None — not so."""
+def _key(st, hubs):
+    """The key of the hub, if these names are of one, known and checked; None — not so."""
     c = _contacts(st).get(next(iter(hubs))) if len(hubs) == 1 else None
-    return next(iter(hubs)) if c and c.get("status") == "known" and c.get("verified") else None
+    return c.get("fp") if c and c.get("status") == "known" and c.get("verified") else None
 
 
-def _head(text):
-    """What the first line of a text says after «To:»; None — it does not start so."""
-    said = re.match(r"\s*(?:" + "|".join(map(re.escape, _said_in("bus_to", "to"))) + r")\s*:[^\S\n]*(.*)", str(text or ""),
-                    re.IGNORECASE)
-    return said and flat(said[1])
+def _holder(st, fp):
+    """The local name of the hub with this key now; None — there is none, or it is no more known and checked."""
+    return next((n for n in _contacts(st) if fp and _key(st, {n}) == fp), None)
 
 
 def _to(st, text):
-    """The hub a text says outright it is for, «To: <contact>.» on its first line; None — it does not. By its local name,
-    which wins, or a name the owner gave it (his alias, the person he linked), the longest; never by its label
-    (busstate.shown): the other hub chose it and can change it any day. A name of a contact not known or not checked
-    counts too: it is not a shorter name of another."""
-    head, best, hubs = _head(text) or "", (), set()
+    """Whom a text says outright it is for, «To: <contact>.» on its first line: (the hub's key or None, the words after it);
+    None — it does not start so. By its local name, which wins, or a name the owner gave it (his alias, the person he
+    linked), the longest; never by its label (busstate.shown): the other hub chose it and can change it any day. A name of
+    a contact not known or not checked counts too: it is not a shorter name of another."""
+    said = re.match(r"\s*(?:" + "|".join(map(re.escape, _said_in("bus_to", "to"))) + r")\s*:[^\S\n]*(.*)", text, re.IGNORECASE)
+    if not said:
+        return None
+    head, best, hubs, rest = flat(said[1]), (), set(), ""
     for n, c in _contacts(st).items():
         for name in filter(None, (n, flat(c.get("alias")), flat((c.get("person") or {}).get("name")))):
             hit = re.match(re.escape(name), head, re.IGNORECASE)
-            rank = (name == n, hit.end()) if hit and ENDS.match(head, hit.end()) else ()
+            end = hit and ENDS.match(head, hit.end())
+            rank = (name == n, hit.end()) if end else ()
             if rank > best:
-                best, hubs = rank, set()
+                best, hubs, rest = rank, set(), head[end.end():]
             if rank and rank == best:
                 hubs.add(n)
-    return _one(st, hubs)
+    return _key(st, hubs), rest + text[said.end():]
 
 
 def _alone(text):
     """A text without the spaces, the quotes and the marks around it; a question mark and a minus are words of their own."""
     return flat(text).strip(" «»“”\"'`.,:;!…—–")
-
-
-def _dictated_to(st, typed, own, asked):
-    """The hub the owner typed this text for: the one after «To:»; or, when he typed the text and nothing more, the one
-    his message is about by the core's facts (asked), if it is one. Any other words of his may name another hub or person («Pat
-    asked, tell Marina: …»), in another alphabet than the book of contacts or not in it at all: the core does not guess."""
-    if _head(typed) is not None:
-        return _to(st, typed)
-    return _one(st, asked) if _alone(typed) == _alone(own) else None
 
 
 # --- the turn, its requests and their files -------------------------------------------------------------------------
@@ -304,16 +322,16 @@ def liaison_asked(st, sess, rid, ts):
 
 
 def _question(st, q, reqs):
-    """What the gate keeps of one question: its text, and what a press of its «Send» lets go — the option's index, its
-    description, the hub and the ids of the files. No `shown`: nothing here to press (no «Send», two of them, or an empty
-    or oversized text)."""
+    """What the gate keeps of one question: its text, the key of the hub it names, and what a press of its «Send» lets go — the
+    option's index, its description and the ids of the files. No `shown`: nothing here to press (no «Send», two of
+    them, or an empty or oversized text)."""
     send = [n for n, o in enumerate(q.get("options") or []) if isinstance(o, dict) and _yes(o.get("label"))]
     text = _own(q["options"][send[0]].get("description")) if len(send) == 1 else ""
-    if not text or len(text) > SHOWN_MAX:
-        return {"q": q.get("question")}
     said = q.get("question")
-    to = _to(st, said)
-    return {"q": said, "send": send[0], "shown": text, "to": to, "files": _files(st, to, said, reqs)}
+    fp = (_to(st, str(said or "")) or (None,))[0]
+    if not text or len(text) > SHOWN_MAX:
+        return {"q": said, "fp": fp}
+    return {"q": said, "send": send[0], "shown": text, "fp": fp, "files": _files(st, _holder(st, fp), said, reqs)}
 
 
 def liaison_answered(st, ask, data, ts):
@@ -334,13 +352,15 @@ def liaison_answered(st, ask, data, ts):
 
 # --- the grounds ----------------------------------------------------------------------------------------------------
 # each — {"gate": what the message carries, "to": the hub it is for, "files": the ids of the files that may go with it,
-#         "used": it has sent its message, "hidden": what of it the owner did not see}
+#         "used": it has sent its message, "hidden": what of it the owner did not see, "marked": he saw a label of the core
+#         in the text, and it does not go}
 
-def _ground(st, by, qid, card, n, **who):
+def _ground(st, by, qid, card, n, own, **who):
     gate, q = {"by": by, "ref": qid, **({"n": n} if n else {}), **who}, card["qs"][n]
     used = any((g := o.get("gate") or {}).get("ref") == qid and g.get("n", 0) == n and o.get("status") != "refused"
                for o in ((st.get("bus") or {}).get("out") or {}).values())
-    return {"gate": gate, "to": q["to"], "files": q["files"], "used": used, "hidden": _hidden(f"{q['q']} {q['shown']}")}
+    return {"gate": gate, "to": _holder(st, q.get("fp")), "files": q["files"], "used": used,
+            "hidden": _hidden(f"{q['q']} {q['shown']}"), "marked": own != q["shown"] != bustext.own_words(q["shown"])}
 
 
 def _cards(st):
@@ -348,8 +368,8 @@ def _cards(st):
 
 
 def _holds_text(approved, own):
-    """The approved text is the whole text to send; the core's own marks in it are not words and do not go
-    (busstate.own_words takes them off the liaison's text before the gate sees it)."""
+    """The approved text is the whole text to send, or was before busstate.own_words took the core's labels off the liaison's
+    text (_ground: "marked", refused with the way out)."""
     return bool(approved) and own in (approved, _own(bustext.own_words(approved)))
 
 
@@ -359,7 +379,7 @@ def _by_card(st, ts, own):
         press = card.get("pressed") or {}
         for n in press.get("n") or () if ts - (press.get("ts") or 0) <= AGE else ():
             if _holds_text(card["qs"][n].get("shown"), own):
-                yield _ground(st, "card", qid, card, n)
+                yield _ground(st, "card", qid, card, n, own)
 
 
 def _by_deputy(st, ts, own):
@@ -372,7 +392,7 @@ def _by_deputy(st, ts, own):
         dep = asks.get(qid, card).get("deputy") or {}
         if len(card["qs"]) == 1 and _holds_text(card["qs"][0].get("shown"), own) and ts - (dep.get("answered") or 0) <= AGE \
                 and _acts(st, dep) and _saw(st, dep, card["qs"][0]) and _yes(_own(_plain(dep["words"][-1])).rstrip(".!")):
-            yield _ground(st, "deputy", qid, card, 0, name=dep["name"])
+            yield _ground(st, "deputy", qid, card, 0, own, name=dep["name"])
 
 
 def _saw(st, dep, q):
@@ -441,20 +461,34 @@ def _typed(st, mid, ts):
     return str((m.get("answer_body") if m.get("answers_question") else m.get("text")) or "")
 
 
+def word_taken(st, msg):
+    """The owner's message is received (reducer): the hub its words are for is kept with it, by key — the one after its «To:», or
+    the one hub that the liaison's question he answers names there, or that he wrote it to himself (--to). The hub of the
+    request that question came from is not whom he answered."""
+    if not on(st) or not (typed := _typed(st, msg["id"], msg["created"])):
+        return
+    card = ((st.get("bus") or {}).get("cards") or {}).get(msg.get("answers_question"), {})
+    asked, to = {q.get("fp") for q in card.get("qs", ())}, msg.get("bus_to")
+    asked = asked - {None} | {_key(st, {to})} if to else asked   # a question that names no hub: his --to does; with none — no hub
+    fp, words = _to(st, typed) or (next(iter(asked)) if len(asked) == 1 else None, typed)
+    if fp:
+        msg["bus_word"] = {"fp": fp, "words": _alone(words)}
+
+
 def _by_words(st, ts, own, mid):
-    """The owner's message mid, if the whole text stands in what he typed. The hubs it is about by the core's own facts: that
-    of the request or the form of the liaison he answers, or the one he wrote it to himself (--to). A request a session
-    brings with his words afterwards is not such a fact: he may have said them to the session alone. It has no card, so
-    its files are those that wait at the send."""
+    """The owner's message mid, if the text stands in what he typed: a ground when it is all he typed, after «To: <contact>.» or
+    alone, for the hub kept with it (word_taken). The hub of a request a session brings with his words afterwards is not
+    whom he meant. Any other words of his may turn the text over («do not say yet that …») or name another hub («Pat asked,
+    tell Marina: …»): the core does not read them. It has no card, so its files are those that wait at the send."""
     typed = _typed(st, mid, ts)
     if not own or not typed or not bustext.stands(own, flat(typed)):
         return
-    msgs, m = st["messages"], st["messages"][mid]
-    reqs, card = _requests(st, [m]), (st["bus"].get("cards") or {}).get(m.get("answers_question"), {})
-    asked = {msgs.get(r, {}).get("bus_to") for r in reqs} | {q.get("to") for q in card.get("qs", ())}
-    to = _dictated_to(st, typed, own, asked - {None})
-    yield {"gate": {"by": "owner", "ref": mid}, "to": to, "files": _files(st, to, typed, reqs), "used": False,
-           "hidden": ""}   # what he typed himself is his
+    m, all_ = st["messages"][mid], _alone(typed)
+    word = m.get("bus_word") or {}
+    whole = _alone(own) in (word.get("words"), all_) and all_.endswith(word.get("words") or "")   # nothing was added to it since
+    to = _holder(st, word.get("fp")) if whole else None
+    yield {"gate": {"by": "owner", "ref": mid}, "to": to, "files": _files(st, to, typed, _requests(st, [m])), "used": False,
+           "marked": False, "hidden": ""}   # what he typed himself is his
 
 
 def _missing(ground, name, files, src):
@@ -462,6 +496,8 @@ def _missing(ground, name, files, src):
     ref = ground["gate"]["ref"]
     if ground["hidden"]:
         return HIDDEN.format(ref=ref, chars=ground["hidden"])
+    if ground["marked"]:
+        return MARKED.format(ref=ref)
     if ground["used"]:
         return USED.format(ref=ref)
     if ground["to"] is None:

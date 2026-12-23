@@ -5838,8 +5838,13 @@ def _received(st, ev, data, actions=None, queued=None):
             # interlocutor, not a handed-in task, so it does not leave on the remove_after_hours deadline
             # (core/executors.retiring; on 20.10 the deadline deleted a hub's executor the owner had talked to for two days)
             st["sessions"][name].setdefault("owner_talks", ev["ts"])
-        seen = st["owner"].setdefault("seen", {})     # and he has seen everything it sent earlier
-        seen[name] = max(seen.get(name, 0), ev["seq"])
+        busgate.word_taken(st, msg)   # the hub his words are for, as it is now
+        _all_seen(st, name, ev["seq"])   # and he has seen everything it sent earlier
+
+
+def _all_seen(st, name, seq):
+    seen = st["owner"].setdefault("seen", {})
+    seen[name] = max(seen.get(name, 0), seq)
 
 
 # the heads of the owner's answers in a message text: forms.HEADS strips them from a name by substance (executors.auto_name)

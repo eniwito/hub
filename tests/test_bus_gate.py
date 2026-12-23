@@ -329,7 +329,7 @@ class Gate(Stand, unittest.TestCase):
         self.assertEqual(o["gate"], {"by": "owner", "ref": m})
 
     def test_a_text_that_stands_in_his_message_goes_with_owner_words(self):
-        m = self.owner_to_session("To: maps-hub. «The tiles are late, sorry.» And do the rest yourself")
+        m = self.owner_to_session("To: maps-hub. «The tiles are late, sorry.»")
         self.asked("The tiles are late, sorry.")
         o, why = self.send(text="The tiles are late, sorry.", owner_words=m)
         self.assertIsNone(why)
@@ -399,7 +399,7 @@ class Gate(Stand, unittest.TestCase):
 
     def test_the_owners_own_answer_by_reference_goes(self):
         m = self.to_liaison("Are the tiles ready?", bus_to=CONTACT, bus_to_via="local")
-        self.form("r1", m)
+        self.form("r1", m, form("nothing", question=f"To: {CONTACT}. What do I ask?", labels=("Wait", "Later")))
         mo = self.owner_says("Are the tiles of the north ready?")
         self.ev("turn.started", liaison.NAME, src="hook", marker=mo)
         o, why = self.send(text_from=mo)
@@ -531,8 +531,7 @@ class OneHub(Stand, unittest.TestCase):
         self.assertIsNone(self.send(text="the tiles are late", owner_words=m)[1])
 
     def test_the_text_alone_in_answer_to_the_liaisons_question_is_for_that_hub(self):
-        # its form says «To:», or only the request it is about has a hub
-        for question in (f"To: {CONTACT}. What do I answer about the tiles?", "What do I answer them about the tiles?"):
+        for question in (f"To: {CONTACT}. What do I answer about the tiles?", f"To: {CONTACT}"):
             for typed in ("the tiles are late", " «the tiles are late».\n"):
                 with self.subTest(question=question, typed=typed):
                     self.setUp()
@@ -594,6 +593,7 @@ class OneHub(Stand, unittest.TestCase):
         m = self.owner_says("To: Marina Lee. the tiles are late")
         self.assertIsNone(self.send(text="the tiles are late", owner_words=m)[1])
         self.st["bus"]["contacts"][base.OTHER]["person"] = {"id": "c0000a0b2", "name": "Marina Lee"}
+        m = self.owner_says("To: Marina Lee. the tiles are late")
         self.refused(self.send(text="the tiles are late", owner_words=m), "cannot tell which hub")
 
     def test_his_own_message_by_reference_is_for_its_hub(self):
@@ -734,10 +734,11 @@ class Files(FileStand, unittest.TestCase):
         self.assertIsNone(self.send(text=TEXT, files_from=shown)[1])
 
     def test_his_own_message_names_the_file(self):
-        word = self.owner_to_session(f"To: {CONTACT}. With \"prices.pdf\": here are the prices")
+        text = "Here are the prices, \"prices.pdf\""
+        word = self.owner_to_session(f"To: {CONTACT}. {text}")
         m = self.request("here are the prices", "prices.pdf", "plan.pdf")
-        self.refused(self.send(text="here are the prices", files_from=m, owner_words=word), "let these files go: plan.pdf.")
-        self.assertIsNone(self.send(text="here are the prices", files_from=m, skip=[2], owner_words=word)[1])
+        self.refused(self.send(text=text, files_from=m, owner_words=word), "let these files go: plan.pdf.")
+        self.assertIsNone(self.send(text=text, files_from=m, skip=[2], owner_words=word)[1])
 
 
 class WhichContact(Stand, unittest.TestCase):
@@ -815,7 +816,7 @@ class WhichContact(Stand, unittest.TestCase):
         self.contact("anna-lee", label="Anna", person={"id": "c0000a0b2", "name": "Anna"})
         self.contact("anna-mac", label="Anna", person={"id": "c0000a0b2", "name": "Anna"})
         self.pressed("Send Marina or the others the cart?")
-        advice = re.search(r"starts with «(To: [^»]+)»", self.refused(self.send(contact="anna-mac", text=TEXT)))[1]
+        advice = re.search(r"starts with «(To: [^»<]+)»", self.refused(self.send(contact="anna-mac", text=TEXT)))[1]
         self.assertEqual(advice, "To: anna-mac.")
         self.goes("anna-mac", f"{advice} The cart?")
 
@@ -849,10 +850,12 @@ class WhomHeNames(Stand, unittest.TestCase):
                         self.asked(TEXT)
                         for to in (CONTACT, "beta"):
                             self.refused(self.send(contact=to, text=TEXT, owner_words=m), "cannot tell which hub", f"«To: {to}.»")
-        m = self.owner_to_session(f"To: Marina Lee. {CONTACT} is asking again\n{TEXT}")
+        whole = f"{CONTACT} is asking again\n{TEXT}"
+        m = self.owner_to_session(f"To: Marina Lee. {whole}")
         self.asked(TEXT)
-        self.refused(self.send(text=TEXT, owner_words=m), "beta")
-        self.assertIsNone(self.send(contact="beta", text=TEXT, owner_words=m)[1])
+        self.refused(self.send(text=whole, owner_words=m), "beta")
+        self.refused(self.send(contact="beta", text=TEXT, owner_words=m), "cannot tell which hub")   # not all he typed
+        self.assertIsNone(self.send(contact="beta", text=whole, owner_words=m)[1])
 
     def test_a_card_that_names_a_person_of_another_hub(self):
         question = "Send Marina the answer?"
@@ -1102,14 +1105,15 @@ class FilesOfAnotherTurn(FileStand, unittest.TestCase):
         self.assertIsNone(self.send(text=TEXT, files_from=m)[1])
 
     def test_his_own_message_and_two_files_of_one_name(self):
-        word = self.owner_to_session(f"To: {CONTACT}. With \"kit.tar.gz\": here is the kit")
+        text = "Here is \"kit.tar.gz\""
+        word = self.owner_to_session(f"To: {CONTACT}. {text}")
         other = self.to_liaison("later", sender="api", bus_to=CONTACT, bus_to_via="local", attach=[file(9, "kit.tar.gz")])
         m = self.request("here is the kit", "kit.tar.gz")   # by the session he wrote to: which of the two he meant is not known
         for src in (other, m):
-            self.refused(self.send(text="here is the kit", files_from=src, owner_words=word), "hub bus decline")
+            self.refused(self.send(text=text, files_from=src, owner_words=word), "hub bus decline")
         ids = [r["id"] for r in self.st["bus"]["files_out"].values() if r["msg"] == other]
         self.assertIsNone(self.ev("core.bus_files_dropped", None, src="core", ids=ids))   # it waits no more: one is left
-        self.assertIsNone(self.send(text="here is the kit", files_from=m, owner_words=word)[1])
+        self.assertIsNone(self.send(text=text, files_from=m, owner_words=word)[1])
 
 
 class OwnerIsNotAName(Stand, unittest.TestCase):
@@ -1258,14 +1262,16 @@ class OtherWays(Stand, unittest.TestCase):
         self.assertIsNone(self.send(text=text)[1])
         self.assertIsNone(self.secret(text))
 
-    def test_an_approved_text_with_a_mark_of_the_core_goes_without_it(self):
-        # the core takes its own marks off the liaison's text before it goes: the text is still the one he approved
+    def test_a_text_approved_with_a_label_of_the_core_is_asked_again_without_it(self):
+        # the core takes its own labels off the liaison's text before it goes: what he saw is not what would go
         text = "[hub:m12 from maps] The cart is ready."
         self.card(text, marker=self.asked(TEXT))
         self.press("r1", "Send")
-        o, why = self.send(text=text)
-        self.assertIsNone(why)
-        self.assertEqual(o["text"], TEXT)
+        for sent in (text, TEXT):
+            self.refused(self.send(text=sent), "label of the core", "a new form without it")
+        self.card(TEXT, rid="r2", marker=self.mid())
+        self.press("r2", "Send")
+        self.assertEqual(self.send(text=text)[0]["text"], TEXT)
 
     def test_the_owners_of_a_remote_hub_are_not_held(self):
         # nobody sits at that hub's page: the liaison has no one to ask, and its words go to the hub's own owners
@@ -1449,11 +1455,12 @@ class FilesOfTheMoment(FileStand, unittest.TestCase):
         self.assertIsNone(self.send(text=TEXT, files_from=m)[1])   # the one that waited when he was asked
 
     def test_a_dictation_takes_the_files_that_wait_at_the_send(self):
-        word = self.owner_to_session(f"To: {CONTACT}. With \"final report.pdf\": here it is")
+        text = "Here is \"final report.pdf\""
+        word = self.owner_to_session(f"To: {CONTACT}. {text}")
         draft = self.to_liaison("a draft", sender="api", bus_to=CONTACT, bus_to_via="local", attach=[file(9, "report.pdf")])
-        self.refused(self.send(text="here it is", files_from=draft, owner_words=word), "let these files go: report.pdf.")
+        self.refused(self.send(text=text, files_from=draft, owner_words=word), "let these files go: report.pdf.")
         m = self.request("here it is", "final report.pdf")   # attached after his words, before the send
-        self.assertIsNone(self.send(text="here it is", files_from=m, owner_words=word)[1])
+        self.assertIsNone(self.send(text=text, files_from=m, owner_words=word)[1])
 
 
 class ScriptsWord(Stand, unittest.TestCase):
