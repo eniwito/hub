@@ -34,6 +34,7 @@ core checks them again (strict guards.from_owner, core/busstate.py) and decides 
   hub contacts rename "<person>" "<new name>" / hub contacts remove "<person>"   the owner's book (a name, an alias or an id)
 the liaison:
   hub bus send <contact> [--agent <hint>] [--thread <T>] (--text-from mN [--text "…"] | --text "…")
+  hub bus send … [--owner-words mN]      with the gate on (hub.json bus.gate): mN is the owner's «To: <contact>. <text>», or the text alone
   hub bus pass bN <session> [--note "…"]
   hub bus decline <bN|mN> [--why "…"]
   hub bus done bN [--why "…"]            read, nothing to do («thank you», «got it»): closed, nothing goes out
@@ -96,7 +97,7 @@ DETAILED = ("error", "keygen", "selfcheck", "keys_broken", "key_changed", "no_li
 
 def _usage():
     """The usage of `hub bus`: the commands, then how the words of a message written without --to go out."""
-    return i18n.t("cli.bus.usage") + "\n" + i18n.t("cli.bus.usage_text_part")
+    return i18n.t("cli.bus.usage") + "\n" + i18n.t("cli.bus.usage_text_part") + "\n" + i18n.t("cli.bus.usage_gate")
 
 
 def _why(code, reason=""):
@@ -441,6 +442,7 @@ class Cli:
         basis, args = _opt(args, "--text-from")
         text, args = _opt(args, "--text")
         files_from, args = _opt(args, "--files-from")   # the owner changed the words: the request's files, its own text
+        owner_words, args = _opt(args, "--owner-words")   # the gate: the text stands in this message of his (busgate)
         skip = []
         while "--skip" in args:   # «leave this file out»: its number in the request, as the form listed them
             n, args = _opt(args, "--skip")
@@ -452,7 +454,8 @@ class Cli:
             raise SystemExit(_usage())
         data = {"contact": args[0], **({"agent": agent} if agent else {}), **({"thread": thread} if thread else {}),
                 **({"text_from": basis} if basis else {}), **({"text": text} if text is not None else {}),
-                **({"files_from": files_from} if files_from else {}), **({"skip": skip} if skip else {})}
+                **({"files_from": files_from} if files_from else {}), **({"skip": skip} if skip else {}),
+                **({"owner_words": owner_words} if owner_words else {})}
         return self.decided("bus.send_requested", data, ("core.bus_send_held", "core.bus_out", "core.bus_send_refused"))
 
     def pass_on(self, args):

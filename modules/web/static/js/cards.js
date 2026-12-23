@@ -4,7 +4,7 @@ import { S, render, sessionName } from "./state.js";
 import { filesOrigin, themeParam } from "./origin.js";
 import { banner, newClientId, post, refusal } from "./api.js";
 import { entryOf, heldAnswer, held as heldByApp, keptOutcome } from "./appsend.js";
-import { fileLink, linkAll, md, readable, whereIs } from "./markdown.js";
+import { asWritten, fileLink, linkAll, md, readable, whereIs } from "./markdown.js";
 import { codeEl } from "./code.js";
 import { t } from "./i18n.js";
 import { fieldMic } from "./dictate.js";
@@ -464,6 +464,7 @@ export function askCard(s, req) {
   const looked = qs.some((q) => (q.options || []).some((o) => typeof o.preview === "string" && o.preview.trim()));
   const instant = qs.length === 1 && !qs[0].multiSelect && !looked;
   if (instant) f.classList.add("instant");
+  if (qs.length && qs.every((q) => q.plain)) f.dataset.plain = "1";   // drawn as it is written: its answer says so
   const keys = [];   // draft key of each question's attachments
   qs.forEach((q, i) => {
     // the separator between questions is a separate <hr>, not the fieldset border: that one breaks on <legend> (the
@@ -475,7 +476,8 @@ export function askCard(s, req) {
     // several questions in one card visually ran together: a number above each, except a lone one; inside legend — the
     // browser hoists <legend> to the top regardless of the fieldset children's order, so a label outside it ended up in the wrong place
     if (qs.length > 1) legend.append(el("div", "q-of", t("web.cards.q_of", { n: i + 1, total: qs.length })));
-    legend.append(rich(readable(q.question), s));
+    // — but for a form the core marked `plain` (its «Send» lets the text go to another hub, core/busgate.py): as it is written
+    legend.append(q.plain ? asWritten(q.question) : rich(readable(q.question), s));
     fs.append(legend);
     if (q.secret) fs.append(secretField(f, asker, req, q.secret));   // a secret card: its value field (secretcard.js)
     // the files sent to the owner for the work it asks about (core/cardresults.py), to open from here
@@ -489,7 +491,7 @@ export function askCard(s, req) {
       r.value = o.label;
       r.dataset.i = oi;   // the option's index: two options may carry one label (the answer's picked)
       txt.append(document.createTextNode(o.label));
-      if (o.description) { const sm = el("small"); sm.append(rich(o.description, s)); txt.append(sm); }
+      if (o.description) { const sm = el("small"); sm.append(q.plain ? asWritten(o.description) : rich(o.description, s)); txt.append(sm); }
       if (typeof o.preview === "string" && o.preview.trim()) {
         lab.classList.add("has-preview");
         const { thumb, item, opens } = previewThumb(o.preview, o.label, s.cwd, req.request_id);
@@ -607,7 +609,7 @@ export function askCard(s, req) {
     if (picked.size > PICKED_MAX) picked.delete(picked.keys().next().value);
     f.__lost = (why, open) => { picked.delete(rid); lost?.(why, open); };   // refused: not what the core recorded
     deliver(f, asker === s.name ? `${s.name}:req:${rid}` : `${s.name}:shown:${asker}:${rid}`,
-      "/api/answer", { session: asker, request_id: rid, answers, ...(marks ? { picked: pickedOf(marks) } : {}) }, said(answers), (e) => {
+      "/api/answer", { session: asker, request_id: rid, answers, ...(marks ? { picked: pickedOf(marks) } : {}), ...(f.dataset.plain ? { plain: true } : {}) }, said(answers), (e) => {
         err.textContent = e;
         // tapping an option is the answer: the selection is cleared so that the same option can be tapped again (change)
         if (instant) for (const x of f.querySelectorAll("input[type=radio]:checked")) x.checked = false;

@@ -697,6 +697,16 @@ export function readable(text) {
   return boldQuestion(text);
 }
 
+// a text as it is written: no markdown, no links put into it, every character of it on the screen. Only blanks are cut
+// short, a screen of them would push the end of the text out of sight: any line break is a plain one, empty lines in a row
+// are one, a long run of spaces is a space (Telegram: modules/telegram/fmt.py as_written)
+export function asWritten(text) {
+  const b = el("div", "as-written");
+  b.textContent = String(text ?? "").replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, "\n").replace(/[^\S\n]{9,}/g, " ")
+    .replace(/\n(?:[^\S\n]*\n){2,}/g, "\n\n");
+  return b;
+}
+
 // breaks: a line break is a new line (that is how sessions write); files with hard width-wrapped layout use breaks: false
 // media(src) — for documents in Files: the document's own images and videos (`![](shot.png)`) use the URL it
 // returns; null — remove (foreign URLs: an image from a foreign site sees who opened it). Without media there are no

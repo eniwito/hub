@@ -25,7 +25,8 @@ decision about trust — only in showing and in finding a contact by a person's 
 import re
 import unicodedata
 
-from core import busfilesfold, bussecret, coretext, forms, langdata
+from core import busfilesfold, busgate, bussecret, coretext, forms, langdata
+from core.bustext import own_words, verbatim as _verbatim   # the liaison's words as text (moved from here; own_words is read here)
 from core.coretext import T
 
 # version 2: the classes of a box (named in its signed head, known before decryption). A known contact's messages are
@@ -66,12 +67,6 @@ OUTCOMES = ("passed", "answered", "declined", "asked_owner")
 CARD_TAG = "bus-"          # the request_id of the core's cards on the liaison: bus-o<seq>, bus-b<seq>, bus-i<fp>
 # the core's cards that are not the bus's, by their hubbus.kind: their module's answered(st, ev, ask, pick, actions)
 CORE_CARDS = {"repo": "core.repocard", "secret": "core.secretcard", "secret_send": "core.bussecret"}
-# the core's own marks the liaison reads in its prompt: the label of a message (reducer.MARKER: [hub:mN], [hub:mN from
-# X, …]) and the fence lines around another hub's words (liaison.fence: <<<bus-… / bus-…>>>) — this hub's frame, not
-# words; they do not go out in the liaison's own text (own_words). A session's words by reference go as written
-CORE_LINE_LABEL = re.compile(r"(?m)^([ \t]*)(?:\[hub:m\d+[^\]\n]*\][ \t]*)+(\r?\n|\Z)?")
-CORE_LABEL = re.compile(r"[ \t]*\[hub:m\d+[^\]\n]*\]")
-CORE_FENCE = re.compile(r"<<<bus-[0-9a-f]{8}[ \t]*(?:\r?\n)?|(?:\r?\n)?[ \t]*bus-[0-9a-f]{8}>>>")
 # the mark of another hub's words delivered by the core: no `from` kind of its own (the Plugin API names the kinds; the
 # page shows the bus in slice S3) — the channel `hubbus` and the frame say what it is; never the owner's word
 ORIGIN = forms.ORIGIN_CORE + ", hub bus"
@@ -104,7 +99,6 @@ NOT_IN_BASIS = T("core.busstate.text_not_in_basis",
                  "the core takes off)")
 TEXT_ONE_OF = T("core.busstate.text_one_of", "one of these is needed: --text-from mN (a session's words) or --text "
                                              "(your own)")
-QUOTES = (("«", "»"), ("\"", "\""))   # around the words the liaison sends of a message without --to
 HUB_NAME_BAD = T("core.busstate.hub_name_bad",
                  "the hub name is a line up to 100 characters without control and invisible characters")
 CONTACT_NAME_BAD = T("core.busstate.contact_name_bad",
@@ -449,22 +443,26 @@ def whose(o):
     return o["source"] if o.get("source") not in ("liaison", "owner") and not o.get("answers") else o.get("asker")
 
 
-def _turn_words(st):
-    """Whose words the liaison's turn is on, as the core sees them: [(message, "owner" | a session's name)] for the
-    messages the turn took; None when the turn has a message from the bus (another hub's words), one of someone
-    else (a module, the core) or none at all. Read from the turn, never from the liaison's memory."""
-    from core import forms, liaison, reducer
-    sess = (st.get("sessions") or {}).get(liaison.NAME) or {}
-    # the turn's head and what it took, and the marker of the prompt inserted mid-turn (the owner's `--now`, a watchdog's
-    # letter) — unless it is the core's own notice: that is not words. What a hook refused the model did not read
+def turn_marks(st, sess):
+    """The ids of the messages the liaison's turn is on: its head and what it took, and the marker of the prompt inserted
+    mid-turn (the owner's `--now`, a watchdog's letter) — unless it is the core's own notice: that is not words."""
+    from core import forms, reducer
     marks = reducer._took(sess)
     marker = sess.get("turn_marker")
     if marker and marker not in marks and not forms.is_core((st.get("messages") or {}).get(marker)):
         marks.append(marker)
+    return marks
+
+
+def _turn_words(st):
+    """Whose words the liaison's turn is on, as the core sees them: [(message, "owner" | a session's name)] for the
+    messages the turn took; None when the turn has a message from the bus (another hub's words), one of someone
+    else (a module, the core) or none at all. Read from the turn, never from the liaison's memory."""
+    from core import forms, liaison
     out = []
-    for mark in marks:
+    for mark in turn_marks(st, (st.get("sessions") or {}).get(liaison.NAME) or {}):
         msg = (st.get("messages") or {}).get(mark)
-        if msg and msg.get("state") == "failed":
+        if msg and msg.get("state") == "failed":   # what a hook refused the model did not read
             continue
         frm = forms.sender(msg) if msg else None
         if not msg or msg.get("channel") == "hubbus":
@@ -777,6 +775,22 @@ def direct_refusal(st, name, owned=None):
     return None
 
 
+def _words_refusal(st, name, owned=None):
+    """Why a session's own words to this contact go through the liaison (direct_refusal), the gate included: under it
+    every text of a session needs a card or the owner's word, and the liaison shows it (core/busgate.py). The core's
+    card to a deputy is not a session's words: deputyroute asks direct_refusal alone."""
+    return direct_refusal(st, name, owned) or ("gate" if busgate.holds(st, name, owned) else None)
+
+
+def _text_refusal(text):
+    """Why a text of a session or the liaison cannot go as it is: none, or over the size (None — it can)."""
+    if not isinstance(text, str) or not text.strip():
+        return EMPTY_TEXT
+    if len(text.encode("utf-8")) > SEND_MAX:
+        return T("core.busstate.send_too_big", "text over 60 KB — the bus has no attachments, only a text or a link")
+    return None
+
+
 NOT_DIRECT = T("core.busstate.not_direct", "not_direct: {why} — words to {name} go through the liaison now: send them "
                                           "again, hub send liaison --to {name} \"…\"")
 DIRECT_THREAD = T("core.busstate.direct_thread",
@@ -843,16 +857,14 @@ def _direct(st, ev, data, actions):
     bus = _bus(st)
     ts = ev["ts"]
     name = data.get("contact")
-    why = direct_refusal(st, name)
+    why = _words_refusal(st, name)
     if why == "bus_off":
         return BUS_OFF
     if why:
         return NOT_DIRECT.format(why=why, name=name)
     text = data.get("text")
-    if not isinstance(text, str) or not text.strip():
-        return EMPTY_TEXT
-    if len(text.encode("utf-8")) > SEND_MAX:
-        return T("core.busstate.send_too_big", "text over 60 KB — the bus has no attachments, only a text or a link")
+    if _text_refusal(text):
+        return _text_refusal(text)
     if "attach" in data:
         why = busfilesfold.attach_refusal(bus, data["attach"]) or files_refusal(bus, name)
         if why:
@@ -1825,16 +1837,7 @@ def _from_liaison(st, ev, kind, data, actions):
             # liaison closes it (done) or answers in the thread
             return forms.Why(DECLINE_OURS.format(id=key, contact=item.get("contact"), thread=item.get("thread")),
                              "decline_ours")
-        why = " ".join(own_words(str(data.get("why") or "")).split())[:300] or None
-        item.update(outcome="declined" if decline else "read", why=why, done=ts)
-        # only another hub's request is answered with the refusal; a session's request the liaison does not send is this
-        # hub's own matter — the other hub asked nothing, and the reason is for the session (even in the request's thread)
-        if decline and key in bus["inbox"]:
-            _decline_notice(bus, item, ev, actions)
-        elif decline:
-            _say(st, ev, item.get("session"), (REQUEST_DECLINED if why else REQUEST_DECLINED_BARE).format(
-                id=key, contact=item.get("contact"), why=why), "s")
-        return None
+        return _close(st, ev, data, key, item, actions)
     if kind == "bus.pass_requested":
         why = pass_refusal(st, data.get("inbox"), data.get("session"), ts)
         if why:
@@ -1843,6 +1846,26 @@ def _from_liaison(st, ev, kind, data, actions):
                         "to": data["session"], **({"note": str(data["note"])[:500]} if data.get("note") else {})})
         return None
     return _send_request(st, ev, data, actions)
+
+
+def _close(st, ev, data, key, item, actions):
+    """bus.decline_requested, bus.done_requested: the liaison closes the item (_from_liaison has checked it) — its reason, the
+    refusal to the other hub, or the word to the session whose request it was."""
+    bus, decline = _bus(st), ev["type"] == "bus.decline_requested"
+    why = " ".join(own_words(str(data.get("why") or "")).split())
+    gate = busgate.declined(st, ev["ts"], item, why, decline and key in bus["inbox"])   # the reason whole, or a refusal
+    if isinstance(gate, str):
+        return gate
+    why = why[:300] or None
+    item.update(outcome="declined" if decline else "read", why=why, done=ev["ts"])
+    # only another hub's request is answered with the refusal; a session's request the liaison does not send is this
+    # hub's own matter — the other hub asked nothing, and the reason is for the session (even in the request's thread)
+    if decline and key in bus["inbox"]:
+        _decline_notice(bus, {**item, **gate}, ev, actions)
+    elif decline:
+        _say(st, ev, item.get("session"), (REQUEST_DECLINED if why else REQUEST_DECLINED_BARE).format(
+            id=key, contact=item.get("contact"), why=why), "s")
+    return None
 
 
 # the words go to another hub (no marks travel there): plain English; a notice of a hub of an earlier release, and the
@@ -1873,7 +1896,7 @@ def _decline_notice(bus, item, ev, actions):
     oid = f"o{ev['seq']}"
     bus["out"][oid] = {"kind": "message", "status": "requested", "contact": item["contact"], "fp": contact["fp"],
                        "source": "liaison", "basis": None, "via": None, "text": text, "agent_to": None,
-                       "thread": thread, "ts": ev["ts"], "of": ev["seq"], "decline": True}
+                       "thread": thread, "ts": ev["ts"], "of": ev["seq"], "decline": True, **item.get("grant", {})}
     actions.append({"do": "bus_send", "session": None, "out": oid, "of": ev["seq"]})
 
 
@@ -2180,13 +2203,12 @@ def _send_request(st, ev, data, actions):
         elif not seen:       # it wrote outside a turn on that hub's words: the latest thread they came to it in
             thread = reply_thread(st, who, name, ts, turn={})
         auto = bool(thread)
-    if not isinstance(text, str) or not text.strip():
-        return EMPTY_TEXT
-    if len(text.encode("utf-8")) > SEND_MAX:
-        return T("core.busstate.send_too_big", "text over 60 KB — the bus has no attachments, only a text or a link")
-    files, files_basis = _files_of(st, bus, ts, name, basis, data)
+    files, files_basis = (why, None) if (why := _text_refusal(text)) else _files_of(st, bus, ts, name, basis, data)
     if isinstance(files, str):
         return files
+    grant = busgate.granted(st, ts, name, text, data, files, files_basis)   # the owner's word, if the gate is on
+    if isinstance(grant, str):
+        return grant
     # the owner message the request of a session is in the chain of (core/chain.py), and whether that chain passed a
     # schedule firing: of its words, else of the liaison's turn on them (the hub passed his "ask them" with --for; the
     # asker: one session's words, none of the owner's or another hub's). An answer in the thread continues it
@@ -2215,6 +2237,7 @@ def _send_request(st, ev, data, actions):
                                                                       for k in answers or [basis]) else {}),
                        **({"root": root, **({"via_schedule": True} if sched else {})} if root else {}),
                        **({"in_owner_turn": True} if mine else {}),
+                       **grant,
                        **({"answers": answers} if answers else {}),
                        **({"files": busfilesfold.to_out(files)} if files else {}),
                        **({"files_basis": files_basis} if files_basis else {})}
@@ -2278,50 +2301,6 @@ def _held(st, ev, data):
     o["card"] = _card(st, ev, CARD_TAG + data["out"], data.get("card") or {}, "out")
     _request_outcome(bus, data["out"], "asked_owner")
     return _last(bus, data, "held")
-
-
-def own_words(text):
-    """The liaison's own text without the core's marks it copied from its prompt (CORE_LABEL, CORE_FENCE): only those
-    forms go — labels at a line's start with the spaces after them (the indent stays; a line of labels only goes
-    whole), a label inside a line with the spaces before it; every word of its and the layout stay."""
-    if not isinstance(text, str) or not (CORE_LABEL.search(text) or CORE_FENCE.search(text)):
-        return text
-    text = CORE_LINE_LABEL.sub(lambda m: "" if m.group(2) is not None else m.group(1), text)
-    return CORE_FENCE.sub("", CORE_LABEL.sub("", text)).strip("\r\n")
-
-
-def _verbatim(said, text):
-    """The words of a message without --to the liaison sends with --text-from mN --text "…": its text, stripped and
-    with the quotes around it off, as it stands in the message (said); else the whole text as it stands there; None —
-    the message does not hold it. The quotes come off only as a pair: none of their kind left unmatched inside
-    («A» or «B» is two quotes, not one). The text stands there in whole words (_stands): a piece of a word is not the
-    author's words."""
-    if not isinstance(said, str) or not isinstance(text, str):
-        return None
-    text = text.strip()
-    if len(text) >= 2 and (text[0], text[-1]) in QUOTES and _paired(text[1:-1], text[0], text[-1]):
-        inner = text[1:-1].strip()
-        if not inner or _stands(inner, said):
-            return inner
-    return text if not text or _stands(text, said) else None
-
-
-def _paired(inside, opening, closing):
-    """No quote of this kind is left unmatched inside a pair: «…» open and close in order; a straight quote, the same
-    on both sides, has no pair of its own to tell, so none may be inside."""
-    if opening == closing:
-        return opening not in inside
-    depth = 0
-    for ch in inside:
-        depth += (ch == opening) - (ch == closing)
-        if depth < 0:
-            return False
-    return depth == 0
-
-
-def _stands(text, said):
-    """text stands in said with no letter, digit or _ right before or after it: whole words, never a piece of one."""
-    return re.search(r"(?<!\w)" + re.escape(text) + r"(?!\w)", said) is not None
 
 
 def _unanswered(bus, mid):
@@ -2696,14 +2675,15 @@ def _owned(st, ev, bid, item, source):
 
 def _to_liaison(st, ev, bid, item, contact):
     from core import forms, liaison, reducer
-    text = liaison.inbound(bid, item, contact, item["marker"], rules_for(_bus(st), item["contact"]),
-                           ours=ours(_bus(st), item))
+    text = busgate.deputy_reply(st, ev, item) or liaison.inbound(
+        bid, item, contact, item["marker"], rules_for(_bus(st), item["contact"]), ours=ours(_bus(st), item))
     if item.get("files") or item.get("secret"):   # what came with the words: names only — the liaison opens nothing
         text = coretext.join(text, "\n\n", bussecret.block(_bus(st), item, liaison=True))
     msg = reducer.new_message(st, f"m{ev['seq']}", liaison.NAME, text,
                               ev["ts"],
                               origin=ORIGIN, channel="hubbus",
-                              hubbus={"inbox": bid, "contact": item["contact"]}, **_chain(item))
+                              hubbus={"inbox": bid, "contact": item["contact"],
+                                      **({"route": item["route"]} if item.get("outcome") else {})}, **_chain(item))
     item["message"] = msg["id"]
 
 
@@ -3181,7 +3161,7 @@ def view(st):
                              "agents": sorted((c.get("agents") or {}).keys()),
                              # a session's words go straight from the core (`bus.direct_requested`): written by a core
                              # that folds that fact, so the CLI of a newer release never sends it to an older daemon
-                             **({"direct": True} if direct_refusal(st, n, owned) is None else {}),
+                             **({"direct": True} if _words_refusal(st, n, owned) is None else {}),
                              # why a letter with files cannot go there now (the CLI refuses before it reads a file)
                              **({"files_no": code} if (code := busfilesfold.send_code(b, c, effective_v(b, c))) else {})}
                          for n, c in sorted((b.get("contacts") or {}).items())},

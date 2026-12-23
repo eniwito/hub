@@ -45,7 +45,7 @@ from core.daemon import default_state_dir  # noqa: E402
 from core.hold import Hold  # noqa: E402
 from modules.jira import links as jira  # noqa: E402
 from modules.tailnet import access  # noqa: E402
-from modules.telegram import business, cardfiles, corecards, digest, fmt, hubs, mermaid, rich  # noqa: E402
+from modules.telegram import askcard, business, cardfiles, corecards, digest, fmt, hubs, mermaid, rich  # noqa: E402
 from modules.voice import speech  # noqa: E402
 from modules.web import attach  # noqa: E402
 from modules.voice import transcribe as voice  # noqa: E402
@@ -871,6 +871,8 @@ class Bot:
         web, names, cfg, cards = self.web_url(), set(self.reader.state["sessions"]), self.hub_config(), self.card_links()
 
         def link(h):
+            if isinstance(h, fmt.AsWritten):
+                return h
             if cwd:
                 h = fmt.link_text(fmt.link_paths(h, files, cwd, session=who), files, cwd, session=who)
             h = fmt.link_sessions(h, web, names)
@@ -2274,7 +2276,7 @@ class Bot:
         if len(ask["answers"]) == len(ask["questions"]):
             self.put("permission.answered", ask["session"], {"request_id": ask["request_id"], "behavior": "allow",
                                                              "answers": ask["answers"],
-                                                             **({"picked": ask["pressed"]} if ask.get("pressed") else {})})
+                                                             **owner.pressed({"picked": ask.get("pressed"), "plain": ask.get("plain")})})
             ask["done"] = True
         return True
 
@@ -3058,7 +3060,8 @@ class Bot:
     core_card = corecards.core_card   # the core's own cards: a repository, a secret (and the closed secret ones)
 
     def on_ask(self, name, data):
-        rid, tool, inp = data.get("request_id"), data.get("tool"), data.get("input") or {}
+        # the card as the core keeps it: with its marks (`plain`, core/busgate.py), which the session's fact does not carry
+        rid, tool, inp = data.get("request_id"), data.get("tool"), (self.core_ask(name, data.get("request_id")) or data).get("input") or {}
         ask_id = self.token()
         for key, live in self.st["live"].items():   # a card from the one who has his message — is also an answer to him
             if name in self.holders(key):
@@ -3069,7 +3072,8 @@ class Bot:
                                              "answers": {}, "msgs": [], "labels": {}, "multi": {}, "picked": {},
                                              # a card of buttons only (options_only: the core's card that changes a folder): no "more
                                              # context", no hint of an own answer, and words never answer it
-                                             "buttons_only": bool(qs) and all(q.get("options_only") is True for q in qs)}
+                                             "buttons_only": bool(qs) and all(q.get("options_only") is True for q in qs),
+                                             "plain": askcard.is_plain(qs)}
             # paths to plans and specs in the question and options — links into "Files"; the same linker as send()
             # uses, so the edit with the descriptions keeps the links the first message had (a path in `code` too)
             cwd = (self.reader.state["sessions"].get(name) or {}).get("cwd")
@@ -3078,26 +3082,20 @@ class Bot:
             # that is gone under the first question, its path a link into "Files"
             got = cardfiles.send(self, self.core_results(name, rid))
             for qi, q in enumerate(qs):
-                said = q.get("question", "") + ("\n\n" + cardresults.block(got) if got and qi == 0 else "")
+                said = askcard.question(q, cardresults.block(got) if got and qi == 0 else "")
                 ask["labels"][str(qi)] = [o.get("label", "") for o in q.get("options") or []]
                 self.option_previews(name, q)   # before the question: the buttons stay the last thing in the chat
                 if q.get("multiSelect"):  # several options: buttons mark, "Done" answers
                     ask["multi"][str(qi)], ask["picked"][str(qi)] = True, []
                 rows = self.ask_rows(ask_id, qi, ask)
-                described = [o for o in q.get("options") or [] if o.get("description")]
                 ids = self.send(said + ("\n\n<i>" + i18n.t("telegram.ask_multi_hint") + "</i>"
                                                          if q.get("multiSelect") else ""),
                                 head=i18n.t("telegram.asks", name=f"<b>{html.escape(name)}</b>"), buttons=rows,
                                 route={"ask": ask_id, "q": qi, "session": name}, cwd=cwd)
                 ask.setdefault("qmsg", {})[str(qi)] = ids[-1] if ids else None
                 ask["msgs"] += ids
-                if described and ids:
-                    def card(link):
-                        opts = "\n".join(f"• <b>{fmt._inline(o.get('label', ''))}</b> — {link(fmt._inline(o['description']))}"
-                                         for o in described)
-                        return (i18n.t("telegram.asks", name=f"<b>{html.escape(name)}</b>") + f"\n{link(fmt._inline(said))}\n\n{opts}\n\n"
-                                + ("<i>" + i18n.t("telegram.ask_multi_hint") + " </i>" if q.get("multiSelect") else "")
-                                + ("" if ask.get("buttons_only") else "<i>" + i18n.t("telegram.ask_own") + "</i>"))
+                if ids and any(o.get("description") for o in q.get("options") or []):
+                    card = lambda link: askcard.whole(name, q, said, link, ask.get("buttons_only"))  # noqa: E731
                     text = card(self.linker(cwd, name))
                     if not self.fits(text):   # the titles of cards and tasks made it too long: the paths only, as before they were added
                         text = card(lambda h: fmt.link_text(fmt.link_paths(h, files, cwd, session=name), files, cwd, session=name) if cwd else h)

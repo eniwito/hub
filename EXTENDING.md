@@ -2067,7 +2067,11 @@ it answers 503 at once and closes; a connection silent for 60 s is closed (with 
   side, and the core puts it into the fact; `/api/answer` also takes an optional `picked` (API 1.42), `{question: [option index]}`,
   the options the owner pressed on the card (the page sends its marks, leaving out an option whose description the card cut
   off): the core keeps the valid indexes in the fact, and the descriptions of those options count as his word for `--for qN`;
-  an answer without it presses nothing; the receipt is 202 `{ok, seq}`, the number of the accepted fact, and whether it was
+  an answer without it presses nothing; a question of a card with `plain: true` (API 1.51: a form whose «Send» lets its text
+  go to another hub, the card of a secret's letter) is drawn as it is written — the question, the labels and the
+  descriptions with their line breaks, no Markdown, no links put into them — and a client that did so sends `plain: true`
+  with the answer (`/api/answer` beside `picked`, `/api/secrets/send` beside `pick`): without it such a press lets nothing
+  go; the receipt is 202 `{ok, seq}`, the number of the accepted fact, and whether it was
   applied is in the session's `answered` in the snapshot, `[{request_id, seq, sig, client_id?}]`, the latest closed cards; a
   repeat on an already closed card with the same decision or the same `client_id` is 200 `{ok, already: true, seq}` of that
   fact, with no second fact; with a different decision it is 409 `{error, reason: "answered_other", seq}`; no such card at all
