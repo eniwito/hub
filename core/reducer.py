@@ -10,7 +10,7 @@ import os
 import re
 import traceback
 
-from core import (appcode, appwatch, askexpired, backbone, board, budget, busstate, cardresults, catalog, chain, chats, codeedits, configwatch, coretext, corewrite, critic, criticflow, delegations, deputies, deputyroute, enginenote, engines, executors, gitaccess, guards, hubrun, identity, journal, layout,
+from core import (appcode, appwatch, askexpired, backbone, board, budget, busgate, busstate, cardresults, catalog, chain, chats, codeedits, configwatch, coretext, corewrite, critic, criticflow, delegations, deputies, deputyroute, enginenote, engines, executors, gitaccess, guards, hubrun, identity, journal, layout,
                   keptfiles, langdata, i18n, lessons, liaison, forms, fyifree, limitresume, mcpwatch, minihub, modelrule, modprompt, modrun, modstate, news, owner, ownerlang, parking, pathmap, poolbusy, profcap, questions, redact, refusals, repocard, restart, routes, schedran, schedule, secretcard, secretfold, specmode, system,
                   taskabout, tools, toolsuggest)
 from core.coretext import T
@@ -2286,13 +2286,8 @@ def _core_facts(st, ev, kind, data, actions, ctx):
                 st[mark] = True
             else:
                 st.pop(mark, None)
-        # the release of the app's code layer this core runs (core/daemon.started_data); none — a hub from git
-        if isinstance(data.get("release"), str) and data["release"]:
-            base = data.get("release_base")
-            st["app_release"] = {"version": data["release"][:64],
-                                 "base": (base if isinstance(base, str) and base else data["release"])[:64]}
-        else:
-            st.pop("app_release", None)
+        busgate.fold(st, data)   # the gate of the liaison's sends (hub.json bus.gate, core/busgate.py); none — as before
+        appwatch.fold_release(st, data)   # the release of the app's code layer this core runs; none — a hub from git
         restart_taken(st, start=True)
         modrun.started(st)   # modules that failed to come up last time try again
         for name in restart.wake(st):   # sessions that asked the hub to restart the hub mid-task
@@ -3633,7 +3628,7 @@ def _session_questions(st, ev, data, actions, name, kind, ts, sess, todo):
                                             **_card_results(st, name, data)})
         questions.asked(st, ev, sess, sess["asks"][-1])   # its number in a text is its title with a link
         if liaison.is_liaison(st, name):   # its form on one incoming item: that item waits for the owner (no 30-min mark)
-            busstate.liaison_asked(st, sess, data.get("request_id"), ts)
+            busgate.liaison_asked(st, sess, data.get("request_id"), ts)   # + its texts, for the gate on its sends
         own_why = _owners_own(st, sess, sess["asks"][-1])
         hub_may = away and own_why is None   # the hub may answer it for him
         # the deputies of this away: for a card he keeps for himself (🚨 too, not held) — only one who decides
@@ -5229,7 +5224,7 @@ def spawn_action(sess, delay=False, st=None):
     # liaison has the core's profile instead (core/liaison.py), the same on every hub
     profile = sess.get("profile") or (sess["session_id"] if sess.get("role") == "agent" else None)
     if sess.get("liaison"):
-        action["liaison"], profile = True, None
+        action["liaison"], profile = busgate.raised(st), None
         action["about"] = sess.get("about")
     if sess.get("critic"):   # a critic (core/critic.py): reading only, the core's profile, the folders it reads
         action["critic"], profile = True, None
@@ -6363,7 +6358,7 @@ def _answer_ask(st, ev, data, sess):
     _answered(sess, ev, data, ask=ask)
     st["owner"]["reminders"].pop(f"q:{sess['name']}:{rid}", None)
     if liaison.is_liaison(st, sess["name"]):   # the item its question held is the liaison's again
-        busstate.liaison_answered(st, rid, ev["ts"])
+        busgate.liaison_answered(st, ask, data, ev["ts"])   # + his press of «Send», for the gate on its sends
     answers = data.get("answers") or {}
     if data.get("behavior") != "allow" and not answers:
         answers = {q.get("question", ""): DECLINED for q in (ask["input"].get("questions") or [])}

@@ -63,6 +63,13 @@ def picks(raw):
     return out
 
 
+def pressed(said):
+    """What a client says of a press beside the answer's words: the options (picked), and that it showed a card the core
+    marked `plain` as it is written (core/busgate.py); nothing pressed — {}."""
+    got = picks(said.get("picked"))
+    return {"picked": got, **({"plain": True} if said.get("plain") is True else {})} if got else {}
+
+
 def chosen_notes(ask, picked):
     """The descriptions of the options the owner pressed on a card (picks): the card shows what an option does under its
     label, so that is part of his choice (an "Install both" whose description named the two plugins was refused for not

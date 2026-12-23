@@ -20,6 +20,30 @@ attaches to each session's next message only what it has not seen yet; the page 
 - `hub task run critic-…` is refused at once: these names belong to the critics. Before, the request was taken, waited
   in the queue and failed at its start, saying the name was taken by another session. Needs `hub restart` — thanks:
   @visualpharm (PR #254)
+- The hub can hold what the liaison and the sessions write to other hubs until your word is on record. Off by default:
+  add `"bus": {"gate": "owner"}` to `hub.json` and run `hub restart`. With it the core, not the liaison's judgement,
+  lets a text go only on one of four grounds. (1) You pressed the option labelled exactly «Send» on the liaison's
+  form, and your client showed you its description, the whole text; one press sends one message, within a day. The page
+  and Telegram show this form and the letter of a secret exactly as they are written, with no Markdown and with the
+  addresses of links, so nothing in them is hidden. A text Telegram could not show, one the page cut off, an answer from
+  the terminal and a form asked before the gate was on do not count: the liaison asks again. (2) The whole text stands
+  word for word in what you typed yourself (`hub bus send … --owner-words mN`); the core's notes of your presses, page
+  buttons, comments in "Files" and messages of a script are not that. (3) Your deputy who decides everything in their
+  area answered «Send» on that form through their own hub, while you are away with the deputies (`hub away
+  --deputies`), and the core had shown them the whole text. (4) The text is an acknowledgement you listed
+  (`"bus": {"gate_ack": ["…"]}`; by default «Received, we have taken it on, we will write with the result» and its
+  Russian twin); files never go with it. A ground is for one hub: the form always starts with «To: <contact>.» — the
+  contact's name in your hub, or the name or the person you gave it, never the label the other hub gave itself. The same
+  text to another hub is refused. Your own message starts with «To: <contact>.» too, or is the text alone, in answer to
+  the liaison's question about one hub; otherwise (other words around the text, «Tell Marina: …», or the text alone typed
+  to a session) the liaison asks you by a form. The files are fixed when the form is asked: those it names in quotes that
+  wait in a request to that hub at that moment; one that comes later, or one of two different files of the same name,
+  does not go. The reason of a declined request goes only on the same grounds, otherwise the other hub reads "no
+  explanation"; a letter with a secret may not be longer than its card shows, and hidden characters in a form or a letter
+  stop it. Not held: your own "Tell the hub", a card the core sends to your deputy, and words to a remote hub's own
+  owners (`hub bus mode remote`: nobody sits at that page to press). A refusal tells the liaison what to show you. A hub
+  that does not turn the gate on works as before, and its liaison gets the same instructions as before. Takes effect
+  after `hub restart`; reload the page
 
 ## 2026-12-22
 - Sessions run on Claude Code 2.1.355: opus and sonnet are the 5.6 models. The model button under the input field and

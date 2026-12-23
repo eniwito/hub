@@ -79,7 +79,8 @@ function form(m, view, done) {
 export function cardAnswer(f, req, pick, label) {
   const say = f.querySelector(".bs-line") || f.appendChild(el("p", "hint bs-line"));
   const send = async (pin) => {
-    const r = await post("/api/secrets/send", { card: req.id, pick, ...(pin ? { pin } : {}) });
+    // plain: the card is drawn as it is written (cards.js) — under the gate of the bus «Give» counts only so
+    const r = await post("/api/secrets/send", { card: req.id, pick, ...(f.dataset.plain ? { plain: true } : {}), ...(pin ? { pin } : {}) });
     if ((r.data || {}).code === "pin" && pick === "give") return askPin(f, say, send, label);
     say.textContent = r.error || "";
   };
