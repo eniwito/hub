@@ -2675,7 +2675,8 @@ def _owned(st, ev, bid, item, source):
 
 def _to_liaison(st, ev, bid, item, contact):
     from core import forms, liaison, reducer
-    text = busgate.deputy_reply(st, ev, item) or liaison.inbound(
+    said = busgate.deputy_reply(st, ev, item)   # under the gate: a deputy's answer on the liaison's form
+    text = said or liaison.inbound(
         bid, item, contact, item["marker"], rules_for(_bus(st), item["contact"]), ours=ours(_bus(st), item))
     if item.get("files") or item.get("secret"):   # what came with the words: names only — the liaison opens nothing
         text = coretext.join(text, "\n\n", bussecret.block(_bus(st), item, liaison=True))
@@ -2683,7 +2684,7 @@ def _to_liaison(st, ev, bid, item, contact):
                               ev["ts"],
                               origin=ORIGIN, channel="hubbus",
                               hubbus={"inbox": bid, "contact": item["contact"],
-                                      **({"route": item["route"]} if item.get("outcome") else {})}, **_chain(item))
+                                      **({"route": item["route"]} if said else {})}, **_chain(item))
     item["message"] = msg["id"]
 
 
