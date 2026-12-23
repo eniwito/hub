@@ -449,13 +449,14 @@ def deputy_text(st, sess, ask, text_of):
 
 def _typed(st, mid, ts):
     """The words the owner typed in message mid, within a day; None — it is not such a message: not his own channel (a
-    session, a module's request in his name, another hub), a script's with no terminal (`no_tty`: nobody typed it), a note
-    of the core in his name (a press on a card, a ×, a decline), a page button, or a comment in «Files» (it carries a
+    session, a module's request in his name, another hub), a script's with no terminal (`no_tty`: nobody typed it), one
+    sent by voice (core/spoken.py: anyone near the microphone could have said it), a note of the core in his name (a press
+    on a card, a ×, a decline), a page button, or a comment in «Files» (it carries a
     quote of the file). Of an answer to a card — only his answer, without the core's head with the question."""
-    from core import guards, tools
+    from core import guards, spoken, tools
     m = (st.get("messages") or {}).get(mid or "") or {}
     if not m.get("from_owner") or m.get("channel") not in guards.OWNER_CHANNELS or tools.dismissal(m) \
-            or any(m.get(k) for k in ("on_behalf", "card_declined", "action", "comment", "no_tty")) \
+            or any(m.get(k) for k in ("on_behalf", "card_declined", "action", "comment", "no_tty")) or spoken.sent(m) \
             or ts - (m.get("created") or 0) > AGE:
         return None
     return str((m.get("answer_body") if m.get("answers_question") else m.get("text")) or "")

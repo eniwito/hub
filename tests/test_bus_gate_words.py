@@ -104,6 +104,23 @@ class Whole(gate.Stand, unittest.TestCase):
                 self.assertIsNone(self.send(text=TEXT, owner_words=self.owner_says(name))[1])
 
 
+class ByVoice(gate.Stand, unittest.TestCase):
+    """Words sent by voice (core/spoken.py) let nothing out: anyone near the microphone could have said them. Dictated ones
+    he sent by a press are his."""
+
+    def said(self, spoken):
+        self.assertIsNone(self.ev("message.received", None, src="web", to="maps", channel="web", owner=True, spoken=spoken,
+                                  text=f"To: {CONTACT}. {TEXT}"))
+        m = self.mid()
+        self.assertEqual(self.st["messages"][m]["spoken"], spoken)
+        return m
+
+    def test_only_the_words_he_sent_himself_go(self):
+        self.ev("core.started", None, src="core", pid=1, spoken=1, bus_verbatim=1, bus_gate={})
+        self.refused(self.send(text=TEXT, owner_words=self.said("sent")), "the core found none")
+        self.assertIsNone(self.send(text=TEXT, owner_words=self.said("draft"))[1])
+
+
 class EveryLanguage(unittest.TestCase):
     """The words the core reads in a form stand in its advice as it reads them, in every language of the hub: a translated
     «To:» or «Send» would send the liaison round in a circle."""
