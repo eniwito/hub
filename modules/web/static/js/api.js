@@ -318,7 +318,9 @@ function stream(fresh = false) {
     if (reloadIfUpdated()) return;
     saveSoon();
     // the first one at once (the marks below say it is drawn), the next ones once per frame; neither breaks the text selection (state.js)
-    if (document.documentElement.dataset.snap) renderSoon(); else renderLive();
+    // and so is one that settles which session is open (an empty address when the hub appears, a renamed one): its feed is asked for below
+    const same = S.cur ? S.snap.sessions.some((s) => s.name === S.cur.name) : /^:(?!sessions$)/.test(S.selected || "");
+    if (same && document.documentElement.dataset.snap) renderSoon(); else renderLive();
     // the list is drawn from a snapshot: the mark the phone app's loading screen waits for (the connection mark goes on
     // when the stream opens, before its first snapshot — megabytes on a big hub); it stays through a reconnect
     if (!document.documentElement.dataset.snap) document.documentElement.dataset.snap = "1";
