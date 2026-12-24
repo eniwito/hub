@@ -55,14 +55,20 @@ def fitted(found, widths):
     return "\n".join([*kept, i18n.t("cli.bus.sessions_more", count=len(lines) - len(kept))])
 
 
+def _in_word(sign):
+    """A vowel sign of an Indic script is part of its word, though not a letter to `re`; the one that colours an emoji
+    is not."""
+    return unicodedata.category(sign) in ("Mn", "Mc") and not 0xfe00 <= ord(sign) <= 0xfe0f
+
+
 def _tokens(text):
-    """The words of a text. A vowel sign of an Indic script is part of its word, though not a letter to `re`."""
     text = unicodedata.normalize("NFC", text.lower())
-    return re.sub(r"[\W_]", lambda m: m[0] if unicodedata.category(m[0])[0] == "M" else " ", text).split()
+    return re.sub(r"[\W_]", lambda m: m[0] if _in_word(m[0]) else " ", text).split()
 
 
 def _dense(word):
-    return word >= "\u2e80"   # Chinese, Japanese, Korean: no spaces between words, or the endings are glued on
+    """Of a script with no spaces between words (Chinese, Japanese, Thai), or with the endings glued on (Korean)."""
+    return word >= "\u2e80" or 0xe00 <= ord(word[0]) < 0xf00
 
 
 def _sought(typed):
@@ -75,17 +81,20 @@ def _sought(typed):
 
 
 def _same_word(a, b):
-    """The same word with other endings: «invoicing» and «invoices», but not «contact» and «contract»."""
+    """The same word with other endings: «prices» and «pricing», but not «contact» and «contract», «with» and
+    «without»."""
+    shorter, longer = sorted((len(a), len(b)))
     common = len(os.path.commonprefix((a, b)))
-    return common >= 4 and common >= 0.7 * min(len(a), len(b)) and abs(len(a) - len(b)) <= 5
+    return common >= max(4, shorter - 2) and (shorter > 5 or longer - shorter <= 2)
 
 
 def _strength(word, tokens):
     """How well a word is found among those of a text: whole or as a beginning — 1, with another ending — less, in the
     middle of a word — the least. A short word only whole and light («a», «of» are everywhere), and one of four or five
     letters lighter than a long one («with», «from»): the matter of a letter is in its long words."""
-    if _dense(word):
-        return 1.0 if any(word in t for t in tokens) else 0.0
+    if _dense(word):   # hiragana alone is mostly the grammar of a phrase
+        weight = 0.1 if all(0x3040 <= ord(c) < 0x30a0 for c in word) else 1.0
+        return weight if any(word in t for t in tokens) else 0.0
     if len(word) < 4:
         return 0.25 if word in tokens else 0.0
     weight = min(1.0, (len(word) - 1) / 6)
@@ -98,15 +107,17 @@ def _strength(word, tokens):
 
 def search(found, words):
     """The rows with any of the words, the best first: by the words found — a rare one weighs more than one half of the
-    sessions have, one in the name more than the same in the text. A name typed alone — that session first."""
+    sessions have, one in the name more than the same in the text, the whole name more yet. A name typed alone, or one that is no
+    ordinary word («api-dev») — that session first."""
     typed = " ".join(words).lower().strip()
     score = [0.0] * len(found)
     texts = [(_tokens(name), _tokens(about)) for name, about, _ in found]
     for word in _sought(typed):
-        hits = [2 * _strength(word, name) + _strength(word, about) for name, about in texts]
+        hits = [2 * _strength(word, name) + _strength(word, about) + 1.5 * (name == [word]) for name, about in texts]
         rarity = math.log(1 + len(found) / max(1, sum(map(bool, hits))))
         score = [s + h * rarity for s, h in zip(score, hits)]
-    ranked = [(row[0].lower() == typed, s, row) for row, s in zip(found, score) if s]
+    named = {typed, *(w for w in typed.split() if not w.isalpha())}
+    ranked = [(row[0].lower() in named, s, row) for row, s in zip(found, score) if s]
     ranked.sort(key=lambda r: r[:2], reverse=True)   # stable: equal ones stay as they were, the hub session first
     return [row for _, _, row in ranked]
 

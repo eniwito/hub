@@ -110,15 +110,35 @@ class ByWords(unittest.TestCase):
         self.assertEqual(self.found(refund + to, money=refund + " " + to, maps=to), ["money"])
 
     def test_other_endings(self):
-        for word, about in (("invoicing", "invoices and refunds"), ("deployments", "deploy of the site")):
+        for word, about in (("invoicing", "invoices and refunds"), ("deployments", "deploy of the site"), ("prices", "pricing"),
+                            ("images", "imaging"), ("caches", "caching"), ("notify", "notifications")):
             self.assertEqual(self.found(word, right=about, wrong="tiles of the maps"), ["right"])
         greek = "".join(map(chr, range(0x3b1, 0x3b8)))   # seven letters, then endings
         self.assertEqual(self.found(greek + chr(0x3bc) * 3, right=greek + chr(0x3bf), wrong="tiles"), ["right"])
-        self.assertIn("no session has any", run(state(3, maps={"state": "idle", "about": "a contract"}), "contact"))
+        for word, about in (("contact", "a contract"), ("without", "with"), ("something", "some"), ("database", "data")):
+            self.assertIn("no session has any", run({"sessions": {"maps": {"state": "idle", "about": about}}}, word))
 
     def test_a_vowel_sign_does_not_cut_a_word(self):
         ka, i, la, na = (chr(n) for n in (0x915, 0x93f, 0x932, 0x928))   # Hindi letters and a vowel sign
         self.assertEqual(self.found(ka + i + la + i + na, money=ka + i + la + i + na, maps=na + i + ka + " " + la), ["money"])
+
+    def test_an_emoji_is_not_a_word(self):
+        sign, heart, gear = chr(0xfe0f), chr(0x2764), chr(0x2699)
+        self.assertEqual(self.found(heart + sign, "refund", maps=gear + sign + " tiles", money="refund"), ["money"])
+        self.assertEqual(self.found(heart + sign + "billing", maps="tiles", money="billing"), ["money"])
+
+    def test_a_phrase_of_thai(self):
+        a, i, b, c = (chr(n) for n in (0xe01, 0xe34, 0xe19, 0xe2b))   # letters and a vowel sign
+        self.assertEqual(self.found(c + a + i + b, money=a + i + b, maps=b + b), ["money"])
+
+    def test_the_grammar_of_a_japanese_phrase_does_not_outweigh_its_matter(self):
+        please = "".join(map(chr, (0x3066, 0x304f, 0x3060, 0x3055, 0x3044)))
+        bill, write = chr(0x767a) + chr(0x7968), chr(0x66f8)
+        self.assertEqual(self.found(bill + please, docs=write + please, money=bill)[0], "money")
+
+    def test_a_name_typed_with_other_words(self):
+        self.assertEqual(self.found("api-dev", "refund", api_dev="", an_api_dev="api dev refund")[0], "api-dev")
+        self.assertEqual(self.found("api", "schema", api="", docs="the api schema")[0], "api")
 
     def test_the_label_of_the_hub_session_is_not_a_word_of_it(self):
         st = state(0, auth={"state": "idle", "about": "login and access"})
