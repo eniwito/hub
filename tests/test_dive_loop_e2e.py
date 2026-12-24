@@ -123,6 +123,13 @@ class Loop(D.Dive):
                         {"sleep": 200}, {"eval": "document.querySelector('.dive-first').textContent"})
         self.assertNotIn("uts the tiles", got[-1]["eval"])
 
+    def test_a_request_is_done_and_not_only_talked_about(self):
+        got = self.page(*self.start(), js("(told.length = 0, phrase('turn off the sounds of the hub'))"), *calls(["hub", {"what": "now", "then": "answer"}], ["open", {"id": "set-theme"}]), {"eval": "told.map((x) => x[2])"},   # the first reading does not turn it into a question
+                        # it only had a name and a word of a question in it, and the data of that session had no answer: once more with the tools
+                        *self.start(), *about("billing and the refunds, what came of it"), js("(window.ended = 0, answer('?'))"), {"until": "asked.length === 2", "ms": 2000}, *calls(["open", {"id": "maps"}]), {"until": "location.hash === '#/s/maps'", "ms": 4000})
+        self.assertIn([True, True], [g["eval"] for g in got if isinstance(g.get("eval"), list)])
+        self.assertTrue(all(g["until"] for g in got if "until" in g), got)
+
     def test_scrolling_goes_where_it_was_told(self):
         for i in range(60):
             self.ev("session.said", "design", text=f"Line {i} of the plan.")

@@ -29,6 +29,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   you there and shows the button. What a session has written is never taken for a request. For an answer the part of the
   feed or of the screen you ask about now goes to OpenAI too, with keys masked, never the screen of the secrets. Needs
   `hub restart web` and a reload of the page
+- A browser that is already open gets no empty tab from the hub on a loaded computer. When the list of processes did not
+  come in time and the browser was slow to answer, the hub took it for closed and started it a second time: the open
+  window got one more empty tab, and the hub's log said "Chrome died at start". Now the browser's own profile is asked as
+  well, and while it is in use nothing is started. Needs `hub restart browser` — thanks: @Eugenius-S (PR #274)
 - A hub that has had thousands of sessions works faster. The core went over every session there ever was on each event
   and three times a second; now it skips the removed ones. On a hub with 8,000 of them, 324 still in the list, the
   core's regular pass takes about a fifth of the time, an event in the journal is taken in four times faster, the page's
@@ -38,6 +42,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   as they were a few minutes ago plus everything since, and the hub reads the day's journal anew in the background.
   Before, the page stayed empty all that time, up to 44 seconds on a busy machine. Works from the second restart on: the
   first one still has nothing to start from
+- A question card no longer jumps right after a chat is opened. It was drawn while the feed was still loading, and the
+  messages that came a moment later pushed it down: a click made in that moment could press another option and send it
+  as your answer. The card now comes together with the feed; if the feed does not load, the card is shown without it.
+  Reload the page — thanks: @Eugenius-S (PR #269)
 - Test browsers left behind by a killed test run or a demo recording are found and stopped, also when the run had a
   temporary folder of its own
 - Voice control: "Send again" on dictated words that were not delivered answers no card that has opened since, like the
@@ -59,6 +67,8 @@ attaches to each session's next message only what it has not seen yet; the page 
   longer cancels a request under way, and noise no longer holds it for longer than two seconds. Sending, answering cards
   and deleting are as they were. For each phrase the hub's log (`hub-up.log`) has a line: its length, how long it took,
   how it ended and why; never a word of it, a name or a sound. Needs `hub restart web` and a reload of the page
+- Voice control: "answer billing that …" puts the words into its field (it was taken for a question about billing), and
+  "turn off …" is done and not answered with how things stand. Needs `hub restart web` and a reload of the page
 - Letters from other hubs reach the right session on a hub with hundreds of them. The liaison picks the addressee from
   `hub bus sessions`, and the list had outgrown what Claude Code shows a model at once: it saw the first few names. The
   list is now a short line per session and always fits, the hub session first; `hub bus sessions <words>` finds the
@@ -71,6 +81,18 @@ attaches to each session's next message only what it has not seen yet; the page 
   slow as a phone's, about 2 noticeable pauses in 12 seconds instead of 8. An update checks far fewer styles, updates that
   come together are drawn once, and the messages of a long chat are prepared in small portions with your clicks and keys
   going in between. How the page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
+- Speech recognized by ChatGPT (where the build has that row): a network the service refuses is named as such, "ChatGPT
+  refused this network: a VPN or a proxy may help". It read as a lost Codex sign-in, and signing in again did not help. A
+  long recording is given more time for its answer: 25 s for 5 minutes of sound, 55 s for 15, no more than 2 minutes; it
+  was 10 s for any length. The hub's log has the HTTP status of a refusal. Needs `hub restart web telegram` — thanks:
+  @Eugenius-S (PR #270)
+- Claude accounts, `hub accounts prefer reset`: the pool moves to an account whose week resets within a day also for a small
+  rest of it (over 5% up to the switch threshold, not 15%), and an account picked by hand is held no longer than until its
+  own week resets; the same command said again lets go of it at once. Needs `hub restart`
+- A chat you come back to has no hole in its feed. When a session went on for more than 150 rows while you were in another
+  chat, or the laptop slept, the page got only the newest of them: the rows in between were missing, and a step that had
+  ended there could stay "running", until the page was reloaded. Needs `hub restart web` — thanks:
+  @Eugenius-S (PR #272)
 - The page takes less memory, most of all in a tab left open for a day. It built its whole list anew on every event, the
   folded "Asleep or failed" too, and on a hub of hundreds of sessions that garbage grew to hundreds of megabytes: an event
   now makes a third less of it. A tab in the background draws nothing until you look at it again (its title, its badge and
