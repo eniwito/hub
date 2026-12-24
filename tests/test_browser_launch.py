@@ -2,6 +2,9 @@
 its main process and started it again, over and over, leaving a pile of Chromes that nearly brought the system down.
 Now a launch gets LAUNCH_GRACE, a second Chrome on the same profile is never started, and a hung one is killed whole."""
 import tests  # noqa: F401 — ignore this machine's settings
+import os
+import socket
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -101,6 +104,14 @@ class HeldProfile(unittest.TestCase):
                 for t in (5, 70, 300):                      # past every pause between starts
                     self.at(t, start)
                 self.assertEqual((self.sup.crashes, self.launched, self.killed), ({}, [], []))
+
+    @unittest.skipUnless(sys.platform == "linux", "elsewhere a full queue refuses as a dead socket does")
+    def test_a_hung_chrome_holds_its_profile_however_often_it_is_asked(self):
+        # a Chrome that takes no connections keeps each look in its queue of a few: after the sixth the profile read as free
+        with tempfile.TemporaryDirectory(prefix="s", dir="/tmp") as profile, socket.socket(socket.AF_UNIX) as chrome:
+            chrome.bind(os.path.join(profile, "SingletonSocket"))
+            chrome.listen(1)
+            self.assertEqual([browsers.singleton_listens(profile) for _ in range(6)], [True] * 6)
 
 
 if __name__ == "__main__":
