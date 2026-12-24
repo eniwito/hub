@@ -6,19 +6,28 @@
 // link checked, a step's output), changes what no list here names, and builds them all anew (S.anew, state.js).
 import { lookSig } from "./dom.js";
 import { liveFeed } from "./lent.js";
+import { filesOrigin, themeParam } from "./origin.js";
 import { S, msgOf } from "./state.js";
 
+// What a row is made of besides its entries, by the code of its builders (feed.js KINDS, markdown.js, who.js, busthread.js):
+// - the view: "Brief" and its boxes, short paths, the theme, where "Files" is and the theme its links carry, the day — world;
+// - the snapshot: every part but ASIDE (reactions, cards, features, Jira, the models' names) — world; sessions and linked hubs —
+//   person, contact; a message's delivery record — factsOf;
+// - the files the session touched — freshFiles; the folds the page measures (foldTall) are written into the rows on the page;
+// - what comes later (a path, a picture, a title, a diagram, a helper's steps) — again, or a redraw of its own (renderLive);
+// - what the owner opens, picks and jumps to — his redraws build everything; the clocks tick by themselves.
+// tests/test_web_page_memory.py test_a_kept_turn_says_what_a_whole_build_would goes through them: a new one is added to both.
 // The parts of the snapshot no row is made of; of sessions and linked hubs — what rows show of them (person, contact), of messages — each turn's own.
 // Any other part, one a later core adds too, builds the feed anew when it changes
 const ASIDE = new Set(["seq", "sessions", "messages", "timelines", "timeline_rev", "schedule", "delegations", "browsers", "engines", "bus", "limits", "account"]);
-const person = (s) => [s.name, s.icon, s.kind, s.role, s.cwd, s.state === "removed", ...(s.pending || []).map((r) => r.id)];
+const person = (s) => [s.name, s.icon, s.kind, s.role, s.cwd, s.system, s.state === "removed", ...(s.pending || []).map((r) => r.id)];
 const contact = (c) => [c.name, c.alias, c.label, c.verified];
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 let world = [], people = [], contacts = [], turns = new Map(), loose = false;
 const alike = (was, now, shown) => was.length === now.length && now.every((x, i) => x === was[i] || same(shown(x), shown(was[i])));
 function worldNow() {
-  const parts = [S.cur?.name, S.compact, S.brief, S.shortPaths, lookSig(), new Date().toDateString()];
+  const parts = [S.cur?.name, S.compact, S.brief, S.shortPaths, lookSig(), new Date().toDateString(), filesOrigin(), themeParam()];
   for (const k of Object.keys(S.snap)) if (!ASIDE.has(k)) parts.push(k, S.snap[k]);
   const who = S.snap.sessions || [], hubs = S.snap.bus?.contacts || [];
   return { parts, who, hubs, same: !S.anew && same(world, parts) && alike(people, who, person) && alike(contacts, hubs, contact) };
@@ -47,6 +56,8 @@ function freshFiles() {
   return names;
 }
 
+// any words of an entry: its text, a caption, a quote, the questions of a card, the request a thread's answer came to
+const names = (part, files) => { const all = JSON.stringify(part); return files.some((n) => all.includes(JSON.stringify(n).slice(1, -1))); };
 const entries = (part) => part.flatMap((x) => (x.kind === "group" ? x.items : [x]));
 // what the rows of a turn are made of; an entry made for one redraw (a hidden message, a thread joined with its answer) — by
 // what it was made of
@@ -93,7 +104,7 @@ export function byTurns(list, begins, running, make) {
   return parts.flatMap((part, i) => {
     const first = !i, last = i === parts.length - 1, key = `${part[0].kind}:${part[0].seq}`, before = first ? null : parts[i - 1].at(-1).kind, facts = [before, ...factsOf(part)];
     const old = keep && live ? was.get(key) : null;
-    const named = files.length && entries(part).some((it) => typeof it.text === "string" && files.some((n) => it.text.includes(n)));
+    const named = files.length && names(part, files);
     if (old && !old.loose && !named && old.first === first && old.last === last && (!last || old.running === running)
         && same(old.facts, facts) && old.nodes.every((n) => n.parentNode === live && !due.has(n))) { turns.set(key, old); return old.nodes; }
     loose = entries(part).some(onItsWay);

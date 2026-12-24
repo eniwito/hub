@@ -280,6 +280,84 @@ class PageMemory(PageInChrome):
 
     CLOCK = "{ const now = Date.now.bind(Date); Date.now = () => now() + (window.__shift || 0); }"
 
+    # The rows on the page against a whole build of the same data: attributes in one order, without the clocks, that tick by themselves
+    ROWS = ("window.__rowsNow = () => { const say = (n) => n.nodeType === 3 ? n.nodeValue : n.nodeType !== 1 ? '' : n.matches('.ago, .elapsed') ? '<t>'"
+            " : '<' + n.tagName + [...n.attributes].filter((a) => !/^(data-clean.*|title)$/.test(a.name) && !(a.name === 'style' && !a.value) && !(a.name === 'class' && !a.value))"
+            ".map((a) => ' ' + a.name + '=' + a.value).sort().join('') + '>' + [...n.childNodes].map(say).join('') + '</>';"
+            " return [...document.querySelectorAll('.feed-inner > .row[data-key]')].map(say); };")
+
+    def same_as_whole(self, what, sender="b"):
+        """After a change, with another session's event on top: the rows say what a whole build of the feed says."""
+        self.ev("turn.tool", sender, id=f"other-{what}", name="Bash", input={"command": "x"})
+        got = self.page({"sleep": 900}, {"eval": "(window.__kept = window.__rowsNow(), window.st.render(), window.__whole = window.__rowsNow(), 1)"},
+                        {"eval": "(() => { const a = window.__kept, b = window.__whole; if (a.length !== b.length) return [a.length, b.length]; const i = a.findIndex((x, k) => x !== b[k]);"
+                                 " if (i < 0) return null; let k = 0; while (a[i][k] === b[i][k]) k++; return [i, a[i].slice(Math.max(0, k - 80), k + 160), b[i].slice(Math.max(0, k - 80), k + 160)]; })()"})
+        with self.subTest(what):
+            self.assertIsNone(got[-1].get("eval"), what)
+
+    def test_a_kept_turn_says_what_a_whole_build_would(self):
+        work = os.path.join(self.state, "work")
+        os.makedirs(os.path.join(work, "docs"))
+        for name in ("late.md", "seen.md"):
+            with open(os.path.join(work, "docs", name), "w", encoding="utf-8") as f:
+                f.write("# A file")
+        # /api/paths answers when it is told to; the clocks of the page run fast
+        init = ("{ const f = window.fetch; window.__hold = true; window.fetch = async (u, o) => { const r = await f(u, o); if (String(u).includes('/api/paths')) while (window.__hold) await new Promise((k) => setTimeout(k, 50)); return r; };"
+                " const si = window.setInterval; window.setInterval = (g, ms, ...a) => si(g, ms >= 5000 ? 400 : ms, ...a); }" + self.CLOCK + self.ROWS)
+        self.ev("session.requested", "a", session_id="s-a", cwd=work, channel="cli", owner=True)
+        self.ev("session.started", "a", session_id="s-a")
+        self.chat("b", 1)
+        said = lambda text: (self.ev("turn.started", "a", marker=None, prompt_head="x"), self.ev("session.said", "a", text=text), self.ev("turn.result", "a", text=text))
+        m = self.j.append("message.received", None, {"to": "a", "text": "A paragraph that is long enough to be measured, and fits. " * 12, "channel": "session", "sender": "b", "owner": False})
+        self.ev("turn.started", "a", marker=f"m{m['seq']}", prompt_head="x")
+        said("A paragraph that is long enough to be measured, and fits. " * 12)
+        said("the file is `docs/late.md`, and `other` is a session to come")
+        said("a picture nobody has: /w/none/shot.png")
+        reply = self.j.append("session.said", "a", {"text": "react to this"})
+        self.ev("owner.file", None, path=os.path.join(work, "report.md"), caption="as in `seen.md`", channel="session", owner=False, sender="a")
+        self.ev("turn.started", "a", marker=None, prompt_head="x")
+        self.ev("turn.tool", "a", id="run-1", name="Bash", input={"command": "make"})
+        self.page({"local": {"hub.feed": "full"}}, {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": init}, {"wait": "react to this", "ms": 15000},
+                  {"eval": "import('/static/js/state.js').then((m) => { window.st = m; }), 1"}, {"until": "!!window.st"}, {"sleep": 1500})
+        self.same_as_whole("a message measured and shown whole")
+        self.page({"eval": "(window.__hold = false, 1)"}, {"sleep": 700})
+        self.same_as_whole("the answer about the paths came after the turn was kept")
+        self.assertTrue(self.page({"eval": "[...document.querySelectorAll('.feed .md a')].some((a) => a.textContent.includes('late.md'))"})[0]["eval"])
+        self.page({"sleep": 2500})
+        self.same_as_whole("a picture that failed")
+        self.ev("session.requested", "other", session_id="s-other", cwd="/w", channel="cli", owner=True)
+        self.ev("session.started", "other", session_id="s-other")
+        self.same_as_whole("a session named in the text appeared")
+        self.ev("turn.tool", "a", id="read-1", name="Read", input={"file_path": os.path.join(work, "docs", "seen.md")})
+        self.page({"sleep": 700})
+        self.same_as_whole("a file named in a caption was opened by the session")
+        self.ev("message.reacted", None, target=str(reply["seq"]), emoji="\U0001f44d", session="a", quote="react to this", channel="web", owner=True)
+        self.same_as_whole("a reaction")
+        self.ev("session.iconed", "b", icon="\U0001f4e6", channel="web", owner=True)
+        self.same_as_whole("another icon of the session that wrote")
+        self.assertIn("\U0001f4e6", self.page({"eval": "document.querySelector('.feed .row.from .byline').textContent"})[0]["eval"])
+        self.ev("turn.tool_result", "a", id="run-1", ok=True, text="built")
+        self.same_as_whole("a running step ended")
+        ask = self.j.append("permission.requested", "a", {"request_id": "r1", "tool": "AskUserQuestion", "interactive": True,
+                                                          "input": {"questions": [{"question": "Which one?", "options": [{"label": "One"}, {"label": "Two"}]}]}})
+        self.same_as_whole("a card is open")
+        self.ev("session.said", "a", text=f"as asked in q{ask['seq']}")
+        self.ev("permission.answered", "a", request_id="r1", answers={"Which one?": "One"}, channel="web", owner=True)
+        self.same_as_whole("the card is answered")
+        self.page({"eval": "(localStorage.setItem('hub.theme', JSON.stringify({ id: 'core:clean' })), 1)"})
+        self.same_as_whole("the theme was changed in another tab: the links carry it")
+        self.page({"eval": "(window.dispatchEvent(new CustomEvent('hub-theme')), 1)"})
+        self.same_as_whole("the theme was changed here")
+        for mode in ("true", "false"):
+            self.page({"eval": f"(window.st.setCompact({mode}), window.st.renderPane(), 1)"}, {"sleep": 300})
+            self.same_as_whole(f"Brief: {mode}")
+        self.page({"eval": "(window.st.setShortPaths(true), window.st.setBrief('quote', true), 1)"})
+        self.same_as_whole("the boxes of the view")
+        was = self.page({"eval": "document.querySelector('.feed .ago')?.textContent"})[0]["eval"]
+        self.page({"eval": "(window.__shift = 3600000 * 30, 1)"}, {"sleep": 1500})
+        self.same_as_whole("a day later")
+        self.assertNotEqual(self.page({"eval": "document.querySelector('.feed .ago')?.textContent"})[0]["eval"], was)
+
     def test_a_kept_row_finds_the_file_that_was_not_there(self):
         # building the row was the try: a path that led nowhere became a link, a picture named before it was made appeared
         work = os.path.join(self.state, "work")

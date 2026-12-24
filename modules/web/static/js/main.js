@@ -20,7 +20,7 @@ import { jumpDown } from "./jumpdown.js";
 import { notePlace, placeTop, rowAt, savedPlace } from "./readingplace.js";
 import { lending } from "./lent.js";
 import { mergeFeed, stamp } from "./feedmerge.js";
-import { standIn } from "./keptturns.js";
+import { again, standIn } from "./keptturns.js";
 import { ahead, collect, hasRows } from "./ahead.js";
 import { endHold, newest, stillHeld } from "./newhold.js";
 import { boardChoices, boardFrame, boardOpen, boardSwitch, markOpen } from "./boards.js";
@@ -846,7 +846,7 @@ const jumper = jumpDown(() => {
     setScroll(f, top);
   }
   // the highlight is put on the row on the page (not on the second press: it leaves the answer): the next snapshot draws it anew
-  if (last && !inside && !second) { jump.arrive = last.dataset.key; jump.arriveAt = Date.now(); last.classList.add("arrive"); last.__built = null; }
+  if (last && !inside && !second) { jump.arrive = last.dataset.key; jump.arriveAt = Date.now(); last.classList.add("arrive"); last.__built = null; again(last, 1200); }
   if (m) m.ack = m.count;
   if (toEnd) delete shownBtn[name]; else shownBtn[name] = 2;   // pressed to the end: it has done its job; at the answer's start it stays, "to the end"
   syncNew(f, name);
