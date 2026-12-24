@@ -8533,6 +8533,7 @@
  "web.srv.voice_session_gap": "Кусок не продолжает то, что уже есть на хабе. Продолжай с размера из ответа",
  "web.srv.voice_session_none": "Такой загрузки записи нет (она завершена или устарела). Начни загрузку записи заново",
  "web.srv.voice_why_engine_busy": "распознавание занято другой записью",
+ "web.srv.voice_why_cloud_blocked": "ChatGPT отказал этой сети: может помочь VPN или прокси",
  "web.srv.voice_why_cloud_login": "ChatGPT: у хаба нет входа Codex или он потерян",
  "web.srv.voice_why_cloud_limit": "ChatGPT: исчерпан лимит входа Codex",
  "web.srv.voice_why_cloud_failed": "ChatGPT не ответил (сеть или сервис)",

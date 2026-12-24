@@ -485,7 +485,7 @@ def step_voice(job, run=subprocess.run):
 
 # the cloud row's refusal (modules/voice/chatgpt.CODES) -> the reason the page shows, as for a recording
 CLOUD_WHY = {"cloud_login": "web.srv.voice_why_cloud_login", "cloud_limit": "web.srv.voice_why_cloud_limit",
-             "cloud_failed": "web.srv.voice_why_cloud_failed"}
+             "cloud_failed": "web.srv.voice_why_cloud_failed", "cloud_blocked": "web.srv.voice_why_cloud_blocked"}
 
 
 def step_voice_cloud(job):

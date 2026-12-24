@@ -12,10 +12,11 @@ import urllib.parse
 from core import net
 
 
-def send(method, url, body=None, headers=None, timeout=30):
+def send(method, url, body=None, headers=None, timeout=30, answer=None):
     """(connection, response): the caller reads the answer and closes the connection. OSError on any network or
     HTTP-protocol failure (a refusal, a timeout, TLS, a proxy's refusal of the CONNECT, an answer that is not HTTP) —
-    the connection is closed then."""
+    the connection is closed then. answer — a wait of its own for what follows the connection (sending the body, each read
+    of the answer), s; without it timeout is for both."""
     u = urllib.parse.urlsplit(url)
     try:
         port = u.port
@@ -44,7 +45,7 @@ def send(method, url, body=None, headers=None, timeout=30):
         # has not restarted since the update (a proxy with no host reaches http.client)
         raise OSError(f"the proxy setting: {type(e).__name__}: {e}") from e
     try:
-        conn.request(method, target, body, headers)
+        _connected(conn, answer).request(method, target, body, headers)
         return conn, conn.getresponse()
     except OSError:
         conn.close()
@@ -58,9 +59,18 @@ def send(method, url, body=None, headers=None, timeout=30):
         raise
 
 
-def request(method, url, body=None, headers=None, timeout=30, limit=None):
+def _connected(conn, answer):
+    """conn; with a wait of its own for the answer — connected (on its timeout), then given that wait."""
+    if answer is not None:
+        if conn.sock is None:   # a proxy on TLS: net.connection has already connected
+            conn.connect()
+        conn.sock.settimeout(answer)
+    return conn
+
+
+def request(method, url, body=None, headers=None, timeout=30, limit=None, answer=None):
     """(status, headers, the answer — up to `limit` bytes, all of it without one); OSError as in send()."""
-    conn, resp = send(method, url, body, headers, timeout)
+    conn, resp = send(method, url, body, headers, timeout, answer)
     try:
         return resp.status, resp.headers, resp.read() if limit is None else resp.read(limit)
     except http.client.HTTPException as e:   # IncompleteRead: the answer broke off
