@@ -69,6 +69,10 @@ attaches to each session's next message only what it has not seen yet; the page 
 - Voice control is an experimental feature and is off by default now, while it is being improved: no item in the ☰ menu, no
   microphone, nothing runs for it. If you use it, turn it on once in Settings → Plugins → "Voice control"; the choice is
   kept. Needs `hub restart web` and a reload of the page
+- A long chat pauses less while sessions write in it, most of all on a phone and on a busy computer: with a processor as
+  slow as a phone's, about 2 noticeable pauses in 12 seconds instead of 8. An update checks far fewer styles, updates that
+  come together are drawn once, and the messages of a long chat are prepared in small portions with your clicks and keys
+  going in between. How the page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
