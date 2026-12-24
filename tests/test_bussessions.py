@@ -44,7 +44,7 @@ class Everyone(unittest.TestCase):
         for words in ((), (greek.strip(),)):
             out = run(state(270, about=greek * 20), *words)
             self.assertLess(len(out.encode()), THRESHOLD - 5_000)
-            self.assertEqual(len(out.splitlines()), 270 if words else 271)
+            self.assertEqual(len(out.splitlines()), 271)
 
     def test_a_few_sessions_get_lines_of_120(self):
         self.assertEqual(max(map(len, run(state(3)).splitlines())), 120)
@@ -54,6 +54,10 @@ class Everyone(unittest.TestCase):
         self.assertLess(len(out.encode()), THRESHOLD - 5_000)
         left = 3001 - (len(out.splitlines()) - 1)
         self.assertIn(f"{left} more", out.splitlines()[-1])
+
+    def test_a_long_name_is_whole_and_bare(self):
+        rows = {f"a-project-with-a-really-long-session-name-{i:04}": {"state": "idle", "about": "maps " * 20} for i in range(500)}
+        self.assertEqual(names(run({"sessions": rows})), sorted(rows))
 
     def test_no_sessions(self):
         self.assertEqual(run({"sessions": {}}), "no sessions to pass to")
@@ -69,20 +73,40 @@ class ByWords(unittest.TestCase):
     def test_any_word_the_most_words_first_the_line_in_full(self):
         st = state(**self.MORE)
         out = run(st, "BILLING", "ledger")
-        self.assertEqual(names(out), ["billing", "shop"])      # not a removed one, not an executor
-        self.assertTrue(out.splitlines()[0].endswith("the ledger"))
+        self.assertEqual(names(out), ["billing", "shop", "zeta-hub"])   # the hub session always; not a removed one, not an executor
+        self.assertTrue(out.splitlines()[0].endswith("the ledger"))   # not cut
         self.assertEqual(names(run(st, "shop", "billing"))[0], "shop")
         self.assertEqual(run(st, "BILLING ledger"), out)       # the words in one pair of quotes
 
     def test_another_ending_of_a_word_is_found_and_a_short_word_is_a_whole_one(self):
         st = state(3, **self.MORE)
-        self.assertEqual(names(run(st, "invoicing", "refunded")), ["billing"])
+        self.assertEqual(names(run(st, "invoicing", "refunded")), ["billing", "zeta-hub"])
         self.assertIn("no session has any", run(st, "ink"))    # "link" is another word
+
+    def found(self, *words, **about):
+        return names(run({"sessions": {k.replace("_", "-"): {"state": "idle", "about": v} for k, v in about.items()}}, *words))
+
+    def test_the_little_words_of_a_letter_do_not_outweigh_its_matter(self):
+        self.assertEqual(self.found(*"The refund of the invoice was charged twice".split(),
+                                    docs="the texts of the site, what was written for it", money="refunds and invoices")[0], "money")
+
+    def test_a_session_named_exactly_so_is_first(self):
+        self.assertEqual(self.found("api-dev", api_dev="", an_api_dev="the api dev archive")[0], "api-dev")
+
+    def test_the_middle_of_another_word_is_the_weakest(self):
+        self.assertEqual(self.found("rate", art="generated decorated pictures", money="the exchange rate"), ["money", "art"])
+
+    def test_a_plural_of_a_short_word(self):
+        self.assertEqual(self.found("banks", money="bank card limits", maps="tiles"), ["money"])
+
+    def test_a_script_without_spaces(self):
+        a, b, c = (chr(0x4e00 + i) for i in range(3))
+        self.assertEqual(self.found(b + c, money=a + b + c + a, maps=a + a), ["money"])
 
     def test_a_word_of_everyone_still_fits(self):
         out = run(state(400), "tiles")
         self.assertLess(len(out.encode()), THRESHOLD - 5_000)
-        self.assertEqual(len(out.splitlines()), 400)
+        self.assertEqual(len(out.splitlines()), 401)
 
     def test_nothing_found_names_the_hub_session(self):
         self.assertIn("pass it to the hub session: zeta-hub", run(state(), "submarine"))

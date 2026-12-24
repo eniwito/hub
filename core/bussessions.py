@@ -3,7 +3,8 @@
 Without words — every live session, a short line each: the hub session first, then by name. The whole list always fits
 into what Claude Code gives a model at once: a longer output of a command goes to a file with a 2 KB preview, and the
 liaison reads no files, so it chose from the first few names. With words — the sessions that have any of them in the name
-or in what the session does, the most words first, the lines in full."""
+or in what the session does, the best match first, the lines in full, and the hub session."""
+import math
 import re
 
 from core import busstate, i18n
@@ -28,7 +29,9 @@ def rows(st):
 def _line(name, about, width):
     """A line cut to width; the name is never cut."""
     line = f"{name} — {about}"
-    return line if width is None or len(line) <= width else line[:max(width - 1, len(name))].rstrip() + "…"
+    if width is None or len(line) <= width:
+        return line
+    return line[:width - 1].rstrip() + "…" if width > len(name) + 5 else name   # no room for a word: no «…» on the name
 
 
 def _size(line):
@@ -51,28 +54,40 @@ def fitted(found, widths):
     return "\n".join([*kept, i18n.t("cli.bus.sessions_more", count=len(lines) - len(kept))])
 
 
-def _hits(word, text):
-    """2 — the word is there, 1 — its beginning is (another ending of it), 0 — no. A short word only as a whole one:
-    «a», «to» are inside of everything."""
+def _tokens(text):
+    return re.findall(r"[^\W_]+", text.lower())
+
+
+def _strength(word, tokens):
+    """How well a word is found among those of a text: whole or as a beginning — 1, with another ending — less, in the
+    middle of a word — the least. A short word only whole and light («a», «of» are everywhere); in a script without
+    spaces — anywhere."""
+    if word >= "\u2e80":   # Chinese, Japanese, Korean
+        return 1.0 if any(word in t for t in tokens) else 0.0
     if len(word) < 4:
-        return 2 if word in re.findall(r"\w+", text) else 0
-    if word in text:
-        return 2
-    return 1 if len(word) > 5 and word[:-2] in text else 0
+        return 0.25 if word in tokens else 0.0
+    if any(t.startswith(word) for t in tokens):
+        return 1.0
+    stem = word if len(word) == 4 else word[:-1] if len(word) == 5 else word[:-2]
+    if any(t.startswith(stem) for t in tokens):
+        return 0.6
+    return 0.3 if any(word in t for t in tokens) else 0.0
 
 
 def search(found, words):
-    """The rows with any of the words, the most of them first; a word of the name outweighs the same in the text."""
-    words = list(dict.fromkeys(re.findall(r"\w+", " ".join(words).lower())))
-    ranked = []
-    for row in found:
-        name, about = row[0].lower(), row[1].lower()
-        hits = [(_hits(w, name), _hits(w, about)) for w in words]
-        score = (sum(1 for h in hits if any(h)), sum(2 * n + a for n, a in hits))
-        if score[0]:
-            ranked.append((score, row))
-    ranked.sort(key=lambda r: r[0], reverse=True)   # stable: equal ones stay as they were, the hub session first
-    return [row for _, row in ranked]
+    """The rows with any of the words, the best first: a session named exactly so, then by the words found — a rare one
+    weighs more than one half of the sessions have, one in the name more than the same in the text."""
+    typed = " ".join(words).lower()
+    words = list(dict.fromkeys(_tokens(typed)))
+    score = [0.0] * len(found)
+    texts = [(_tokens(name), _tokens(about)) for name, about, _ in found]
+    for word in words:
+        hits = [2 * _strength(word, name) + _strength(word, about) for name, about in texts]
+        rarity = math.log(1 + len(found) / max(1, sum(map(bool, hits))))
+        score = [s + h * rarity for s, h in zip(score, hits)]
+    ranked = [(row[0].lower() in typed.split(), s, row) for row, s in zip(found, score) if s]
+    ranked.sort(key=lambda r: r[:2], reverse=True)   # stable: equal ones stay as they were, the hub session first
+    return [row for _, _, row in ranked]
 
 
 def text(st, words=()):
@@ -84,9 +99,10 @@ def text(st, words=()):
     if not words:
         return fitted(everyone, narrow)
     found = search(everyone, words)
-    if found:
-        return fitted(found, (None, *narrow))
-    hub = next((name for name, _, is_hub in everyone if is_hub), None)
+    hub = next((row for row in everyone if row[2]), None)
+    if found:   # the hub session is always there: whom to choose when none of them fits
+        rest = [] if hub is None or hub in found else [_line(*hub[:2], LINE)]
+        return "\n".join([fitted(found, (None, *narrow)), *rest])
     said = " ".join(words)[:200]
-    return i18n.t("cli.bus.sessions_no_match_hub", words=said, hub=hub) if hub else \
+    return i18n.t("cli.bus.sessions_no_match_hub", words=said, hub=hub[0]) if hub else \
         i18n.t("cli.bus.sessions_no_match", words=said)
