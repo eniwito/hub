@@ -41,7 +41,7 @@ attaches to each session's next message only what it has not seen yet; the page 
 - A question card no longer jumps right after a chat is opened. It was drawn while the feed was still loading, and the
   messages that came a moment later pushed it down: a click made in that moment could press another option and send it
   as your answer. The card now comes together with the feed; if the feed does not load, the card is shown without it.
-  Reload the page
+  Reload the page — thanks: @Eugenius-S (PR #269)
 - Test browsers left behind by a killed test run or a demo recording are found and stopped, also when the run had a
   temporary folder of its own
 - Voice control: "Send again" on dictated words that were not delivered answers no card that has opened since, like the

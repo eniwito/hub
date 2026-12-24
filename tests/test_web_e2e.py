@@ -28489,7 +28489,7 @@ class PageInChrome(test_web.WebTest):
         self.assertTrue(got[-1]["eval"][0] > 1400, got[-1])   # base64 of more than 1 KB: not a header
 
     CARD_TOPS = ("window.__tops = []; { const f = () => { const c = document.querySelector('main .ask-card'), y = c && Math.round(c.getBoundingClientRect().top); "
-                 "if (c && window.__tops.at(-1) !== y) window.__tops.push(y); requestAnimationFrame(f); }; f(); }")
+                 "if (c?.checkVisibility({ opacityProperty: true }) && window.__tops.at(-1) !== y) window.__tops.push(y); requestAnimationFrame(f); }; f(); }")
 
     def test_a_question_card_comes_with_the_feed_and_does_not_move_under_the_pointer(self):
         # the card was drawn under "Loading the feed\u2026", and the rows that came a moment later pushed it down: a click aimed at
@@ -28509,8 +28509,29 @@ class PageInChrome(test_web.WebTest):
         broken = ("{ const of = window.fetch; window.fetch = (u, ...r) => String(u).startsWith('/api/timeline') "
                   "? Promise.reject(new TypeError('no network')) : of(u, ...r); }")
         got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": broken},
-                        {"until": "!!document.querySelector('main .feed-wait') && !!document.querySelector('main .ask-card')", "ms": 9000})
+                        {"until": "!!document.querySelector('main .feed-wait') && !!document.querySelector('main .ask-card')"
+                                  "?.checkVisibility({ opacityProperty: true })", "ms": 9000})
         self.assertTrue(got[-1]["until"], got[-1])
+
+    def test_a_question_card_opened_from_the_strip_while_the_feed_loads_is_seen(self):
+        # the cursor is never in a card nobody sees: "To the question" shows it at once, a key there answers what is on the screen
+        self.card_mic_page(0)
+        seen = "document.querySelector('main .ask-card')?.checkVisibility({ opacityProperty: true })"
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": CleanTheme.SK_HOLD},
+                        {"until": "!!document.querySelector('main .feed-loading') && !!document.querySelector('.strip-row[data-q] button')", "ms": 9000},
+                        {"eval": seen}, {"click": "To the question"}, {"eval": f"[{seen}, !!document.activeElement.closest('.ask-card')]"})
+        self.assertEqual((got[2]["eval"], got[4]["eval"]), (False, [True, True]), got)
+
+    def test_esc_while_the_feed_loads_closes_the_question_and_not_the_turn(self):
+        # the card is not seen until the feed is here, but it is the open question all the same: without its node Esc cut the turn
+        self.card_mic_page(0)
+        posts = (";(() => { window.__posts = []; const of = window.fetch; window.fetch = (u, o) => { if (o?.method === 'POST') "
+                 "window.__posts.push(String(u)); return of(u, o); }; })()")
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": CleanTheme.SK_HOLD + posts},
+                        {"until": "!!document.querySelector('main .feed-loading') && window.__held.length > 0", "ms": 9000},
+                        {"key": "Escape"}, {"until": "window.__posts.some((u) => /dismiss|interrupt/.test(u))", "ms": 5000},
+                        {"eval": "window.__posts.filter((u) => /dismiss|interrupt/.test(u))"})
+        self.assertEqual(got[-1]["eval"], ["/api/question/dismiss"], got)
 
     def test_card_mic_click_records_until_the_second_click_with_a_real_recorder(self):
         # 11.12: the microphone of a question card, real MediaRecorder and real mouse: a tap starts the recording, it goes
