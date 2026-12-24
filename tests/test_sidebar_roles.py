@@ -68,10 +68,13 @@ class RolesList(PageInChrome):
             " li.querySelector('.srow').title])]))})))")
     OPEN_ALL = "[...document.querySelectorAll('#list .fork-toggle[aria-expanded=\"false\"]')].forEach((t) => t.click()), 1"
 
-    def shelves(self, *pre):
+    REST = "document.querySelector('#list details.resting:not([open]) > summary').click(), 1"   # folded it holds no rows
+
+    def shelves(self, *pre, rest=False):
         got = self.page(*pre, {"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/#/"},
                         {"until": "!!document.querySelector('#list li[data-s=\"hub-dev\"], #list li[data-m=\"hub-dev\"]')"},
-                        {"sleep": 600}, {"eval": self.OPEN_ALL}, {"sleep": 400}, {"eval": self.OPEN_ALL}, {"sleep": 400},
+                        {"sleep": 600}, {"eval": self.OPEN_ALL}, {"sleep": 400}, *([{"eval": self.REST}] if rest else []),
+                        {"eval": self.OPEN_ALL}, {"sleep": 400},
                         {"eval": self.LIST}, {"eval": "document.getElementById('list').innerText"},
                         {"eval": "[...document.querySelectorAll('#list li[data-s=\"hub-dev\"] .fork-toggle .n')].map((n) => n.textContent)"},
                         {"eval": "JSON.stringify(window.__workers || null)"},
@@ -294,7 +297,7 @@ class RolesList(PageInChrome):
 
     def test_off_by_default_the_list_is_as_before(self):
         self.stand(roles=False)
-        groups, text, counter, workers, problems = self.shelves()
+        groups, text, counter, workers, problems = self.shelves(rest=True)
         by = {g["g"]: g for g in groups}
         self.assertEqual(by["agents"]["title"], "Specialists")
         self.assertNotIn("hub", by["agents"]["rows"])
