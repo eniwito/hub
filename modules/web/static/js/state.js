@@ -257,7 +257,9 @@ export const layoutMoved = () => performance.now() - resizedAt < 400 && performa
 document.addEventListener("scroll", (e) => {
   const t = e.target;
   if (!t.classList?.contains("feed")) return;
-  if (t.__set === t.scrollTop) { t.__set = null; return; }
+  // the page's own scroll, also one the browser put right by a pixel or two before its event came: a redraw goes in parts
+  // (inParts), and a layout between them (a font that has arrived) moves the text above. A hand on the page is never this
+  if (t.__set === t.scrollTop || (t.__set != null && Math.abs(t.__set - t.scrollTop) <= 4 && performance.now() - inputAt > 500)) { t.__set = null; return; }
   if (layoutMoved()) { t.__moved = performance.now(); return; }   // the layout's: not "the owner took the scroll" (main.js follow reads the mark)
   t.__own = true;   // the feed's own scroll listener (main.js follow) will sort it out: the owner took the scroll
   scrolledAt = Date.now();
