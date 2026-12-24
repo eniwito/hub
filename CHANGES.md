@@ -6,6 +6,7 @@ The "### For sessions" subsection under a date is what changed for the sessions 
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
 ## 2026-12-24
+- "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
 - Voice control: "undo" said in several words ("put it back as it was") takes back every step of the last request. Said word
   by word, its first word alone was taken for "go back": the page returned, and a switch turned on by the request stayed
   on. A request of a word or two ("next", "close it", "back") waits for the end of the phrase: the first words of "next on

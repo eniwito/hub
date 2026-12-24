@@ -166,6 +166,14 @@ def _git_top(cwd):
     return out.stdout.strip() if out.returncode == 0 else None
 
 
+def _relative(path, root):
+    """path from root with "/", as git lists it; None — a name that is a device on Windows (nul, con): it is on no disk."""
+    try:
+        return os.path.relpath(path, root).replace(os.sep, "/")
+    except ValueError:
+        return None
+
+
 def _listing(root, git):
     hit = _listed.get(root)
     if hit and time.monotonic() - hit[0] < SEARCH_TTL:
@@ -181,7 +189,7 @@ def _listing(root, git):
     else:
         for d, dirs, names in os.walk(root):
             dirs[:] = [x for x in dirs if x not in SKIP and not x.startswith(".")]
-            files += [os.path.relpath(os.path.join(d, n), root).replace(os.sep, "/") for n in names]   # as git does
+            files += [f for f in (_relative(os.path.join(d, n), root) for n in names) if f]
             if len(files) >= SEARCH_MAX:
                 break
     _listed[root] = (time.monotonic(), files)
