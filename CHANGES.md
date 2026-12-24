@@ -89,6 +89,10 @@ attaches to each session's next message only what it has not seen yet; the page 
 - Claude accounts, `hub accounts prefer reset`: the pool moves to an account whose week resets within a day also for a small
   rest of it (over 5% up to the switch threshold, not 15%), and an account picked by hand is held no longer than until its
   own week resets; the same command said again lets go of it at once. Needs `hub restart`
+- A chat you come back to has no hole in its feed. When a session went on for more than 150 rows while you were in another
+  chat, or the laptop slept, the page got only the newest of them: the rows in between were missing, and a step that had
+  ended there could stay "running", until the page was reloaded. Needs `hub restart web` — thanks:
+  @Eugenius-S (PR #272)
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
