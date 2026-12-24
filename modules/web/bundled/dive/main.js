@@ -414,11 +414,11 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     const n = ++no, a = { no: n, text, ahead, from: Date.now(), at: Date.now(), entry: ahead ? null : book.open.at(-1), held: runner.busy() ? runner.state().no : 0, ...about };
     if (a.id) a.doing = { tool: "session", id: a.id };
     if (a.id || quick.question(text)) a.then = "answer";
-    else if (["press", "tell"].includes(quick.verb(text))) a.then = "act";   // "turn off the sounds" is not a question about them, whatever the model reads first
+    else if (quick.presses(text)) a.then = "act";   // "turn off the sounds" is not a question about them, whatever the model reads first
     asked.set(n, a);
     if (!ahead) draw();
     watch(a);
-    const got = a.then || attached.some((x) => x.notes?.()) ? null : leadOf(text);
+    const got = a.then === "answer" || attached.some((x) => x.notes?.()) ? null : leadOf(text);
     if (got) begin(a, got); else pass(a);
     return n;
   }
@@ -453,7 +453,7 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     if (a.id) return void Promise.resolve(a.details || a.full ? reads.session({ id: a.id }) : reads.soon({ id: a.id })).then((data) => asked.get(a.no) === a && mic.ask(a.no, a.text, { data, shown: a.head?.text || "", details: !!a.details }, "answer")).then(sent, () => lost(a.no, "slow"));
     mic.ask(a.no, a.rest || a.text, context(t, { focus: recent(), before, near: quick.near(a.text, places()), notes: attached.some((x) => x.notes?.()), done: a.begun || "", mine: a.mine }, a.text)).then(sent, () => lost(a.no, "slow"));
   }
-  const aboutOne = (text) => { const id = quick.about(text, places()); return id ? { id } : {}; };
+  const aboutOne = (text) => { const id = quick.about(text, places()); return id ? { id, guessed: true } : {}; };
   // a plain question about one session: its line is in the snapshot, so it stands on the plate at once; what the line does
   // not say the small model adds after it
   function tellAbout(id, text, details) {
@@ -572,9 +572,6 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     if (kind !== "answer") return a.led && kind === "done" ? (book.close(a.entry, "done"), draw()) : done(kind === "repeat" ? { repeat: true } : { say: "clarify" }, a.rest || a.text);
     if (a.told) return draw();
     thaw();
-    // asked to open one, it has found it and only named it
-    const found = !a.acted && !a.ahead && a.then === "open" && quick.verb(a.text) === "open" ? names(text) : [];
-    if (found.length === 1) return obeyed({ do: "open", id: found[0] }, a.text);
     answer(a, text);
   }
   // the one round about a session is over: its words, nothing to add to the line, or the data did not answer it
@@ -582,8 +579,8 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     // asked once more with all that can be read of the session, under the same number: the finished text still finds it
     if (kind === "clarify" && !code) {
       // it was no question about the session, only had its name and a word of a question in it: once more as any other phrase
-      if (!a.head && !quick.question(a.text)) {
-        Object.assign(a, { id: "", then: "", doing: null, said: "", at: Date.now() });
+      if (a.guessed && !a.head && !quick.question(a.text)) {
+        Object.assign(a, { id: "", guessed: false, then: "", doing: null, said: "", at: Date.now() });
         return pass(a);
       }
       // no answer in all that is known of the session: its own line stands, or the phrase was heard wrong
