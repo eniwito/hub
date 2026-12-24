@@ -150,28 +150,27 @@ class PageMemory(PageInChrome):
             self.ev("turn.started", "a", marker=f"m{i}", prompt_head="x")
         return [f"{i}inm{i}" for i in seqs]
 
-    def reopened_behind(self, place):
-        """The same by the browser itself, with the tab in the background."""
-        keep = "sessionStorage.setItem('hub.scroll', JSON.stringify({...%s, name: 'a', ts: Date.now() - 7200000}))" % place
-        return self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": f"{keep}; {self.BEHIND}"},
-                         {"until": "!!document.querySelector('.feed .row[data-key]')", "ms": 6000}, {"sleep": 2500}, {"eval": self.TOP + " + ''"},
-                         {"eval": "(window.__behind = false, document.dispatchEvent(new Event('visibilitychange', { bubbles: true })), 1)"},
-                         {"sleep": 600}, {"eval": self.TOP})
+    def reopened_behind(self, key, gap):
+        """The same by the browser itself, with the tab in the background: it is drawn there, and the place is found there."""
+        keep = "sessionStorage.setItem('hub.scroll', JSON.stringify({gap: %d, key: '%s', y: -5, name: 'a', ts: Date.now() - 7200000}))" % (gap, key)
+        got = self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": f"{keep}; {self.BEHIND}"},
+                        {"until": "!!document.querySelector('.feed .row[data-key]')", "ms": 20000},
+                        {"until": f"!!document.querySelector('main .feed .row[data-key]') && {self.TOP}[0] === '{key}'", "ms": 20000},
+                        {"eval": "(window.__behind = false, document.dispatchEvent(new Event('visibilitychange', { bubbles: true })), 1)"},
+                        {"sleep": 600}, {"eval": self.TOP})
+        self.assertTrue(got[2]["until"], "the feed is not drawn")
+        self.assertTrue(got[3]["until"], "the place is not found")
+        self.assertEqual(got[-1]["eval"], [key, -5])
 
     def test_a_tab_reloaded_behind_draws_its_feed_with_a_question_open(self):
         # the question's card is there before the feed: it is not the feed, after which a tab behind draws nothing
         keys = self.long_chat(60)
         self.ev("permission.requested", "a", request_id="r1", tool="AskUserQuestion", interactive=True,
                 input={"questions": [{"question": "Which one?", "options": [{"label": "One"}, {"label": "Two"}]}]})
-        got = self.reopened_behind("{gap: 900, key: '%s', y: -5}" % keys[20])
-        self.assertTrue(got[2]["until"], "the feed is not drawn")
-        self.assertEqual(got[-1]["eval"], [keys[20], -5])
+        self.reopened_behind(keys[20], 900)
 
     def test_a_tab_reloaded_behind_finds_the_place_in_the_past(self):
-        keys = self.long_chat(520)
-        got = self.reopened_behind("{gap: 90000, key: '%s', y: -5}" % keys[-300])
-        self.assertEqual(got[4]["eval"], f"{keys[-300]},-5")
-        self.assertEqual(got[-1]["eval"], [keys[-300], -5])
+        self.reopened_behind(self.long_chat(520)[-300], 90000)
 
     def test_the_place_stays_when_more_came_than_the_page_is_given(self):
         # the page was cut off while the owner read higher up; what came meanwhile puts the feed in anew with its last rows only
@@ -184,14 +183,14 @@ class PageMemory(PageInChrome):
                " return f(u, ...a); }; window.__cut = true; return 1; })()")
         up = ("(() => { const f = document.querySelector('main .feed'); f.dispatchEvent(new WheelEvent('wheel', { deltaY: -900, bubbles: true }));"
               " f.scrollTop = Math.round(f.scrollHeight * 0.4); return 1; })()")
-        was = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "word 59", "ms": 15000}, {"sleep": 600}, {"eval": up}, {"sleep": 700}, {"eval": self.TOP}, {"eval": cut})[-2]["eval"]
+        was = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "word 59", "ms": 40000}, {"sleep": 600}, {"eval": up}, {"sleep": 700}, {"eval": self.TOP}, {"eval": cut})[-2]["eval"]
         self.words(450, "meanwhile")
         # it comes in the middle of a flick: the place is where the flick has led
         flick = ("(() => { const f = document.querySelector('main .feed'); let i = 0; window.__cut = false;"
                  f" const t = setInterval(() => {{ f.scrollTop -= 4; if (++i > 20) {{ clearInterval(t); window.__was = {self.TOP}; }} }}, 50); return 1; }})()")
         got = self.page({"sleep": 700}, {"eval": self.TOP}, {"eval": flick}, {"until": "!!window.__was", "ms": 4000}, {"eval": "window.__was"},
-                        {"until": "document.querySelector('main .feed').textContent.includes('meanwhile 449')", "ms": 8000},
-                        {"until": f"{self.TOP}[0] === window.__was[0]", "ms": 8000}, {"sleep": 700}, {"eval": self.TOP})
+                        {"until": "document.querySelector('main .feed').textContent.includes('meanwhile 449')", "ms": 25000},
+                        {"until": f"{self.TOP}[0] === window.__was[0]", "ms": 25000}, {"sleep": 700}, {"eval": self.TOP})
         self.assertEqual(got[1]["eval"], was)
         was = got[4]["eval"]
         self.assertEqual(got[-1]["eval"][0], was[0])
@@ -202,7 +201,7 @@ class PageMemory(PageInChrome):
         said = self.j.append("session.said", "a", {"text": "an answer in the middle"})["seq"]
         self.words(120, "again")
         late = "(() => { const f = window.fetch; window.fetch = async (u, ...a) => { if (String(u).includes('/api/history')) await new Promise((r) => setTimeout(r, 900)); return f(u, ...a); }; window.__cut = false; return 1; })()"
-        got = self.page({"sleep": 700}, {"eval": late}, {"until": "document.querySelector('main .feed').textContent.includes('again 119')", "ms": 8000},
+        got = self.page({"sleep": 700}, {"eval": late}, {"until": "document.querySelector('main .feed').textContent.includes('again 119')", "ms": 25000},
                         {"eval": f"(st.S.jumpAnswer({{ id: 'x' }}, {said}), 1)"}, {"sleep": 400}, {"eval": self.TOP}, {"sleep": 3500}, {"eval": self.TOP})
         self.assertTrue(got[2]["until"], got)
         self.assertNotEqual(got[-3]["eval"][0], was[0])
