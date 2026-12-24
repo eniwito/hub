@@ -33,7 +33,7 @@ class FeedRedraw(PageInChrome):
           // the turns the page gives between two rows of one redraw
           w.__between = 0; let at = -1;
           document.createElement = (...a) => { if (at >= 0 && w.__turns > at) w.__between++; at = w.__turns; return was(...a); };
-          st.S.snap = {...st.S.snap};
+          st.S.snap = {...st.S.snap, a_new_part: {}};   // what every row may be made of: the turns are not kept (keptturns.js)
           (st.renderSoon || st.renderLive)();
           ch.port2.postMessage(0);
           return 1;
@@ -68,7 +68,7 @@ class FeedRedraw(PageInChrome):
             if (!window.__failed && new Error().stack.includes('/ahead.js')) { window.__failed = 1; throw new Error('a row that fails once'); }
             return was.apply(this, a);
           };
-          st.S.snap = {...st.S.snap};
+          st.S.snap = {...st.S.snap, a_new_part: {}};   // what every row may be made of: the turns are not kept (keptturns.js)
           (st.renderSoon || st.renderLive)();
           setTimeout(() => {
             document.createElement = was;
@@ -120,7 +120,7 @@ class FeedRedraw(PageInChrome):
             }
             return was;
           }});
-          st.S.snap = {...st.S.snap};
+          st.S.snap = {...st.S.snap, a_new_part: {}};   // what every row may be made of: the turns are not kept (keptturns.js)
           (st.renderSoon || st.renderLive)();
           return 1;
         })()"""
