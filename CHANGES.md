@@ -51,10 +51,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   1.6, `hub schedule list` 0.75 s instead of 1.5 (a state of 64 MB). A command no longer copies the whole state in memory
   to read the last event, and does not spend a third of a second on clearing it away after the answer. Nothing to turn
   on; the core itself takes it up with `hub restart`
-- A long chat pauses less while sessions write in it, also when other programs keep the processor busy: in our measurement
-  1-3 noticeable pauses in 12 seconds, not 13-15. An update checks far fewer styles, updates that come together are drawn
-  once, and the messages of a long chat are prepared in small portions with your clicks and keys going in between. How the
-  page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
+- A long chat pauses less while sessions write in it, most of all on a phone and on a busy computer: with a processor as
+  slow as a phone's, about 2 noticeable pauses in 12 seconds instead of 8. An update checks far fewer styles, updates that
+  come together are drawn once, and the messages of a long chat are prepared in small portions with your clicks and keys
+  going in between. How the page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
