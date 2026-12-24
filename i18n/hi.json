@@ -6351,6 +6351,7 @@
  "web.dive.whom": "किसके लिए?",
  "web.dive.whom_more": "नाम बोलें या दबाएँ: {names}",
  "web.dive.why_browser": "यह ब्राउज़र आवाज़ से बातचीत नहीं कर सकता",
+ "web.dive.why_disabled": "वॉइस कंट्रोल «सेटिंग्स → प्लगइन» में बंद है",
  "web.dive.why_failed": "आवाज़ कनेक्ट नहीं हुई",
  "web.dive.why_https": "हब को https पर खोलें: साधारण http पते पर ब्राउज़र माइक्रोफ़ोन नहीं देता",
  "web.dive.why_limit": "ChatGPT की सीमा ख़त्म हो गई",

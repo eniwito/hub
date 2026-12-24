@@ -6351,6 +6351,7 @@
  "web.dive.whom": "Kime?",
  "web.dive.whom_more": "Bir ad söyleyin veya basın: {names}",
  "web.dive.why_browser": "Bu tarayıcı sesli konuşma yürütemiyor",
+ "web.dive.why_disabled": "Sesli kontrol Ayarlar → Eklentiler bölümünde kapalı",
  "web.dive.why_failed": "Ses bağlanamadı",
  "web.dive.why_https": "Hub'ı https üzerinden açın: düz http adresinde tarayıcı mikrofona izin vermez",
  "web.dive.why_limit": "ChatGPT limiti doldu",

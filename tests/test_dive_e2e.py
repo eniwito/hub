@@ -371,6 +371,12 @@ class Dive(E.PageInChrome):
         got = self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/"}, {"until": "!!document.querySelector('.live-nav')", "ms": 8000})
         self.assertTrue(got[-1]["until"], got)
 
+    def test_a_page_left_open_says_where_it_was_turned_off(self):
+        got = self.page(*self.at(), js("D.turn(false, 'disabled')"), {"until": "!!document.querySelector('.dive-press')", "ms": 4000}, {"sleep": 200},
+                        {"eval": LINE}, {"mclick": ".dive-press"}, {"until": "location.hash === '#/settings/plugins'", "ms": 4000})
+        self.assertIn("turned off in Settings → Plugins", got[-3]["eval"])
+        self.assertTrue(got[-1]["until"], got)
+
     def test_switched_off_in_settings_it_is_gone(self):
         self.page(*self.at(), js("window.before = 1"))
         self.assertEqual(self.req("POST", "/api/plugins/toggle", {"name": "dive", "enabled": False})[0], 200)

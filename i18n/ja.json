@@ -6291,6 +6291,7 @@
  "web.dive.whom": "送り先は？",
  "web.dive.whom_more": "名前を言うか押してください：{names}",
  "web.dive.why_browser": "このブラウザは音声での会話に対応していません",
+ "web.dive.why_disabled": "音声操作は「設定 → プラグイン」でオフになっています",
  "web.dive.why_failed": "音声に接続できませんでした",
  "web.dive.why_https": "ハブを https で開いてください。http のアドレスではブラウザがマイクを使わせません",
  "web.dive.why_limit": "ChatGPT の上限に達しました",

@@ -6591,6 +6591,7 @@
  "web.dive.whom": "لمن؟",
  "web.dive.whom_more": "قل اسمًا أو اضغط عليه: {names}",
  "web.dive.why_browser": "هذا المتصفح لا يدعم المحادثة الصوتية",
+ "web.dive.why_disabled": "التحكم الصوتي معطّل في «الإعدادات → الإضافات»",
  "web.dive.why_failed": "تعذّر توصيل الصوت",
  "web.dive.why_https": "افتح المركز عبر https: على عنوان http العادي لا يتيح المتصفح الميكروفون",
  "web.dive.why_limit": "نفد حد ChatGPT",

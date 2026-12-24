@@ -6291,6 +6291,7 @@
  "web.dive.whom": "누구에게요?",
  "web.dive.whom_more": "이름을 말하거나 누르세요: {names}",
  "web.dive.why_browser": "이 브라우저는 음성 대화를 지원하지 않습니다",
+ "web.dive.why_disabled": "음성 제어가 '설정 → 플러그인'에서 꺼져 있습니다",
  "web.dive.why_failed": "음성이 연결되지 않았습니다",
  "web.dive.why_https": "허브를 https로 여세요. 일반 http 주소에서는 브라우저가 마이크를 허용하지 않습니다",
  "web.dive.why_limit": "ChatGPT 한도를 모두 썼습니다",

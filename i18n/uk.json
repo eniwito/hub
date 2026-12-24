@@ -6471,6 +6471,7 @@
  "web.dive.whom": "Кому?",
  "web.dive.whom_more": "Скажіть ім’я або натисніть: {names}",
  "web.dive.why_browser": "Цей браузер не вміє вести голосову розмову",
+ "web.dive.why_disabled": "Голосове керування вимкнено в «Налаштування → Плагіни»",
  "web.dive.why_failed": "Голос не підключився",
  "web.dive.why_https": "Відкрийте хаб через https: на звичайній http-адресі браузер не дає мікрофон",
  "web.dive.why_limit": "Ліміт ChatGPT вичерпано",

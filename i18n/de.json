@@ -6351,6 +6351,7 @@
  "web.dive.whom": "An wen?",
  "web.dive.whom_more": "Sagen oder drücken Sie einen Namen: {names}",
  "web.dive.why_browser": "Dieser Browser kann kein Sprachgespräch führen",
+ "web.dive.why_disabled": "Die Sprachsteuerung ist unter „Einstellungen → Plugins“ deaktiviert",
  "web.dive.why_failed": "Sprachverbindung fehlgeschlagen",
  "web.dive.why_https": "Öffnen Sie den Hub über https: Unter einer einfachen http-Adresse gibt der Browser kein Mikrofon frei",
  "web.dive.why_limit": "Das ChatGPT-Limit ist aufgebraucht",

@@ -6375,6 +6375,7 @@
  "web.dive.whom": "Pour qui ?",
  "web.dive.whom_more": "Dites un nom ou appuyez dessus : {names}",
  "web.dive.why_browser": "Ce navigateur ne permet pas de conversation vocale",
+ "web.dive.why_disabled": "La commande vocale est désactivée dans Paramètres → Plugins",
  "web.dive.why_failed": "La voix ne s'est pas connectée",
  "web.dive.why_https": "Ouvrez le hub en https : sur une adresse http simple, le navigateur ne donne pas accès au micro",
  "web.dive.why_limit": "La limite ChatGPT est épuisée",
