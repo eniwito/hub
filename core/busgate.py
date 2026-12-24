@@ -360,13 +360,21 @@ def liaison_answered(st, ask, data, ts):
 def _field_typed(st, ask, card, data):
     """What he typed in the field of a card with one question, on the page or by a reply in Telegram: the message about his
     answer is the core's note, so the card keeps his words, for _typed. None from the CLI: `hub answer` does not say
-    whether a person typed it."""
+    whether a person typed it. None that starts with an option's label either: a press with a comment comes as «label —
+    comment», with no `picked` when the page cut the description, and the label is the liaison's text."""
     from core import owner
     answers = data.get("answers") or {}
     if len(card["qs"]) != 1 or data.get("channel") == "cli" or owner.picks(data.get("picked")) or not owner.own_words(ask, answers):
         return
-    if words := str(answers.get(card["qs"][0].get("q")) or ""):
+    words = str(answers.get(card["qs"][0].get("q")) or "")
+    if words and not flat(words).casefold().startswith(_labels(ask)):
         card["typed"] = {"text": words, "word": _word(st, words, {card["qs"][0].get("fp")} - {None})}
+
+
+def _labels(ask):
+    """The labels of a card's options, as they are compared."""
+    options = [o for q in (ask.get("input") or {}).get("questions") or [] if isinstance(q, dict) for o in q.get("options") or []]
+    return tuple(filter(None, (flat(o.get("label")).casefold() for o in options if isinstance(o, dict))))
 
 
 # --- the grounds ----------------------------------------------------------------------------------------------------

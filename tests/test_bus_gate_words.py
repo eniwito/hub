@@ -117,6 +117,12 @@ class InTheField(gate.FileStand, unittest.TestCase):
                 word = self.types(question, words, **{k: v for k, v in more.items() if v})
                 self.refused(self.send(contact=OTHER, text=words if words == "Later" else TEXT, owner_words=word))
 
+    def test_a_press_with_a_comment_is_not_what_he_typed(self):
+        price = "We accept the new price"   # its long description the page cut: the answer comes with no `picked`
+        said = f"{price} \u2014 from May"
+        word = self.types(self.ask(labels=(price, "Later")), said)
+        self.refused(self.send(contact=OTHER, text=said, owner_words=word))
+
     def test_a_question_that_names_no_hub(self):
         word = self.types(self.ask("What do I say?"), TEXT)
         for to in (CONTACT, OTHER):
