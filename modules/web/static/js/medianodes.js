@@ -2,6 +2,7 @@
 // a node kept the whole feed it stood in — a node holds its tree — so every chat visited with a picture in it stayed in the
 // page's memory. A second after a chat is left its media are taken out of their old rows, and only the OFF_PAGE used last
 // are kept, so that going back does not load them anew; a tab in the background keeps none.
+import { building } from "./ahead.js";
 import { S } from "./state.js";
 
 const OFF_PAGE = 40;
@@ -15,6 +16,7 @@ const letGo = (node) => {
   node.load();
 };
 export function tidyMedia(most = OFF_PAGE) {
+  if (building()) return tidySoon(most);
   const off = [];
   for (const [map, key, list] of [...[...pics].map(([k, l]) => [pics, k, l]), ...[...players].map(([k, v]) => [players, k, [v]])])
     if (!list.some((n) => n.isConnected)) off.push([map, key, list]);
@@ -27,6 +29,6 @@ export function tidyMedia(most = OFF_PAGE) {
 }
 // also called by the feed when it holds many (feed.js pic): the rows of a chat open for days leave its feed one by one
 let soon = 0;
-export const tidySoon = () => { clearTimeout(soon); soon = setTimeout(tidyMedia, 1000); };
-addEventListener("hashchange", tidySoon);
+export const tidySoon = (most) => { clearTimeout(soon); soon = setTimeout(tidyMedia, 1000, most); };
+addEventListener("hashchange", () => tidySoon());
 document.addEventListener("visibilitychange", () => { if (document.hidden && S.snap) tidyMedia(0); });

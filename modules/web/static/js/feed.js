@@ -203,7 +203,7 @@ function player(it) {
     v.playsInline = true;
     v.src = "/api/file?path=" + encodeURIComponent(it.path);
     v.title = it.caption || it.name;
-    players.set(k, v);
+    players.set(k, v); if (players.size > 50) tidySoon();
   }
   return sized(v, it);   // on every call: a player kept from before the size was known gets its box now
 }

@@ -6,6 +6,7 @@
 // when the system has taken it, without the window's sessionStorage: there the place is in localStorage.
 import { OWN } from "./dom.js";
 import { on as inApp } from "./appcache.js";
+import { renderLive } from "./state.js";
 
 const KEY = "hub.scroll", KEEP_MS = 864e5, WAIT_MS = 10000, PAGES = 10, LEAVE = 60;
 const store = () => (inApp ? localStorage : sessionStorage);
@@ -42,17 +43,24 @@ function flush() {
   const all = [...notes];
   notes.clear();
   try {
-    for (const [name, { f, gap, away }] of all) {
-      if (away && gap > 4) store().setItem(KEY, JSON.stringify({ name, gap: Math.round(gap), ts: Date.now(), ...(f.isConnected ? rowAt(f, true) : null) }));
+    for (const [name, { f, gap, away, line }] of all) {
+      if (away && gap > 4) store().setItem(KEY, JSON.stringify({ name, gap: Math.round(gap), ts: Date.now(), line, ...(f.isConnected ? rowAt(f, true) : null) }));
       else if (saved()?.name === name) store().removeItem(KEY);
     }
   } catch { /* storage is unavailable — no restoring */ }
 }
 addEventListener("pagehide", flush);
+// the reader went elsewhere: the chat opens anew from there, and its place must not wait for a page loaded hours later
+addEventListener("hashchange", () => {
+  let at = location.hash;
+  try { at = decodeURIComponent(at); if (!(at + "/").startsWith(`#/s/${saved()?.name}/`)) store().removeItem(KEY); } catch { /* storage is unavailable */ }
+  for (const name of [...notes.keys()]) if (!(at + "/").startsWith(`#/s/${name}/`)) notes.delete(name);
+});
 document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
-export function notePlace(f, name, away, gap = f.scrollHeight - f.scrollTop - f.clientHeight) {
+// line — the page holds the feed at its "New" line, the reader has not scrolled: while the line is there, it is gone to
+export function notePlace(f, name, away, line, gap = f.scrollHeight - f.scrollTop - f.clientHeight) {
   notes.delete(name);   // the latest speaks last
-  notes.set(name, { f, gap, away });
+  notes.set(name, { f, gap, away, line });
   if (!timer) timer = setTimeout(flush, 250);
 }
 
@@ -67,7 +75,11 @@ export function placeTop(f, back, more) {
     const asked = want < first && back.pages < PAGES && more();
     if (asked === null) return -1;
     if (asked) { back.pages++; back.until = Date.now() + WAIT_MS; return -1; }
-    n = rows.findLast((x) => numOf(x.dataset.key) <= want) || rows.find((x) => !isNaN(numOf(x.dataset.key))); y = 0;   // folded into another row now, or gone: the nearest one
+    // not found in the past either: the chat opens as usual
+    if (want < first) { back.until = 0; setTimeout(renderLive); return -1; }
+    // folded into another row now: the nearest one before it (by number: a message that waited in the queue stands lower)
+    for (const x of rows) { const k = numOf(x.dataset.key); if (k <= want && !(k < numOf(n?.dataset.key))) n = x; }
+    y = 0;
   }
   if (!n) return f.scrollHeight - f.clientHeight - back.gap;
   const r = n.getBoundingClientRect();

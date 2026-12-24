@@ -147,6 +147,31 @@ class PageMemory(PageInChrome):
         got = self.reopened("a", "{gap: 1, key: '%s', y: -5}" % keys[2])
         self.assertEqual(got[4]["eval"], [keys[2], -5])
 
+    def test_a_chat_read_at_its_line_of_the_new_opens_there_after_a_reload(self):
+        # the page holds the feed at the line; read there with no scroll, it is the reading place once the chat is not new any more
+        self.chat("a", 10)
+        self.ev("owner.seen", "a", seq=self.j.seq)
+        self.ev("turn.started", "a", marker=None, prompt_head="x")
+        self.ev("session.said", "a", text="news\n\n" + "a line\n\n" * 60)
+        self.ev("turn.result", "a", text="news")
+        was = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": "!!document.querySelector('.feed .row.newdiv')", "ms": 8000}, {"sleep": 1800}, {"eval": self.TOP})
+        self.ev("owner.seen", "a", seq=self.j.seq)
+        got = self.page({"sleep": 600}, {"eval": "(location.reload(), 1)"}, {"sleep": 800}, {"until": "!!document.querySelector('.feed [data-key]')", "ms": 8000}, {"sleep": 1500},
+                        {"eval": self.TOP}, {"eval": "(() => { const f = document.querySelector('main .feed'); return f.scrollHeight - f.scrollTop - f.clientHeight; })()"})
+        self.assertGreater(got[-1]["eval"], 300, "the feed opened at its end")
+        self.assertEqual(got[-2]["eval"][0], was[-1]["eval"][0])
+
+    def test_leaving_the_chat_forgets_its_place(self):
+        self.chat("a", 12)
+        self.chat("b", 1)
+        up = ("(() => { const f = document.querySelector('main .feed'); f.dispatchEvent(new WheelEvent('wheel', { deltaY: -900, bubbles: true }));"
+              " f.scrollTop = 300; return 1; })()")
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 11", "ms": 15000}, {"sleep": 600}, {"eval": up}, {"sleep": 600},
+                        {"eval": "JSON.parse(sessionStorage.getItem('hub.scroll'))?.name || null"}, {"eval": "(location.hash = '#/s/b', 1)"}, {"sleep": 500},
+                        {"eval": "sessionStorage.getItem('hub.scroll')"})
+        self.assertEqual(got[5]["eval"], "a")
+        self.assertIsNone(got[8].get("eval"))
+
     def test_a_row_that_got_shorter_stays_in_the_window(self):
         self.chat("a", 12)
         keys = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": "!!document.querySelector('.feed [data-key]')", "ms": 8000}, {"sleep": 500},
