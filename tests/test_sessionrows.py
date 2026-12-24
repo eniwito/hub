@@ -4,7 +4,7 @@ import tests  # noqa: F401 — hide the machine's settings
 import unittest
 from unittest import mock
 
-from core import mcpwatch, reducer, sessionrows
+from core import machines, mcpwatch, reducer, sessionrows
 
 
 def state(**sessions):
@@ -89,6 +89,15 @@ class Listed(unittest.TestCase):
         self.assertIs(dict(sessionrows.listed(st))["maps"], st["sessions"]["maps"])
         ev("message.received", None, to="maps", text="hello", **owner)
         self.assertEqual([m["state"] for m in st["messages"].values()], ["typing"])
+
+    def test_the_messages_still_on_their_way(self):
+        ends = machines.MESSAGE["transitions"].values()
+        every = {s for t in ends for s in (*t, *(to for to, _ in t.values()))} - {"absent"}
+        self.assertEqual(every - set(sessionrows.UNSETTLED), {"delivered", "failed"})   # a new state: decide it there
+        st = state(maps="idle")
+        st["messages"] = {f"m{i}": {"id": f"m{i}", "state": s} for i, s in
+                          enumerate(["delivered", "typing", "failed", "queued", ["odd"], "aside", "delivered"])}
+        self.assertEqual([m["id"] for m in sessionrows.pending(st)], ["m1", "m3", "m5"])
 
     def test_an_odd_record_refuses_no_event(self):
         # code review 12-23: a module's edit may leave any shape there; the list is made for every event

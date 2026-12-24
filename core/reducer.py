@@ -8788,7 +8788,7 @@ def _pump(st, ev, actions, pumped=None):
     caller took it already."""
     ts = ev["ts"]
     active = {}  # queue and typing per session: one pass over messages per event, not per session (01.10)
-    for m in st["messages"].values():
+    for m in sessionrows.pending(st):
         if m["state"] == "typing" and m.get("batch_of"):   # it rides in its carrier's input (_batch)
             carrier = st["messages"].get(m["batch_of"]) or {}
             if carrier.get("state") == "delivered":   # the input was read by a path other than a marked turn
