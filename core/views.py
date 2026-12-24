@@ -202,14 +202,13 @@ class Reader:
         at, a page back after more rows than that had a hole in its feed, and a step above them never ended there.
         full — the newest SNAPSHOT_TAIL rows as they are (since 0, another reader, more new rows than are kept here)."""
         line = self.timelines.get(name) or []
-        full = not 0 < since <= self.rev or epoch != self.epoch or snapcut.outrun(line, since, self.limit)
-        rows = line[-SNAPSHOT_TAIL:] if full else [it for it in line if it.get("rev", 0) > since]
-        items = [it for it in rows if not quiet_line(it)]   # developer-only service rows — only hub show
+        rows = [it for it in line if not quiet_line(it)]   # developer-only service rows — only hub show; they take no place among the newest
+        full = not 0 < since <= self.rev or epoch != self.epoch or snapcut.outrun(line, rows, since, self.limit)
+        items = rows[-SNAPSHOT_TAIL:] if full else [it for it in rows if it.get("rev", 0) > since]
         # an empty live timeline does not mean "nothing earlier": the journal may have started with a rotation, and the session history lies in the archive (10-13)
         known = bool(line) or (self.state["sessions"].get(name) or {}).get("state") not in (None, "removed")
         # earlier — only if there is something to show there: the page does not get developer-only service rows
-        older = known and (name not in self.born or name in self.cut
-                           or any(not quiet_line(it) for it in line[:-SNAPSHOT_TAIL]))
+        older = known and (name not in self.born or name in self.cut or len(rows) > SNAPSHOT_TAIL)
         return {"epoch": self.epoch, "rev": self.tl_rev.get(name, 0), "full": full, "older": older,
                 "items": json.loads(json.dumps(items, ensure_ascii=False)), "messages": self.message_records(items)}
 

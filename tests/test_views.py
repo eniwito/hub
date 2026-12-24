@@ -209,6 +209,27 @@ class ChangeOutsideTheWindow(unittest.TestCase):
         got = self.sync()
         self.assertEqual((got["full"], len(got["items"])), (False, 20))
 
+    def test_service_rows_take_no_place_among_the_newest(self):
+        # 150 of them at the end left the page with an empty feed: a step that ended above them came as its first row, and
+        # what was said after it was out of reach
+        self.start()
+        self.said(3)
+        with mock.patch.object(views, "quiet_line", lambda it: it.get("text", "").startswith("check")):
+            for i in range(views.SNAPSHOT_TAIL):
+                self.feed("session.said", text=f"check {i}")
+            self.assertEqual([it.get("text") for it in self.sync()["items"]][-3:], ["note 3", "note 4", "note 5"])
+            self.feed("turn.tool_result", id="t1", text="done")
+            self.sync()
+        self.assertEqual(self.running(), [])
+
+    def test_service_rows_alone_do_not_empty_the_page(self):
+        self.said(3)
+        self.sync()
+        with mock.patch.object(views, "quiet_line", lambda it: it.get("text", "").startswith("check")):
+            for i in range(views.TIMELINE_LIMIT + 5):
+                self.feed("session.said", text=f"check {i}")
+            self.assertEqual((self.sync()["full"], len(self.page) > 2), (False, True))
+
     def test_a_service_row_is_not_given(self):
         self.said(200)
         self.sync()
