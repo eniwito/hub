@@ -266,7 +266,7 @@ def transcribe(audio, cfg, suffix=".ogg", cancel=None, deadline=None, state=None
                     raise
 
 
-def _recognize(argv, wav, who, cancel, deadline, cfg):
+def _recognize(argv, wav, who, cancel, deadline, cfg=None):
     """One recognizer on the WAV: the command (cmd), the cloud row or the local model -> the text."""
     # the cloud has its own time: 30 s and the length of the recording (16 kHz, 16 bit: 32000 bytes a second), then
     # the local model still has its own
