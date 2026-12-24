@@ -55,6 +55,11 @@ attaches to each session's next message only what it has not seen yet; the page 
   `hub bus sessions`, and the list had outgrown what Claude Code shows a model at once: it saw the first few names. The
   list is now a short line per session and always fits, the hub session first; `hub bus sessions <words>` finds the
   sessions by words of the letter, the best match first. The liaison searches by itself; nothing to turn on
+- The page takes less memory, most of all in a tab left open for a day. It built its whole list anew on every event, the
+  folded "Asleep or failed" too, and on a hub of hundreds of sessions that garbage grew to hundreds of megabytes: an event
+  now makes about half as much. A tab in the background draws nothing until you look at it again (its title, its badge and
+  the notifications go on), pictures of the chats you left no longer keep those chats in memory. If the system unloads the
+  tab, the page opens at the same message you were reading, also hours later. Reload the page; no setting is needed
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
