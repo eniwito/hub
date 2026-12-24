@@ -5,11 +5,11 @@ before: the state and hubd's feed routes come out the same either way."""
 import tests  # noqa: F401 — ignore this machine's settings
 import json
 import os
-import shutil
 import tempfile
 import unittest
 from unittest import mock
 
+import platforms
 from core import journal, reducer, routes
 
 OWN = {"channel": "cli", "owner": True}
@@ -23,7 +23,7 @@ def by_copy(state, events, feeds=None):
 class TailFold(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="tailfold-")
-        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.addCleanup(platforms.current.rmtree, self.dir)
         self.path = os.path.join(self.dir, "journal.jsonl")
         self.j = journal.Journal(self.path)
         for name in ("maps", "tiles"):
