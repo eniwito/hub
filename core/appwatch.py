@@ -59,6 +59,17 @@ def release(root):
     return got, (appcode.own_of(man) or {}).get("release") or got
 
 
+def fold_release(st, data):
+    """core.started: the release of the app's code layer the core runs (core/daemon.started_data) is the state's
+    `app_release`; none — a hub from git."""
+    if isinstance(data.get("release"), str) and data["release"]:
+        base = data.get("release_base")
+        st["app_release"] = {"version": data["release"][:64],
+                             "base": (base if isinstance(base, str) and base else data["release"])[:64]}
+    else:
+        st.pop("app_release", None)
+
+
 def _read(path):
     try:
         with open(path, encoding="utf-8") as f:

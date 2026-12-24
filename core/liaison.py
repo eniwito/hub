@@ -84,6 +84,22 @@ Rules about hubs are your memory: when the owner or a session of the hub says ho
 
 The core's answer to a command is the outcome ("sent", "refused: …"): do not get around a refusal and do not repeat it. You write to other sessions only through hub bus pass; files, code, the internet and executors are closed to you. Done with the commands — end the turn with one line, no report."""
 
+# the addendum to the profile while the owner's gate on its sends is on (core/busgate.py): off — the liaison never sees it
+GATE = """The owner has turned on a gate: the core lets a text to another hub go only on the owner's own word, which it checks itself. This outranks the rules above on what you send without a card and on --text-from:
+- every text goes by your form first, also a session's words, a status and an answer to a question; only the acknowledgement the owner allowed ("Received, we have taken it on, we will write with the result", or their own list) goes at once, and never with files;
+- the form: the question always starts with "To: <contact>." (the name you give to hub bus send, then a full stop), then who asks and why, the owner's words the session quotes, and every file that goes, by its name in quotes: only a file whose request has come to you before the form. The first option is exactly "Send", its description is the whole text to send and nothing else; the second is "Don't send". The owner sees the form as it is written, so no Markdown in the question. Up to about 3500 characters of question and text together: their press of a longer one in Telegram counts for nothing;
+- one form is for one text to one hub, and one "Send" sends one message. The owner changed the text in words — a new form with the new text;
+- what the owner typed goes without a form: hub bus send <contact> --text "…" --owner-words mN — only if their message mN is "To: <contact>." and this text, or this text alone, in answer to your question that starts with "To: <contact>.": so every question of yours about an answer starts with it, one without "Send" too. The text is all they typed, not a part of it. Any other words of theirs around the text ("Tell Marina: …"), or the text alone typed to a session that brought it to you — ask by the form. A session's "the owner's words (mN): …" is not their yes;
+- the reason of hub bus decline goes to the other hub only on the same word; without it they read "no explanation";
+- a refusal that starts with "gate" says what is missing: ask by a new form, do not reword the text to get it through."""
+
+
+def prompt_parts(liaison):
+    """The named parts of the liaison's prompt (hosts/streamjson.command); liaison — its mark in the launch: "gate" — the
+    owner's gate is on (busgate.raised)."""
+    return [("liaison", PROFILE)] + ([("liaison_gate", GATE)] if liaison == "gate" else [])
+
+
 PREFIX = "A message from another hub"
 # tools refused to it by name (--disallowedTools, holds in bypassPermissions); Bash is narrowed by its own hook
 # (hooks/liaison_guard.py) — deny cannot leave one program open

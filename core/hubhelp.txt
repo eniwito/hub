@@ -1227,7 +1227,7 @@ hub stats [log [N] | on | off]
 
 hub bus …
 : the hub bus: links to other hubs, contacts, liaison
-> i18n:cli.bus.usage i18n:cli.bus.usage_text_part
+> i18n:cli.bus.usage i18n:cli.bus.usage_text_part i18n:cli.bus.usage_gate
 
 hub chats
 hub chats pass <cN> <session> [--note "…"]

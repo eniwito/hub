@@ -433,6 +433,7 @@ a.card-ref { text-decoration: underline dotted 1px; text-underline-offset: 3px; 
 .card legend p, .opt small p { margin: 0 0 var(--space-1); }
 .card legend p:last-child, .opt small p:last-child { margin-bottom: 0; }
 .card legend ul, .card legend ol, .opt small ul, .opt small ol { margin: var(--space-1) 0; padding-inline-start: 1.2em; }
+.card .as-written { white-space: pre-wrap; overflow-wrap: anywhere; }   /* a form shown as it is written (markdown.js asWritten) */
 
 /* the "Waiting for you" strip above the box: the only loud element on the session page (red appears only here) */
 .strip-host { margin-bottom: var(--space-2); }

@@ -1180,8 +1180,8 @@ class StreamHost(Trees):
             from core.minihub import BUS_NOTE
             named.append(("bus", BUS_NOTE.format(boss=bus)))
         if liaison:   # the hub bus's liaison: the core's profile, the same on every hub (core/liaison.py, under evals)
-            from core.liaison import PROFILE
-            named.append(("liaison", PROFILE))
+            from core.liaison import prompt_parts
+            named += prompt_parts(liaison)
         from core import specmode
         if spec and spec.get("open") and spec.get("path"):   # an executor in spec mode: the spec, not the work
             named.append(("spec", specmode.EXECUTOR_LINE.format(did=spec.get("task"), boss=spec.get("boss"),

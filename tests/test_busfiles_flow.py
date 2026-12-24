@@ -678,6 +678,17 @@ class HeldOnce(unittest.TestCase):
         tick(b)
         self.assertEqual((len(self.words(bid)), self.notes(bid)), (2, []))
 
+    def test_there_a_letter_already_passed_on_comes_to_the_liaison_again_too(self):
+        """A letter with an outcome reaches the liaison once more; the mark of a deputy's answer is on no such message."""
+        b, bid = self.b, self.given_early()
+        b.up("maps")
+        b.as_liaison("bus.pass_requested", {"inbox": bid, "session": "maps"})
+        b.rec("core.started", {"bus_verbatim": 1})
+        carry(self.a, b)
+        tick(b)
+        self.assertNotIn("files_hold", b.bus["inbox"][bid])
+        self.assertEqual([m["hubbus"].get("route") for m in self.words(bid)], [None, None])
+
 
 if __name__ == "__main__":
     unittest.main()

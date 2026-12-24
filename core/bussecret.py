@@ -21,7 +21,7 @@ nothing kept, the letter goes to no session.
 """
 import re
 
-from core import busstate, coretext, i18n
+from core import busgate, busstate, coretext, i18n
 from core.coretext import T
 
 KIND = "secret_send"      # the card's hubbus.kind (busstate.CORE_CARDS)
@@ -163,7 +163,7 @@ def requested(st, ev, data, actions):
         return who
     source, press = who
     name, parts = data.get("contact"), parts_of(data)
-    why = _contact_refusal(st, name) or _request_refusal(data, parts)
+    why = _contact_refusal(st, name) or _request_refusal(data, parts) or busgate.unseen(st, name, data)
     if why:
         return why
     bus = busstate._bus(st)
@@ -199,7 +199,7 @@ def form(lang, st, o, source):
     """The card: who gives what to whom, what it holds (names, never values), what the other side can do with it, a
     hint of a request from that very hub, the letter's words."""
     t = lambda key, **p: i18n.tr(lang, key, **p)  # noqa: E731
-    from core import buscards, deputyroute
+    from core import deputyroute
     name, s = o["contact"], o["secret"]
     person = (((st.get("bus") or {}).get("contacts") or {}).get(name) or {}).get("person") or {}
     p = s["parts"]
@@ -213,13 +213,13 @@ def form(lang, st, o, source):
              *(["  " + t(CARD_TOTP.key, name=name)] if any(f[1] == "totp" for f in p["fields"]) else []),
              t(CARD_WHAT.key, name=name),
              *([t(CARD_ASKED_BY.key, name=name)] if asked_by else []),
-             "", t(CARD_TEXT.key), buscards._visible(o["text"], 2000)[:2001]]
+             "", t(CARD_TEXT.key), busgate.letter(o["text"])]
     labels = {GIVE: t(CARD_GIVE.key), NO: t(CARD_NO.key)}
-    return {"input": {"questions": [{"question": "\n".join(lines), "header": t(CARD_HEADER.key), "multiSelect": False,
-                                     "bussecret": {"give": labels[GIVE]},   # the page: «Give» by its own path
-                                     "options": [{"label": labels[GIVE], "description": t(CARD_GIVE_WHY.key)},
-                                                 {"label": labels[NO], "description": t(CARD_NO_WHY.key)}]}]},
-            "labels": labels}
+    shown = {"questions": [{"question": "\n".join(lines), "header": t(CARD_HEADER.key), "multiSelect": False,
+                            "bussecret": {"give": labels[GIVE]},   # the page: «Give» by its own path
+                            "options": [{"label": labels[GIVE], "description": t(CARD_GIVE_WHY.key)},
+                                        {"label": labels[NO], "description": t(CARD_NO_WHY.key)}]}]}
+    return {"input": busgate.plain(shown) if busgate.holds(st, name) else shown, "labels": labels}
 
 
 def _shown(t, p):
@@ -260,6 +260,7 @@ def send_answered(st, ev, data, actions):
     if ask is None:
         raise Rejected(NO_CARD.format(id=qid))
     oid, o = _out_of(st, ask)
+    busgate.given(st, o, data)   # refused — the card stays: he may press again on a page that shows the letter as it is written
     busstate._drop_card(st, {"session": holder["name"], "request_id": ask["request_id"]})
     if o is None:
         return None

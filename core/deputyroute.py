@@ -18,7 +18,7 @@ card) and their own request (--own, marked to them and in his summary); never a 
 answer is the bus's gate, his alone). What stays his whatever the mark — his personal data, his correspondence, a text
 in his name, what needs his hands — the core cannot read in a card: the session that routes it judges, told so (ASK_ALL,
 HUB_ALL), and the deputy and the session acting on the answer hear it again (OUT_ALL, REPLY_ALL)."""
-from core import busstate, chain, deputies, forms, liaison, owner, tools
+from core import busgate, busstate, chain, deputies, forms, liaison, owner, tools
 from core.coretext import T
 
 ASKED, ANSWERED, RETURNED, DECIDED = "asked", "answered", "returned", "decided"
@@ -271,7 +271,7 @@ def _frame(st, sess, ask, rec, note, own=False):
     task = OUT_TASK.format(id=d["id"], words=" ".join(str(d.get("words") or "").split())[:120]) if d else ""
     out = OUT.format(name=rec["person"]["name"], hub=(st.get("bus") or {}).get("name") or "—", zone=rec["zone"],
                      nope=OUT_NOT.format(nope=rec["not"]) if rec.get("not") else "", session=sess["name"],
-                     task=task, questions=r._card_text(ask), note=OUT_NOTE.format(note=note) if note else "")
+                     task=task, questions=busgate.deputy_text(st, sess, ask, r._card_text), note=OUT_NOTE.format(note=note) if note else "")
     return coretext.join(out, *([OUT_ALL.format(name=rec["person"]["name"], zone=rec["zone"])] if rec.get("all")
                                 else []), *([OUT_OWN] if own else []))
 
@@ -422,11 +422,12 @@ def reply(st, ev, item, to):
         void(st, _sub(ev, "g"), sess, ask, why)
         return None
     dep = ask["deputy"]
-    dep.update(state=ANSWERED, answered=ev["ts"])
-    dep.setdefault("words", []).append(" ".join(str(item.get("text") or "").split())[:2000])
-    del dep["words"][:-MSGS_KEEP]
+    if not busgate.was_given(item):
+        dep.update(state=ANSWERED, answered=ev["ts"])
+        dep.setdefault("words", []).append(" ".join(str(item.get("text") or "").split())[:2000])
+        del dep["words"][:-MSGS_KEEP]
     return _reply_text(st, sess, ask, item.get("text") or "", REPLY_VIA_HUB.format(hub=item["contact"]),
-                       BACK_BUS.format(hub=item["contact"], thread=item.get("thread")))
+                       busgate.ask_back(st, to, BACK_BUS, hub=item["contact"], thread=item.get("thread")))
 
 
 def answered(st, ev, data):
@@ -466,8 +467,8 @@ def answered(st, ev, data):
     del dep["words"][:-MSGS_KEEP]
     r.new_message(st, f"m{ev['seq']}", sess["name"], _reply_text(
         st, sess, ask, words, REPLY_VIA_SESSION.format(session=dep["session"]),
-        BACK_VIA.format(session=dep["session"], route=route_id)), ev["ts"], origin=forms.ORIGIN_CORE,
-        deputy_reply=ask["id"])
+        busgate.ask_back(st, sess["name"], BACK_VIA, session=dep["session"], route=route_id)), ev["ts"],
+        origin=forms.ORIGIN_CORE, deputy_reply=ask["id"])
 
 
 def void(st, ev, sess, ask, why, k="", anew=False):
@@ -613,8 +614,8 @@ def decided(st, ev, data):
     if dep.get("all") and not form:   # may open a gate of the core (word)
         _keep_word(st, ev, sess, ask, dep)
     r._drop_ask(st, sess, ask, sender, TRAIL.format(id=qid, name=dep["name"]))
-    if form:   # the item its form held is the liaison's again, 30 minutes from now
-        busstate.liaison_answered(st, ask.get("request_id"), ev["ts"])
+    if form:   # the item its form held is the liaison's again, 30 minutes from now; the answer stays a ground (the gate)
+        busgate.deputy_decided(st, ask, ev["ts"])
     r._answered(sess, {**ev, "type": "question.withdrawn"}, data, ask=ask, why=f"deputy {dep['name']}",
                  deputy=dep["name"])
     return {"card": qid, "asker": sess["name"], "deputy": dep["name"], "via": dep.get("contact") or dep.get("session"),
