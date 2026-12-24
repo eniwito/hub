@@ -73,9 +73,12 @@ attaches to each session's next message only what it has not seen yet; the page 
   going in between. How the page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
 - The page takes less memory, most of all in a tab left open for a day. It built its whole list anew on every event, the
   folded "Asleep or failed" too, and on a hub of hundreds of sessions that garbage grew to hundreds of megabytes: an event
-  now makes about half as much. A tab in the background draws nothing until you look at it again (its title, its badge and
+  now makes a third less of it. A tab in the background draws nothing until you look at it again (its title, its badge and
   the notifications go on), pictures of the chats you left no longer keep those chats in memory. If the system unloads the
   tab, the page opens at the same message you were reading, also hours later. Reload the page; no setting is needed
+- In Safari and on an iPhone, moving between chats no longer fills the memory. The browser kept a picture of the screen for
+  every dissolve from one chat to another: 24 moves took about 400 MB, now 85. The new chat fades in with an ordinary
+  animation there; other browsers are as before. Reload the page; no setting is needed
 - The messages of an open chat are not built anew when nothing in them has changed. Any event of any session used to rebuild
   every message on the page: the longer the chat, the more memory and the more pauses. An event of another session no longer
   touches the chat at all, one of its own adds its row. Reload the page; no setting is needed
