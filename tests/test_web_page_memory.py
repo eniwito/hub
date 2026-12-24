@@ -227,6 +227,19 @@ class PageMemory(PageInChrome):
         self.ev("turn.started", "a", marker=None, prompt_head="x")
         self.assertTrue(self.page({"until": "window.__told === 'busy'", "ms": 5000})[0]["until"])
 
+    def test_safari_takes_no_snapshots_for_the_dissolve_between_chats(self):
+        """WebKit keeps the snapshots of a finished view transition: every move between chats stayed in the page's memory."""
+        count = ("window.__vt = 0; { const f = document.startViewTransition; document.startViewTransition = function (...a) { window.__vt++; return f.apply(this, a); }; }"
+                 " window.__fades = 0; { const f = Element.prototype.animate; Element.prototype.animate = function (...a) { if (this.matches('main')) window.__fades++; return f.apply(this, a); }; }")
+        agent = "Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1' });"
+        self.chat("a", 1)
+        self.chat("b", 1)
+        for init, want in ((count, [2, 0]), (agent + count, [0, 2])):
+            got = self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": init}, {"wait": "a answer 0", "ms": 15000}, {"sleep": 500},
+                            {"eval": "(location.hash = '#/s/b', 1)"}, {"wait": "b answer 0", "ms": 8000}, {"sleep": 400}, {"eval": "(location.hash = '#/s/a', 1)"},
+                            {"wait": "a answer 0", "ms": 8000}, {"sleep": 400}, {"eval": "[window.__vt, window.__fades]"})
+            self.assertEqual(got[-1]["eval"], want)
+
 
 def load_tests(loader, standard, pattern):
     """Only its own tests: the page's class comes with the import, and its tests already run in test_web_e2e."""

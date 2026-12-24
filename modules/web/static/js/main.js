@@ -15,6 +15,7 @@ import { bindAttachments } from "./attachments.js";
 import { scheduleView, inTime, jobOf } from "./schedule.js";
 import { settingsView, settingsListScreen, settingsBackTo, narrowScreen, settingsEsc, settingsWidthChanged, rememberBeforeSettings } from "./settings.js";
 import { hubView, busNews } from "./hubs.js";
+import { fadeIn, keepsSnapshots } from "./panefade.js";
 import { jumpDown } from "./jumpdown.js";
 import { notePlace, placeTop, rowAt, savedPlace } from "./readingplace.js";
 import { lending, sameMedia, takeMedia, wholeMarkup } from "./lent.js";
@@ -1633,9 +1634,9 @@ function swap(fn, changed) {
   // (a "back" that has just moved the screen away: the list comes in the same step, there is nothing to dissolve)
   if (!changed || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches
       || document.documentElement.classList.contains("sb")) return fn();
-  const root = document.documentElement;
+  if (keepsSnapshots) return fadeIn(fn);
+  const root = document.documentElement, screen = $("app").dataset.view;
   root.classList.add("vt-pane");
-  const screen = $("app").dataset.view;
   const t = document.startViewTransition(() => {
     fn();
     // a phone moving between the list and a page: main was not on the screen (or leaves it), so its dissolve is a blank screen
@@ -1643,8 +1644,7 @@ function swap(fn, changed) {
     if (narrow.matches && $("app").dataset.view !== screen) root.classList.remove("vt-pane");
   });
   t.finished.finally(() => { if (root.__vt === t) root.classList.remove("vt-pane"); }).catch(() => {});
-  t.ready.catch(() => {});             // interrupted by a new transition: "Transition was skipped" is not a page error
-  t.updateCallbackDone.catch(() => {});
+  for (const p of [t.ready, t.updateCallbackDone]) p.catch(() => {});   // interrupted by a new transition: "Transition was skipped" is not a page error
   root.__vt = t;
 }
 let lastHash = "";
