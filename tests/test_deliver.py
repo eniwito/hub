@@ -276,6 +276,15 @@ class Writes(Stand):
                          [("/v1/layer/code-1.9.0-team.tar.gz", "stored"), ("/v1/layer/code-1.9.0-team.tar.gz", "clash")])
         self.assertEqual(lines[0]["sha256"], sha(b"x"))
 
+    def test_the_writers_address_is_the_one_the_proxy_added_not_what_the_client_sent(self):
+        said = {"CF-Connecting-IP": "203.0.113.1", "X-Forwarded-For": "203.0.113.2, 203.0.113.3"}
+        for n, (trust, headers) in enumerate([(True, said), (True, {"CF-Connecting-IP": "203.0.113.1"}), (False, said)]):
+            self.srv.trust_proxy = trust
+            self.assertEqual(self.call("PUT", f"/v1/layer/code-1.9.{n}-team.tar.gz?offset=0&size=1&sha256={sha(b'x')}", b"x",
+                                       key=WRITE, headers=headers)[0], 201)
+        with open(os.path.join(self.data, "log.jsonl")) as f:
+            self.assertEqual([json.loads(x)["by"] for x in f], ["203.0.113.3", "127.0.0.1", "127.0.0.1"])
+
 
 class Stands(Stand):
     """"Stands on <release> at N hubs" (app spec §4.1, slice A3n): a hub that came up on a release says so once with its
