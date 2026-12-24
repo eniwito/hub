@@ -153,9 +153,12 @@ class Backlog:
         with open(path, encoding="utf-8") as f:
             return f.read()
 
-    def write(self, path, text):
+    def write(self, path, text, times=None):
+        """times - (atime, mtime) in ns the file keeps; without them it is as fresh as any written file."""
         with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
+        if times:
+            os.utime(path + ".tmp", ns=times)
         os.replace(path + ".tmp", path)
 
     def statuses(self):
@@ -312,6 +315,25 @@ class Backlog:
         self.write(path, "---\n" + "\n".join(head) + "\n---\n" + ("\n" + body.lstrip("\n") if body.strip() else "\n\n"))
         print(f"Updated task {self.front(head, 'id')}\nFile: {path}")
         touched(self.front(head, "id"), list(o))
+
+    def start(self, ref):
+        """The card goes To Do -> In Progress; True if it did. Any other status, a card that is not on the board (archived,
+        gone), a board without one of the two statuses - nothing changes, False. The file keeps its time: a card file's
+        time says when a person or a session last worked on the board (core/board.lag, the "unknown who" mark), and a
+        move made by the hub itself is not that."""
+        known = self.statuses()
+        try:
+            path = self.task_path(ref)
+        except Fail:
+            return False
+        was = os.stat(path)
+        head, body = self.split(self.read(path))
+        if not {"To Do", "In Progress"} <= set(known) or canon(self.front(head, "status"), known) != "To Do":
+            return False
+        head = self.set_front(head, "status", ["status: In Progress"])
+        head = self.set_front(head, "updated_date", [f"updated_date: '{now()}'"], after="created_date")
+        self.write(path, "---\n" + "\n".join(head) + "\n---\n" + body, times=(was.st_atime_ns, was.st_mtime_ns))
+        return True
 
     @staticmethod
     def _in_labels(head, line):
@@ -496,10 +518,17 @@ def lock_path(folder):
     return os.path.join(d, f"backlog-{key}.lock")
 
 
-def writing(folder):
-    """A `with` block in which only one process or thread writes the backlog of this folder."""
+def writing(folder, timeout=None):
+    """A `with` block in which only one process or thread writes the backlog of this folder; the wait for the others is
+    at most timeout seconds, then TimeoutError (None: as long as it takes)."""
     from core import lock
-    return lock.exclusive(lock_path(folder))
+    return lock.exclusive(lock_path(folder), timeout)
+
+
+def start(folder, ref, timeout=None):
+    """The hub raised an executor for the card (core/boardfiles.py): Backlog.start under the write lock."""
+    with writing(folder, timeout):
+        return Backlog(folder).start(ref)
 
 
 def main(argv, cwd):

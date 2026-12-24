@@ -2419,6 +2419,7 @@
  "core.board.card_needs": "direction.card: нужны slug направления и card TASK-N",
  "core.board.card_who": "direction.card: неизвестно, кто правил",
  "core.board.handed": " · сдали {handed} из {total}",
+ "core.board.hub": "хаб, при запуске исполнителя",
  "core.board.lag": "доска отстала: после последней правки карточек {parts}, {age}",
  "core.board.lag_delegations": {
   "one": "{count} поручение без карточки",
@@ -6131,6 +6132,7 @@
  "web.boards.copy_failed": "Не удалось скопировать список",
  "web.boards.empty": "пусто",
  "web.boards.error_more": "Проверьте соединение с хабом и повторите",
+ "web.boards.fact_hub": "хаб, при запуске исполнителя",
  "web.boards.fact_idle": "исполнителя нет",
  "web.boards.fact_last": "последняя правка {when} ({by})",
  "web.boards.fact_last_file": "последняя правка {when} UTC",

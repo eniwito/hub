@@ -21373,6 +21373,32 @@ class PageInChrome(test_web.WebTest):
         self.assertTrue(got[2]["until"], got)
         self.assertIn("no executor", got[3]["eval"])
 
+    def test_direction_board_names_the_hub_that_moved_a_card(self):
+        # the hub moved the card to In Progress for a raised executor (core/boardfiles.py) and nobody works on it now: the
+        # last edit is the hub's, not the direction's and not the owner's
+        import time
+        from unittest import mock
+        root = os.path.join(self.state, "directions")
+        d = os.path.join(root, "maps", "backlog", "tasks")
+        os.makedirs(d)
+        with open(os.path.join(d, "task-1.md"), "w") as f:
+            f.write("---\nid: TASK-1\ntitle: 'Slice 2: import'\nstatus: In Progress\n---\n\nDetails\n")
+        env = mock.patch.dict(os.environ, {"HUB_DIRECTIONS": root})
+        env.start()
+        self.addCleanup(env.stop)
+        self.ev("session.requested", "maps", session_id="s-m", cwd="/m", channel="cli", owner=True)
+        self.ev("session.started", "maps", session_id="s-m")
+        self.j.append("task.backlog", None, {"slug": "maps", "channel": "session", "owner": False, "sender": "maps"})
+        for ts, who in ((90, {"channel": "session", "sender": "maps"}), (60, {"channel": "core", "sender": "core"})):
+            self.j.append("direction.card", None, {"slug": "maps", "card": "TASK-1", "fields": ["status"], "owner": False,
+                                                   **who}, src="core", ts=time.time() - ts)
+        fact = "(document.querySelector('.board-fact')?.innerText || '')"
+        self.settle()
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/board/maps"},
+                        {"until": f"{fact}.includes('last edit')", "ms": 8000}, {"eval": fact})
+        self.assertTrue(got[1]["until"], got)
+        self.assertIn("(the hub, for a raised executor)", got[2]["eval"])
+
     def test_a_session_opened_on_its_board_counts_as_read(self):
         # the "NewN" mark waits until the owner has seen the new in the feed; a direction opened straight on its board
         # builds no feed — the session stayed unread for as long as the board was shown (before the mark: read on opening)

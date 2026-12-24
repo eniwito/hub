@@ -2242,6 +2242,7 @@
  "core.board.card_needs": "direction.card: कार्यधारा का slug और card TASK-N चाहिए",
  "core.board.card_who": "direction.card: पता नहीं किसने बदला",
  "core.board.handed": " · {total} में से {handed} सौंपे गए",
+ "core.board.hub": "हब, निष्पादक शुरू करते समय",
  "core.board.lag": "बोर्ड पिछड़ गया है: कार्डों के अंतिम बदलाव के बाद {parts}, {age}",
  "core.board.lag_delegations": {
   "one": "बिना कार्ड का {count} कार्य",
@@ -5492,6 +5493,7 @@
  "web.boards.copy_failed": "सूची कॉपी नहीं हो सकी",
  "web.boards.empty": "खाली",
  "web.boards.error_more": "हब से कनेक्शन जाँचें और फिर से कोशिश करें",
+ "web.boards.fact_hub": "हब, निष्पादक शुरू करते समय",
  "web.boards.fact_idle": "कोई निष्पादक नहीं",
  "web.boards.fact_last": "अंतिम बदलाव {when} ({by})",
  "web.boards.fact_last_file": "अंतिम बदलाव {when} UTC",

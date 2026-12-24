@@ -46,6 +46,14 @@ attaches to each session's next message only what it has not seen yet; the page 
   title is taken from a longer prompt. Two such jobs of one session are two rows now: they were joined into one, which
   showed only the first job's check. Takes effect after `hub restart`; reload the page — thanks:
   @visualpharm (PR #250)
+- A direction's board can say "In Progress" as soon as work on a card starts. Off by default: add
+  `"board": {"start_cards": true}` to `hub.json`. With it, when an executor raised for a card
+  (`hub task run … --board TASK-N`, or a single TASK-N in the first line of its task) gets its task, the hub moves the
+  card from "To Do" to "In Progress" itself; without it, the card stays in "To Do" until the direction's session moves it.
+  Only a "To Do" card moves, once per launch: one put back stays there until the next launch. A task that waits in the
+  queue moves nothing until its executor is raised. With no executor left on the card, it says the last edit was made by
+  the hub. The "board lags" and "handed in, not sorted out" marks work as before. Needs `hub restart` after the update;
+  the setting itself is read without one
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
