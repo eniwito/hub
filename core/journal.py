@@ -13,7 +13,7 @@ import tempfile
 import time
 
 import platforms
-from core import archivefile, coretext, forms, i18n, modrun, redact, routes
+from core import archivefile, coretext, forms, i18n, modrun, redact, routes, tailfold
 
 REJECTED = coretext.T("core.journal.rejected", "rejected")   # a refusal without a reason (core.rejected without one)
 
@@ -1011,9 +1011,10 @@ def read_state_file(state_dir):
     before it was kept — and state). Read whole and closed before parsing: while a reader holds it,
     Windows refuses hubd the replace, and parsing tens of MB takes longer than reading them. OSError, ValueError."""
     path = os.path.join(state_dir, STATE_FILE)
-    with open(path, encoding="utf-8") as f:
+    with open(path, "rb") as f:   # bytes, decoded at once: a text file decodes piece by piece (0.17 s of 64 MB, not 0.08)
         text = f.read()
         stat = os.fstat(f.fileno())
+    text = text.decode("utf-8")   # under the same name: the bytes are not kept through the parsing
     data = json.loads(text)
     i18n.read_state(path, stat, data.get("state") if isinstance(data, dict) else None)   # its language: not parsed again
     return data
@@ -1075,6 +1076,19 @@ def load_state(state_dir, decisions=False, feeds=None):
     them from the live journal and the newest archives, and the sessions older than out_head get theirs (backfill_heads);
     commands read the state often and skip that."""
     from core import reducer
+    for fold in (tailfold.in_place, reducer.fold):   # without a copy of the state; the last event refused - anew, with it
+        box = None if feeds is None else dict(feeds)   # a load dropped half way leaves nothing in feeds
+        state = _load(state_dir, decisions, box, fold)
+        if state is not None:
+            break
+    if feeds is not None:
+        feeds.update(box)
+    return backfill_heads(state_dir, state) if decisions else state
+
+
+def _load(state_dir, decisions, feeds, fold):
+    """load_state with this fold of the tail; None - what the fold gave."""
+    from core import reducer
     path = os.path.join(state_dir, "journal.jsonl")
     try:
         snap = read_state_file(state_dir)
@@ -1091,16 +1105,17 @@ def load_state(state_dir, decisions=False, feeds=None):
         if decisions and _rotated(path) and reducer.decisions_pending(state, True):   # a whole journal has them all
             reducer.backfill_decisions(state, decided_events(state_dir, reducer.DECISIONS_KEPT), complete=True)
         routes.loaded(feeds, state["seq"])
-        return backfill_heads(state_dir, state) if decisions else state
+        return state
     state = reducer.loaded({**reducer.empty(), **snap["state"]})
     state["seq"] = snap["seq"]
     rotated = _rotated(path)
     if decisions and reducer.decisions_pending(state, rotated):
         reducer.backfill_decisions(state, decided_events(state_dir, reducer.DECISIONS_KEPT, archived=rotated), complete=True)
     routes.taken(feeds, snap)
-    state = reducer.fold(state, tail, feeds)
-    routes.loaded(feeds, state["seq"])
-    return backfill_heads(state_dir, state) if decisions else state
+    state = fold(state, tail, feeds)
+    if state is not None:
+        routes.loaded(feeds, state["seq"])
+    return state
 
 
 def backfill_heads(state_dir, state):
