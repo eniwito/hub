@@ -20,14 +20,17 @@ SEE = {"eval": f"{PROBLEMS}.then((p) => {{ window.__problems = p; }}), 1"}
 class PluginRetry(PageInChrome):
     def setUp(self):
         super().setUp()
-        self.fail, self.asked, self.names = {}, [], None
+        self.fail, self.asked, self.names, self.older = {}, [], None, False
         self.dir = os.path.join(self.state, "plug-late")
         os.makedirs(self.dir)
         cls, web = self.server.RequestHandlerClass, self.web
         get, listed = cls.do_GET, web.extensions
 
         def do_GET(h):
-            path = unquote(h.path.split("?")[0]).replace("/./", "/").replace("//", "/")   # /ext/late/.%2F/main.js too
+            path = unquote(h.path.split("?")[0]).replace("/./", "/").replace("//", "/")   # /ext/.%2Flate/main.js too
+            if self.older and h.path.startswith("/ext/.%2F"):   # a page server from before that address
+                self.asked.append(("older", h.path))
+                return h.send(404, b'{"error":"no file"}')
             if path.startswith("/ext/late/"):
                 name = path[len("/ext/late/"):]
                 self.asked.append((name, h.path))
@@ -88,6 +91,18 @@ class PluginRetry(PageInChrome):
                         {"until": "!!window.__problems", "ms": 3000}, {"eval": "[window.__problems.length, window.__clock]"})
         self.assertTrue(got[0]["until"], self.asked)
         self.assertEqual(got[4]["eval"], [0, "function"])
+        # the other address is as deep as the plugin's own (Chrome 148 remembers the failed one, a newer one does not)
+        self.assertIn(("main.js", "/ext/.%2Flate/main.js"), self.asked)
+
+    def test_a_page_server_from_before_the_other_address_still_gives_the_folder(self):
+        self.older = True
+        self.plugin(self.code("import { n } from './lib.js'; window.__lib = n;"), lib_js="export const n = 7;\n")
+        self.fail = {"lib.js": 5}
+        got = self.open({"until": HERE, "ms": 20000}, {"eval": "[window.__lib, window.__reg]"})
+        self.assertTrue(got[1]["until"], self.asked)
+        self.assertEqual(got[2]["eval"], [7, 1])
+        self.assertEqual([raw for n, raw in self.asked if n == "older"], ["/ext/.%2Flate/main.js"])
+        self.assertIn(("lib.js", "/ext/late/.%2F/lib.js"), self.asked)
 
     def test_a_sheet_of_a_running_plugin_comes_back_after_the_plugin_was_away(self):
         self.plugin(self.code(), css=["a.css"], a_css=":root { --column: 333px; }")

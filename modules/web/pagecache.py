@@ -15,14 +15,23 @@ import os
 import re
 import threading
 import time
+from urllib.parse import urlsplit
 
 PREFIX = "/static/v/"
 FOREVER = "private, max-age=31536000, immutable"
 FRESH = 2.0   # seconds a walk is reused by file requests; the page itself always walks anew
+DOTS = re.compile(r"^(/(?:ext|mod)/)(?:\.%2F)+")
 VERSIONED = re.compile(r"/(?:static|vendor)/v/([0-9a-f]{12})/([^?#]+)")
 
 _lock = threading.Lock()
 _walks = {}   # static folder -> (when the walk began, version, {relative path: ((size, mtime, ctime, inode), sha1)})
+
+
+def plugin_path(target):
+    """The path of a request for a plugin's file, still escaped (a ";" stays in the file name). "./" before the plugin's
+    name, written exactly ".%2F", any number of times, is the same folder: the page asks so for code whose own address the
+    browser remembers as failed (static/js/extretry.js). Nothing else is undone here: the name is compared as it came."""
+    return DOTS.sub(r"\1", urlsplit(target).path)
 
 
 def walk(static, fresh=None):

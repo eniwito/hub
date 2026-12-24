@@ -61,6 +61,17 @@ class Web(unittest.TestCase):
         self.assertIn(b"addView", js)
         for bad in ("/ext/hello/../../core/reducer.py", "/ext/hello/main.py", "/ext/nobody/web/main.js"):
             self.assertEqual(h.req("GET", bad)[0], 404, bad)
+        # the address the page asks by when a browser remembers the failed one: "./" before the name, and only that
+        for same in ("/ext/.%2Fhello/web/main.js", "/ext/.%2F.%2Fhello/web/main.js"):
+            self.assertEqual(h.req("GET", same), (200, js), same)
+        self.assertEqual(h.req("GET", "/ext/.%2Falice:hello/web/main.js")[0], 200)
+        for bad in ("/ext/..%2Fhello/web/main.js", "/ext/.%2F..%2Fhello/web/main.js", "/ext/.%2F../hello/web/main.js",
+                    "/ext/.%252Fhello/web/main.js", "/ext/%2Fhello/web/main.js", "/ext/%2E%2Fhello/web/main.js",
+                    "/ext/x%2F..%2Fhello/web/main.js", "/ext/hello%2F.%2F/web/main.js", "/ext/.%2Fnobody/web/main.js",
+                    "/ext/.%2F/hello/web/main.js", "/ext/.%2F", "/ext/.%2Fhello", "/ext/.%2Fhello/main.py",
+                    "/ext/.%2Fhello/../../core/reducer.py", "/ext/.%2Fhello/..%2F..%2Fcore%2Freducer.py",
+                    "/ext/.%2Fhello/web/..%2Fmain.py", "/ext/.%2Fhello/ext/.%2Fhello/web/main.js"):
+            self.assertEqual(h.req("GET", bad)[0], 404, bad)
 
     def test_hub_up_runs_extension_processes(self):
         import importlib.machinery

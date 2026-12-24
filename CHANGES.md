@@ -6,6 +6,9 @@ The "### For sessions" subsection under a date is what changed for the sessions 
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
 ## 2026-12-25
+- A plugin whose code did not come while the hub was restarting now starts by itself in older browsers too (seen in Chrome
+  148 and 153) when it uses files of the page: it stayed out until the page was reloaded. Needs `hub restart web` and a
+  reload of the page — thanks: @visualpharm
 - A chat: a find of the chat's search stays on the screen while the page still looks for the place you had read to before a
   reload; the way back to that place no longer takes you away from it. And a path to a picture that is not there no longer
   shows as a broken preview when you come back to the chat. Needs a reload of the page

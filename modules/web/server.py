@@ -3555,14 +3555,14 @@ class Web:
                     return self.send_file(real, ART_TYPES[os.path.splitext(real)[1].lower()], "max-age=86400",
                                           extra=FILE_HEADERS)
                 if self.path.startswith("/ext/"):  # page extension files (EXTENDING.md)
-                    parts = urlsplit(self.path).path.split("/", 3)   # urlsplit: a ";" stays in the file name
+                    parts = pagecache.plugin_path(self.path).split("/", 3)
                     ext = next((e for e in web.extensions() if len(parts) == 4 and e["name"] == parts[2]), None)
                     rel = unquote(parts[3]) if ext else ""   # "my clip.mp4" comes as my%20clip.mp4
                     real = os.path.realpath(os.path.join(ext["dir"], rel)) if ext and "\0" not in rel else ""
                     if not real or not real.startswith(os.path.realpath(ext["dir"]) + os.sep) or not os.path.isfile(real):
                         return self.send(404, self.err(self.t("web.srv.err_no_ext_file")))
                     return self.send_plugin_file(real)
-                parts = urlsplit(self.path).path.split("/", 4)
+                parts = pagecache.plugin_path(self.path).split("/", 4)
                 if len(parts) == 5 and parts[1] == "mod" and parts[3] == "web":
                     # page plugin files from a core module (core/modstate.py); /mod/<name>/view/ is handled by modproxy above
                     rel = unquote(parts[4])
