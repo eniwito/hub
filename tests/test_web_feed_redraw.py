@@ -38,7 +38,9 @@ class FeedRedraw(PageInChrome):
           ch.port2.postMessage(0);
           return 1;
         })()"""
-        got = self.page(*self.chat(), {"eval": go}, {"until": "window.__done"}, {"eval": "window.__between"},
+        # (a redraw with nothing new goes first: the turns it kept are built in portions too when a later one needs them all)
+        still = "(window.__st.S.snap = {...window.__st.S.snap}, window.__st.renderSoon(), 1)"
+        got = self.page(*self.chat(), {"eval": still}, {"sleep": 600}, {"eval": still}, {"sleep": 600}, {"eval": go}, {"until": "window.__done"}, {"eval": "window.__between"},
                         {"eval": "document.querySelectorAll('main .feed [data-key]').length"})
         self.assertGreaterEqual(got[-2]["eval"], ROWS // 2, got[-2:])
         self.assertGreaterEqual(got[-1]["eval"], ROWS)
