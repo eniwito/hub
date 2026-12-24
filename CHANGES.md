@@ -46,6 +46,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   title is taken from a longer prompt. Two such jobs of one session are two rows now: they were joined into one, which
   showed only the first job's check. Takes effect after `hub restart`; reload the page — thanks:
   @visualpharm (PR #250)
+- Every `hub` command takes about half the processor time on a hub with a long history: `hub status` 0.8 s instead of
+  1.6, `hub schedule list` 0.75 s instead of 1.5 (a state of 64 MB). A command no longer copies the whole state in memory
+  to read the last event, and does not spend a third of a second on clearing it away after the answer. Nothing to turn
+  on; the core itself takes it up with `hub restart`
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
