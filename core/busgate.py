@@ -1,4 +1,5 @@
-"""The gate of the liaison's outgoing messages (hub.json `"bus": {"gate": "owner"}`; off by default).
+"""The gate of the liaison's outgoing messages (hub.json `"bus": {"gate": "owner"}`; off by default, and only without the
+key or with false: a mistyped value turns it on, or the owner would think he is asked while texts go).
 
 Without the gate the liaison decides itself when a text to another hub needs the owner's word (core/liaison.py PROFILE),
 and a model can take a session's "the owner's words: …" for his yes. With it the core decides, by facts alone, and a
@@ -8,7 +9,8 @@ text goes out only on one of these grounds:
   nothing in it is hidden. The press counts when his client says it drew the form so (`plain`) and showed the description
   (`picked`: none for a long one in Telegram, one the page cut, the CLI). One press sends one message, within a day;
 - his dictation: the text, whole and alone, is what he typed himself (`hub bus send … --owner-words mN`, or by reference to
-  his own message), after «To: <contact>.» or in answer to the liaison's question, within a day (_typed);
+  his own message), after «To: <contact>.» or in answer to the liaison's question, in the chat or in the card's own field,
+  within a day (_typed). One message of his sends its text once, like a press (_spent);
 - a deputy's "Send" on the liaison's form (_by_deputy), while the owner is away with the deputies;
 - an acknowledgement the owner listed (`"bus": {"gate_ack": [...]}`, by default `words.bus_ack` of the language data and
   ACK): the text is exactly that phrase, and it carries no files.
@@ -54,6 +56,8 @@ NEEDED = T("core.busgate.needed",
            "count. Not shown to him: nothing goes out")
 USED = T("core.busgate.used", "gate: the card {ref} has sent a message already: one «Send» sends one message — a new form "
                               "with this text")
+USED_WORDS = T("core.busgate.used_words", "gate: the owner's message {ref} has sent this text already, and one message of his "
+                                          "sends it once — a new form with this text")
 OTHER_HUB = T("core.busgate.other_hub", "gate: {ref} lets this text go to {to}, not to {name}: the owner's word is for one "
                                         "hub — a new form that starts with «To: {name}.»")
 NO_HUB = T("core.busgate.no_hub", "gate: {ref} holds this text, but the core cannot tell which hub it is for: a form says it on its "
@@ -104,12 +108,13 @@ def holds(st, name, owned=None):
 
 def started(config):
     """The field core.started carries for the gate of hub.json: {"bus_gate": the owner's acknowledgements, if listed}, or
-    nothing — no gate."""
+    nothing — no gate: no key, or false. Any other value is the gate («true», «Owner»: he meant it on), and a list of
+    acknowledgements that is no list lets none go."""
     bus = config.get("bus") if isinstance(config, dict) else None
-    if not isinstance(bus, dict) or bus.get("gate") != "owner":
+    if not isinstance(bus, dict) or bus.get("gate") in (None, False):
         return {}
     ack = bus.get("gate_ack")
-    return {"bus_gate": {"ack": [p for p in ack if isinstance(p, str)][:20]} if isinstance(ack, list) else {}}
+    return {"bus_gate": {} if ack is None else {"ack": [p for p in ack if isinstance(p, str)][:20] if isinstance(ack, list) else []}}
 
 
 def fold(st, data):
@@ -341,13 +346,27 @@ def liaison_answered(st, ask, data, ts):
     from core import busstate, guards, owner
     busstate.liaison_answered(st, ask.get("request_id"), ts)
     card = ((st.get("bus") or {}).get("cards") or {}).get(ask.get("id"))
-    if not on(st) or card is None or data.get("behavior") != "allow" or data.get("plain") is not True \
-            or guards.from_owner_strict(st, data) is not None:
+    if not on(st) or card is None or data.get("behavior") != "allow" or guards.from_owner_strict(st, data) is not None:
         return
     picks, answers, keys = owner.picks(data.get("picked")), data.get("answers") or {}, [q.get("q") for q in card["qs"]]
+    _field_typed(st, ask, card, data)
+    if data.get("plain") is not True:
+        return
     card["pressed"] = {"ts": ts, "n": [
         n for n, q in enumerate(card["qs"]) if "shown" in q and keys.count(q["q"]) == 1
         and picks.get(q["q"]) == [q["send"]] and _yes(owner.answer_words(str(answers.get(q["q"]))))]}
+
+
+def _field_typed(st, ask, card, data):
+    """What he typed in the field of a card with one question, on the page or by a reply in Telegram: the message about his
+    answer is the core's note, so the card keeps his words, for _typed. None from the CLI: `hub answer` does not say
+    whether a person typed it."""
+    from core import owner
+    answers = data.get("answers") or {}
+    if len(card["qs"]) != 1 or data.get("channel") == "cli" or owner.picks(data.get("picked")) or not owner.own_words(ask, answers):
+        return
+    if words := str(answers.get(card["qs"][0].get("q")) or ""):
+        card["typed"] = {"text": words, "word": _word(st, words, {card["qs"][0].get("fp")} - {None})}
 
 
 # --- the grounds ----------------------------------------------------------------------------------------------------
@@ -355,11 +374,16 @@ def liaison_answered(st, ask, data, ts):
 #         "used": it has sent its message, "hidden": what of it the owner did not see, "marked": he saw a label of the core
 #         in the text, and it does not go}
 
+def _spent(st, ref, n=0):
+    """This word of his has sent its message: one word — one message, and a refused one is none. (One nobody took expires in
+    a week, when the word is no ground any more: AGE.)"""
+    return any((g := o.get("gate") or {}).get("ref") == ref and g.get("n", 0) == n and o.get("status") != "refused"
+               for o in ((st.get("bus") or {}).get("out") or {}).values())
+
+
 def _ground(st, by, qid, card, n, own, **who):
     gate, q = {"by": by, "ref": qid, **({"n": n} if n else {}), **who}, card["qs"][n]
-    used = any((g := o.get("gate") or {}).get("ref") == qid and g.get("n", 0) == n and o.get("status") != "refused"
-               for o in ((st.get("bus") or {}).get("out") or {}).values())
-    return {"gate": gate, "to": _holder(st, q.get("fp")), "files": q["files"], "used": used,
+    return {"gate": gate, "to": _holder(st, q.get("fp")), "files": q["files"], "used": _spent(st, qid, n),
             "hidden": _hidden(f"{q['q']} {q['shown']}"), "marked": own != q["shown"] != bustext.own_words(q["shown"])}
 
 
@@ -416,13 +440,31 @@ def deputy_reply(st, ev, item):
     """A deputy's answer on the liaison's form, come in the thread the core opened for it: the frame the liaison reads
     (deputyroute.reply records their words on the card), and the item is closed by it. None — an ordinary message. The
     thread has no source session (the form is the liaison's own), so without the gate the liaison gets such an answer as
-    any message of another hub, and the card stays without it."""
-    from core import deputyroute, liaison
+    any message of another hub, and the card stays without it. Hidden characters in it are told, as in any message."""
+    from core import coretext, deputyroute, liaison
     frame = deputyroute.reply(st, ev, item, liaison.NAME) if on(st) and item.get("route") else None
     if frame:
-        item.setdefault("passed_to", []).append(liaison.NAME)
+        item["passed_to"] = [*(n for n in item.get("passed_to") or () if n != liaison.NAME), liaison.NAME]
         item.update(outcome="passed", done=ev["ts"], direct=True)
+        if item.get("finding"):
+            frame = coretext.join(frame, liaison.IN_FINDING.format(finding=item["finding"]))
     return frame
+
+
+def to_give(st, item):
+    """The item still has to reach the liaison: it has no outcome, or it is a deputy's answer, closed as it was given
+    (was_given), and the message with it did not reach the liaison."""
+    if item.get("outcome") is None or not was_given(item):
+        return item.get("outcome") is None
+    return ((st.get("messages") or {}).get(item.get("message")) or {}).get("state") == "failed"
+
+
+def was_given(item):
+    """A deputy's answer the liaison was given (deputy_reply): nothing else is ever passed to the liaison. Given again, it
+    is not said again: their words on the card stay in the order they came (deputyroute.reply), or an old «Send» would
+    stand after their «Don't send»."""
+    from core import liaison
+    return liaison.NAME in (item.get("passed_to") or ())
 
 
 def deputy_decided(st, ask, ts):
@@ -452,14 +494,28 @@ def _typed(st, mid, ts):
     session, a module's request in his name, another hub), a script's with no terminal (`no_tty`: nobody typed it), one
     sent by voice (core/spoken.py: anyone near the microphone could have said it), a note of the core in his name (a press
     on a card, a ×, a decline), a page button, or a comment in «Files» (it carries a
-    quote of the file). Of an answer to a card — only his answer, without the core's head with the question."""
+    quote of the file). Of an answer to a card — only his answer, without the core's head with the question; one typed in
+    the card's own field is on the card (liaison_answered)."""
     from core import guards, spoken, tools
     m = (st.get("messages") or {}).get(mid or "") or {}
     if not m.get("from_owner") or m.get("channel") not in guards.OWNER_CHANNELS or tools.dismissal(m) \
-            or any(m.get(k) for k in ("on_behalf", "card_declined", "action", "comment", "no_tty")) or spoken.sent(m) \
+            or any(m.get(k) for k in ("card_declined", "action", "comment", "no_tty")) or spoken.sent(m) \
             or ts - (m.get("created") or 0) > AGE:
         return None
-    return str((m.get("answer_body") if m.get("answers_question") else m.get("text")) or "")
+    return _in_field(st, m).get("text") if m.get("on_behalf") else str((m.get("answer_body") if m.get("answers_question") else m.get("text")) or "")
+
+
+def _in_field(st, m):
+    """What he typed in the field of the liaison's card, for the core's note about that answer; {} — nothing."""
+    card = ((st.get("bus") or {}).get("cards") or {}).get(m.get("answers_question")) or {}
+    return card.get("typed") or {} if m.get("on_behalf") else {}
+
+
+def _word(st, typed, asked):
+    """The hub his words are for, by key, and the words without its name: the one after their «To:», or the one hub of the
+    question (asked); None — no hub."""
+    fp, words = _to(st, typed) or (next(iter(asked)) if len(asked) == 1 else None, typed)
+    return {"fp": fp, "words": _alone(words)} if fp else None
 
 
 def word_taken(st, msg):
@@ -471,9 +527,8 @@ def word_taken(st, msg):
     card = ((st.get("bus") or {}).get("cards") or {}).get(msg.get("answers_question"), {})
     asked, to = {q.get("fp") for q in card.get("qs", ())}, msg.get("bus_to")
     asked = asked - {None} | {_key(st, {to})} if to else asked   # a question that names no hub: his --to does; with none — no hub
-    fp, words = _to(st, typed) or (next(iter(asked)) if len(asked) == 1 else None, typed)
-    if fp:
-        msg["bus_word"] = {"fp": fp, "words": _alone(words)}
+    if word := _word(st, typed, asked):
+        msg["bus_word"] = word
 
 
 def _by_words(st, ts, own, mid):
@@ -485,11 +540,11 @@ def _by_words(st, ts, own, mid):
     if not own or not typed or not bustext.stands(own, flat(typed)):
         return
     m, all_ = st["messages"][mid], _alone(typed)
-    word = m.get("bus_word") or {}
+    word = m.get("bus_word") or _in_field(st, m).get("word") or {}
     whole = _alone(own) in (word.get("words"), all_) and all_.endswith(word.get("words") or "")   # nothing was added to it since
     to = _holder(st, word.get("fp")) if whole else None
-    yield {"gate": {"by": "owner", "ref": mid}, "to": to, "files": _files(st, to, typed, _requests(st, [m])), "used": False,
-           "marked": False, "hidden": ""}   # what he typed himself is his
+    yield {"gate": {"by": "owner", "ref": mid}, "to": to, "files": _files(st, to, typed, _requests(st, [m])),
+           "used": _spent(st, mid), "marked": False, "hidden": ""}   # what he typed himself is his
 
 
 def _missing(ground, name, files, src):
@@ -499,12 +554,12 @@ def _missing(ground, name, files, src):
         return HIDDEN.format(ref=ref, chars=ground["hidden"])
     if ground["marked"]:
         return MARKED.format(ref=ref)
-    if ground["used"]:
-        return USED.format(ref=ref)
     if ground["to"] is None:
         return NO_HUB.format(ref=ref, name=name)
     if ground["to"] != name:
         return OTHER_HUB.format(ref=ref, to=ground["to"], name=name)
+    if ground["used"]:
+        return (USED_WORDS if ground["gate"]["by"] == "owner" else USED).format(ref=ref)
     other = [f["name"] for f in files or () if f["id"] not in ground["files"]]
     return FILES.format(ref=ref, files=", ".join(other), name=name, src=src) if other else None
 

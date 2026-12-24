@@ -72,13 +72,14 @@ attaches to each session's next message only what it has not seen yet; the page 
   come together are drawn once, and the messages of a long chat are prepared in small portions with your clicks and keys
   going in between. How the page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
 - The hub can hold what the liaison and the sessions write to other hubs until your word is on record. Off by default:
-  add `"bus": {"gate": "owner"}` to `hub.json` and run `hub restart`. With it the core, not the liaison's judgement,
+  add `"bus": {"gate": "owner"}` to `hub.json` and run `hub restart` (any value but `false` turns it on). With it the core, not the liaison's judgement,
   lets a text go only on one of four grounds. (1) You pressed the option labelled exactly «Send» on the liaison's
   form, and your client showed you its description, the whole text; one press sends one message, within a day. The page
   and Telegram show this form and the letter of a secret exactly as they are written, with no Markdown and with the
   addresses of links, so nothing in them is hidden. A text Telegram could not show, one the page cut off, an answer from
   the terminal and a form asked before the gate was on do not count: the liaison asks again. (2) The text is,
-  whole and alone, what you typed yourself (`hub bus send … --owner-words mN`); the core's notes of your presses, page
+  whole and alone, what you typed yourself, in the chat or in the card's own field (`hub bus send … --owner-words mN`), and
+  one message of yours sends it once; the core's notes of your presses, page
   buttons, comments in "Files" and messages of a script are not that. (3) Your deputy who decides everything in their
   area answered «Send» on that form through their own hub, while you are away with the deputies (`hub away
   --deputies`), and the core had shown them the whole text. (4) The text is an acknowledgement you listed

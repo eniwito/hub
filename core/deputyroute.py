@@ -422,9 +422,10 @@ def reply(st, ev, item, to):
         void(st, _sub(ev, "g"), sess, ask, why)
         return None
     dep = ask["deputy"]
-    dep.update(state=ANSWERED, answered=ev["ts"])
-    dep.setdefault("words", []).append(" ".join(str(item.get("text") or "").split())[:2000])
-    del dep["words"][:-MSGS_KEEP]
+    if not busgate.was_given(item):
+        dep.update(state=ANSWERED, answered=ev["ts"])
+        dep.setdefault("words", []).append(" ".join(str(item.get("text") or "").split())[:2000])
+        del dep["words"][:-MSGS_KEEP]
     return _reply_text(st, sess, ask, item.get("text") or "", REPLY_VIA_HUB.format(hub=item["contact"]),
                        busgate.ask_back(st, to, BACK_BUS, hub=item["contact"], thread=item.get("thread")))
 

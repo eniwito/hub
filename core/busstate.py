@@ -1051,7 +1051,7 @@ def fold(st, ev, data, actions):
         return None
     if kind == "core.bus_redeliver":   # the liaison is back: an item whose message did not reach it goes again
         item = bus["inbox"].get(data.get("inbox") or "")
-        if item is None or item.get("outcome") is not None or item.get("status") != "ok":
+        if item is None or not busgate.to_give(st, item) or item.get("status") != "ok":
             return T("core.busstate.nothing_to_redeliver", "nothing to pass on again")
         _to_liaison(st, ev, data["inbox"], item, bus["contacts"].get(item["contact"]) or {})
         return None
@@ -3249,7 +3249,7 @@ def undelivered(st):
         return []
     msgs = st.get("messages") or {}
     return [b for b, item in ((st.get("bus") or {}).get("inbox") or {}).items()
-            if item.get("outcome") is None and item.get("status") == "ok" and not item.get("files_hold")
+            if busgate.to_give(st, item) and item.get("status") == "ok" and not item.get("files_hold")
             and (item.get("message") is None or (msgs.get(item["message"]) or {}).get("state") == "failed")]
 
 

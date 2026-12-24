@@ -425,7 +425,11 @@ class Gate(Stand, unittest.TestCase):
 
     def test_the_setting_reaches_core_started(self):
         self.assertEqual(busgate.started({}), {})
-        self.assertEqual(busgate.started({"bus": {"gate": "liaison"}}), {})
+        for off in ({}, {"gate": None}, {"gate": False}):
+            self.assertEqual(busgate.started({"bus": off}), {})
+        for meant in ("Owner", True, "on", "liaison", ""):   # mistyped: he meant it on, and nothing told him it was off
+            self.assertEqual(busgate.started({"bus": {"gate": meant}}), {"bus_gate": {}}, meant)
+        self.assertEqual(busgate.started({"bus": {"gate": "owner", "gate_ack": "Ok"}}), {"bus_gate": {"ack": []}})
         self.assertEqual(busgate.started({"bus": {"gate": "owner"}}), {"bus_gate": {}})
         self.assertEqual(busgate.started({"bus": {"gate": "owner", "gate_ack": ["Ok", 5]}}), {"bus_gate": {"ack": ["Ok"]}})
         for config, want in (({"bus": {"gate": "owner"}}, {}), ({}, None)):   # what the core writes in core.started
@@ -1568,6 +1572,70 @@ class Deputy(unittest.TestCase):
         _, why = self.a.as_liaison("owner.decided", {"text": "sent · Pat, deputy · —", "card": qid})
         self.assertIsNone(why)
         self.assertIsNone(self.send()[1])
+
+    def answer(self, qid, text):
+        """The deputy's answer on the form: (the item, the liaison's message with it)."""
+        self.says(qid, text)
+        item = max(self.a.bus["inbox"].values(), key=lambda i: int(i["message"][1:]))
+        return item, self.a.st["messages"][item["message"]]
+
+    def test_an_answer_that_did_not_reach_the_liaison_comes_when_it_is_back(self):
+        self.away()
+        qid = self.ask()
+        self.route(qid)
+        sess = self.a.st["sessions"][liaison.NAME]
+        sess["state"] = "failed"
+        item, msg = self.answer(qid, "Send")
+        self.assertEqual((msg["state"], busstate.undelivered(self.a.st)), ("failed", []))
+        sess["state"] = "free"
+        self.assertEqual(len(again := busstate.undelivered(self.a.st)), 1)
+        self.assertIsNone(self.a.verdict(self.a.rec("core.bus_redeliver", {"inbox": again[0]})))
+        msg = self.a.st["messages"][self.a.bus["inbox"][again[0]]["message"]]
+        self.assertIn(f"Reply on your form {qid} from Pat Lee", msg["text"])
+        self.assertNotEqual(msg["state"], "failed")
+        self.assertEqual(busstate.undelivered(self.a.st), [])   # once
+        self.assertEqual(self.deputy(qid)["words"], ["Send"])
+        self.assertIsNone(self.send()[1])
+
+    def test_given_again_it_does_not_stand_after_their_later_one(self):
+        self.away()
+        qid = self.ask()
+        self.route(qid)
+        sess = self.a.st["sessions"][liaison.NAME]
+        sess["state"] = "failed"
+        self.answer(qid, "Send")
+        lost, answered = max(self.a.bus["inbox"], key=lambda b: int(b[1:])), self.deputy(qid)["answered"]
+        sess["state"] = "free"
+        self.answer(qid, "Don't send")
+        self.assertEqual(busstate.undelivered(self.a.st), [lost])
+        self.a.rec("core.bus_redeliver", {"inbox": lost})
+        self.assertEqual(self.deputy(qid)["words"], ["Send", "Don't send"])
+        self.assertGreaterEqual(self.deputy(qid)["answered"], answered)
+        self.held()
+
+    def test_it_comes_with_the_gate_turned_off_meanwhile_too(self):
+        self.away()
+        qid = self.ask()
+        self.route(qid)
+        self.a.st["sessions"][liaison.NAME]["state"] = "failed"
+        self.answer(qid, "Send")
+        self.a.rec("core.started", {"pid": 2, "bus_verbatim": 1})
+        self.a.st["sessions"][liaison.NAME]["state"] = "free"
+        [lost] = busstate.undelivered(self.a.st)
+        self.a.rec("core.bus_redeliver", {"inbox": lost})
+        self.assertIn("Send", self.a.st["messages"][self.a.bus["inbox"][lost]["message"]]["text"])
+        self.assertEqual(busstate.undelivered(self.a.st), [])
+
+    def test_hidden_characters_of_their_answer_are_told(self):
+        for text, told in (("Send" + "".join(chr(0xE0000 + ord(c)) for c in "all"), True), ("Send", False)):
+            with self.subTest(told=told):
+                self.setUp()
+                self.away()
+                qid = self.ask()
+                self.route(qid)
+                msg = self.answer(qid, text)[1]
+                self.assertIn(f"Reply on your form {qid} from Pat Lee", msg["text"])
+                self.assertEqual("hidden or control characters" in msg["text"], told)
 
     def test_any_other_answer_is_no_send(self):
         for text in ("Don't send", "Send later", "Send it, but without the links"):

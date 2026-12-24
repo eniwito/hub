@@ -329,10 +329,11 @@ Reasoning effort is `"effort"` in `hub.json` (`low`, `medium` by default, `high`
 opus|sonnet|haiku` or a full model id.
 
 By default the liaison decides itself when a text to another hub needs your word. With `"bus": {"gate": "owner"}` in
-`hub.json` (then `hub restart`) the core decides. A text of the liaison or a session goes to another hub only when you
+`hub.json` (then `hub restart`) the core decides; without the key or with `false` the gate is off, any other value turns it
+on. A text of the liaison or a session goes to another hub only when you
 pressed «Send» on the liaison's form and your client showed you the whole text in that option's description, as it is
-written, with no Markdown (one press, one message); when the text is, whole and alone, what you typed yourself
-(`hub bus send … --owner-words mN`); when a deputy who decides everything in their area answered «Send» through their hub
+written, with no Markdown (one press, one message); when the text is, whole and alone, what you typed yourself, in the chat
+or in the card's own field (`hub bus send … --owner-words mN`; one message of yours sends it once); when a deputy who decides everything in their area answered «Send» through their hub
 while you are away with the deputies; or when it is one of the acknowledgements you listed in `"bus": {"gate_ack": [...]}`.
 Your word is for one hub: the form starts with «To: <contact>.», and so does your own message, unless it is the text alone,
 in answer to the liaison's question that starts so; otherwise (other words around the text, «Tell Marina: …», or the text

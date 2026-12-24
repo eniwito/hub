@@ -84,6 +84,78 @@ class Asked(gate.FileStand, unittest.TestCase):
         self.nowhere(word)
 
 
+class InTheField(gate.FileStand, unittest.TestCase):
+    """He types the answer in the card's own field, or replies to the card in Telegram: permission.answered, and the message
+    about it is the core's note."""
+
+    def ask(self, question=f"To: {OTHER}. What do I say?", labels=ASKED):
+        self.form("r1", self.asked("The tiles?"), gate.form("nothing", question=question, labels=labels))
+        return question
+
+    def types(self, question, words, **more):
+        self.assertIsNone(self.ev("permission.answered", liaison.NAME, request_id="r1", behavior="allow", **{
+            "channel": "web", "owner": True, "answers": {question: words}, **more}))
+        return self.mid()
+
+    def test_it_goes_to_the_hub_of_the_question_once(self):
+        for channel in ("web", "telegram"):
+            for typed in (TEXT, f"«{TEXT}»", f"To: {OTHER}. {TEXT}"):
+                with self.subTest(channel=channel, typed=typed):
+                    self.setUp()
+                    word = self.types(self.ask(), typed, channel=channel)
+                    self.refused(self.send(text=TEXT, owner_words=word), f"go to {OTHER}, not to {CONTACT}")
+                    o, why = self.send(contact=OTHER, text=TEXT, owner_words=word)
+                    self.assertEqual((why, o["gate"]), (None, {"by": "owner", "ref": word}))
+                    self.refused(self.send(contact=OTHER, text=TEXT, owner_words=word), "sends it once")
+
+    def test_only_what_he_typed_himself_and_whole(self):
+        for words, more in (("Do not say yet: " + TEXT, {}), ("Later", {"picked": None}), (TEXT, {"channel": "cli"}),
+                            (TEXT, {"channel": "mod:notes"})):
+            with self.subTest(words=words, more=more):
+                self.setUp()
+                question = self.ask()
+                word = self.types(question, words, **{k: v for k, v in more.items() if v})
+                self.refused(self.send(contact=OTHER, text=words if words == "Later" else TEXT, owner_words=word))
+
+    def test_a_question_that_names_no_hub(self):
+        word = self.types(self.ask("What do I say?"), TEXT)
+        for to in (CONTACT, OTHER):
+            self.refused(self.send(contact=to, text=TEXT, owner_words=word), "cannot tell which hub")
+
+
+class OneWordOneMessage(gate.Stand, unittest.TestCase):
+    """One message of his sends its text once, like a press; what was refused may go again."""
+
+    def words(self):
+        word = self.owner_says(f"To: {CONTACT}. {TEXT}")
+        return lambda: self.send(text=TEXT, owner_words=word)
+
+    def by_press(self):
+        self.card(TEXT, marker=self.asked("x"))
+        self.press("r1", "Send")
+        return lambda: self.send(text=TEXT)
+
+    def test_it_goes_once(self):
+        for ground, says in ((self.words, "sends it once"), (self.by_press, "one «Send» sends one message")):
+            with self.subTest(says=says):
+                self.setUp()
+                send = ground()
+                self.assertIsNone(send()[1])
+                self.refused(send(), says)
+
+    def test_what_was_refused_goes_again(self):
+        for ground in (self.words, self.by_press):
+            with self.subTest(ground=ground.__name__):
+                self.setUp()
+                send = ground()
+                self.assertIsNone(send()[1])
+                key = next(k for k, o in self.st["bus"]["out"].items() if o.get("gate"))
+                self.assertIsNone(self.ev("core.bus_send_refused", None, src="core", out=key, code="rate"))
+                self.assertEqual(self.st["bus"]["out"][key]["status"], "refused")
+                self.assertIsNone(send()[1])
+                self.refused(send())
+
+
 class Whole(gate.Stand, unittest.TestCase):
     """His own message is a ground when the text is all he typed: a part of it may say the opposite."""
 
