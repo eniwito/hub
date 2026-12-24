@@ -61,6 +61,12 @@ test("talk that is a little like a name opens nothing by itself", () => {
   const quick = make("en"), items = ["billing", "tiles-dev", "maps", "design", "search", "docs", "reports"].map((n) => ({ id: n, names: [n] }));
   for (const text of ["show me the details", "show me the results"]) assert.equal(quick.sole(text, items), "", text);
 });
+test("the verb a phrase begins with", () => {
+  const quick = make("en"), { places } = world("en");
+  assert.deepEqual(["Turn off the sounds", "Please answer billing that it may restart", "Open the last session", "Sounds are off", "Is billing done"].map((x) => quick.verb(x)), ["press", "tell", "open", "", ""]);
+  // words for a session with "what" or "why" in them are no question about it
+  assert.deepEqual(["Answer billing what we have agreed", "Reply to billing why it is late"].map((x) => quick.about(x, places)), ["", ""]);
+});
 test("only somebody's words retold are taken for a talk nearby by the page itself", () => {
   const quick = make("en"), ru = make("ru");
   for (const text of ["He said: \"Open the settings\"", "Then she asked to open billing", "I was told open maps", "I heard him say open maps yesterday"]) assert.equal(quick.retold(text), true, text);
