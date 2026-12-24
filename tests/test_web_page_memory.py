@@ -148,6 +148,30 @@ class PageMemory(PageInChrome):
         got = self.reopened("a", "{gap: 1, key: '%s', y: -5}" % keys[2])
         self.assertEqual(got[4]["eval"], [keys[2], -5])
 
+    def test_a_chat_read_at_its_line_of_the_new_opens_there_after_a_reload(self):
+        # the page holds the feed at the line; read there with no scroll, it is the reading place once the chat is not new any more
+        self.unread_session(more=2)
+        gap = "(() => { const f = document.querySelector('main .feed'); return Math.round(f.scrollHeight - f.scrollTop - f.clientHeight); })()"
+        was = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a", "feed": "full"}, {"until": "!!document.querySelector('.feed .row.newdiv')", "ms": 15000},
+                        {"sleep": 900}, {"eval": self.TOP}, {"eval": gap})
+        self.assertGreater(was[-1]["eval"], 100)
+        self.ev("owner.seen", "a", seq=self.j.seq)
+        got = self.page({"sleep": 700}, {"eval": "(location.reload(), 1)"}, {"sleep": 800}, {"until": "!!document.querySelector('.feed [data-key]')", "ms": 8000}, {"sleep": 1500},
+                        {"eval": self.TOP}, {"eval": gap})
+        self.assertGreater(got[-1]["eval"], 100, "the feed opened at its end")
+        self.assertEqual(got[-2]["eval"][0], was[-2]["eval"][0])
+
+    def test_leaving_the_chat_forgets_its_place(self):
+        self.chat("a", 12)
+        self.chat("b", 1)
+        up = ("(() => { const f = document.querySelector('main .feed'); f.dispatchEvent(new WheelEvent('wheel', { deltaY: -900, bubbles: true }));"
+              " f.scrollTop = 300; return 1; })()")
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 11", "ms": 15000}, {"sleep": 600}, {"eval": up}, {"sleep": 600},
+                        {"eval": "JSON.parse(sessionStorage.getItem('hub.scroll'))?.name || null"}, {"eval": "(location.hash = '#/s/b', 1)"}, {"sleep": 500},
+                        {"eval": "sessionStorage.getItem('hub.scroll')"})
+        self.assertEqual(got[5]["eval"], "a")
+        self.assertIsNone(got[8].get("eval"))
+
     def test_a_row_that_got_shorter_stays_in_the_window(self):
         self.chat("a", 12)
         keys = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": "!!document.querySelector('.feed [data-key]')", "ms": 8000}, {"sleep": 500},
@@ -173,6 +197,15 @@ class PageMemory(PageInChrome):
         self.assertTrue(got[1]["until"])
         self.assertFalse(got[4]["eval"])
         self.assertEqual(got[7]["eval"], [True, ASLEEP])
+
+    def test_the_heading_of_the_sleeping_group_keeps_the_focus(self):
+        self.fleet()
+        focus = "document.activeElement === document.querySelector('#list details.resting > summary')"
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/"}, {"until": "!!document.querySelector('#list details.resting')"},
+                        {"eval": "(document.querySelector('#list details.resting > summary').focus(), document.activeElement.click(), 1)"}, {"eval": focus},
+                        {"eval": "(document.activeElement.click(), 1)"}, {"eval": f"[{focus}, document.querySelector('#list details.resting').open]"})
+        self.assertTrue(got[3]["eval"])
+        self.assertEqual(got[5]["eval"], [True, False])
 
     def test_back_in_the_tab_what_came_meanwhile_stands_under_the_new_line(self):
         self.chat("a", 2)
@@ -265,6 +298,20 @@ class PageMemory(PageInChrome):
         got = self.page({"until": "[...document.querySelectorAll('.feed .md a')].some((a) => a.textContent.includes('plan.md'))", "ms": 4000},
                         {"eval": "document.querySelector('.feed .md').outerHTML.slice(0, 900)"})
         self.assertTrue(got[0]["until"], got[1]["eval"])
+
+    def test_a_diagram_whose_library_did_not_load_is_drawn_later(self):
+        lost = ("{ const d = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src'); Object.defineProperty(HTMLScriptElement.prototype, 'src',"
+                " { get: d.get, set(v) { d.set.call(this, /mermaid/.test(v) && !window.__up ? '/vendor/none.js' : v); } }); }")
+        self.chat("b", 1)
+        self.ev("session.requested", "a", session_id="s-a", cwd="/w", channel="cli", owner=True)
+        self.ev("session.started", "a", session_id="s-a")
+        self.ev("session.said", "a", text="```mermaid\ngraph TD; A-->B\n```")
+        self.ev("turn.started", "a", marker=None, prompt_head="x")
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": self.CLOCK + lost}, {"until": "!!document.querySelector('.mermaid-box .warn')", "ms": 15000},
+                        {"eval": "(window.__up = true, 1)"})
+        self.assertTrue(got[1]["until"])
+        self.later("b", 2)
+        self.assertTrue(self.page({"until": "!!document.querySelector('.mermaid-box svg')", "ms": 8000})[0]["until"])
 
     def test_the_rows_stay_in_the_page_while_events_come(self):
         self.chat("a", 12)

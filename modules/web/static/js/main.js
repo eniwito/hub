@@ -1316,7 +1316,7 @@ function cardAt(f, name, stick) {
 const gapOf = {};  // session name -> distance to the bottom at the last scroll (the feed was recreated — restore the same place)
 let shownFeed = null;   // the session whose feed was last on the page (only "empty" redraws happened in between)
 let restore = savedPlace();   // the page loaded anew: a reader higher up returns to the same place, not to the bottom (readingplace.js)
-const rememberScroll = (f, name, gap) => notePlace(f, name, !!away[name], gap);
+const rememberScroll = (f, name, gap) => { if (excerpt?.name !== name) notePlace(f, name, !!away[name], !!newMark[name]?.hold, gap); };   // (an excerpt of the search shows another part of the chat)
 // whether the feed is pinned to the bottom — kept on the node itself: it lives across redraws, and there is a single scroll listener on it
 function follow(f, pinned, name) {
   f.__pinned = pinned;
@@ -1519,15 +1519,15 @@ function renderMain0() {
   markSeen(s);
   watchFirst(board ? null : f, s.name);
   if (!board) {
-    const room = back ? placeTop(f, back, () => (!loaded(s.name) || older[s.name]?.loading || older[s.name]?.building ? null : hasOlder(s.name) && (loadOlderSoon(s.name), true))) : -1;   // there is enough height — the place exists
-    if (back && room >= 0) { f.dataset.restoring = "1"; restore = null; }
+    const room = back ? placeTop(f, back, () => (!loaded(s.name) || older[s.name]?.loading || older[s.name]?.building ? null : hasOlder(s.name) && (loadOlderSoon(s.name), true))) : -1, placed = room >= 0 && !(back.line && newMark[s.name]?.reveal);   // there is enough height — the place exists
+    if (back && (placed || room >= 0)) { f.dataset.restoring = "1"; restore = null; }
     const mk = newMark[s.name], go = endHold(f, mk, !!same), fol = go ? go > 0 : stick, dv = mk?.reveal || mk?.hold ? f.querySelector(".row.newdiv") : null;   // the "Last read" line appeared in the feed
     // "Open a session at the end of the feed" (Appearance): the line is not gone to — the feed opens as without news (the place after a reload,
     // otherwise the end); an open question card goes first, but not before the place after a reload
-    const ask = dv && mk.reveal && !back ? askTop(f) : null;
-    const plain = !ask && !!dv && mk.reveal && (S.feedAtEnd || !!back);
-    if (plain) mk.reveal = false;
-    const top = back && room >= 0 ? room : ask ? ask.top : dv && !plain ? lineTop(f, dv) : S.anchor != null ? f.scrollHeight - S.anchor : resume != null ? f.scrollHeight - f.clientHeight - resume : back ? (room >= 0 ? room : f.scrollHeight) : fol && !card ? f.scrollHeight : same ? null : prevTop;
+    const ask = dv && mk.reveal && !placed && !(back && room < 0) ? askTop(f) : null;
+    const wait = !!back && room < 0, plain = !ask && !!dv && mk.reveal && (S.feedAtEnd || placed || wait);
+    if (plain && !wait) mk.reveal = false;
+    const top = placed ? room : ask ? ask.top : dv && !plain ? lineTop(f, dv) : S.anchor != null ? f.scrollHeight - S.anchor : resume != null ? f.scrollHeight - f.clientHeight - resume : back ? f.scrollHeight : fol && !card ? f.scrollHeight : same ? null : prevTop;
     if (top != null) {
       setScroll(f, top);
       if (ask) { mk.reveal = false; away[s.name] = !ask.end; }

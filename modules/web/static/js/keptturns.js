@@ -63,9 +63,13 @@ function factsOf(part) {
 const onItsWay = (it) => { const m = it.kind === "in" && it.id != null && msgOf(it.id); return !!m && (m.state !== "delivered" || !!m.inserted_unread); };
 // What a row shows may depend on a try that is worth repeating (a file that was not there, a picture or a library that did not
 // load, a helper's steps while it works), and building the row is the try. again(node, every): the turn node stands in is
-// built once more by a redraw that comes `every` ms later, and so on while the node is on the page
+// built once more by a redraw that comes `every` ms later, and so on while the node is on the page. Asked for while the row is
+// built, before the outcome: a build of the same markup is thrown away for the row on the page, and the outcome with it
 const tries = new Map();   // node → {every, due, off: redraws it has been off the page}
-export const again = (node, every) => { tries.set(node, { every, due: Date.now() + every, off: 0 }); };
+export const again = (node, every) => {   // of two for one node the sooner
+  const had = tries.get(node);
+  tries.set(node, { every: Math.min(every, had?.every ?? every), due: Math.min(Date.now() + every, had?.due ?? Infinity), off: 0 });
+};
 function dueRows(live) {
   const rows = new Set(), now = Date.now();
   for (const [node, x] of tries) {

@@ -1,4 +1,5 @@
 // Attachments: the "File" button, drag-and-drop onto the feed, pasting an image from the clipboard (⌘V). A file is uploaded to the server right away.
+import { previewHeld } from "./outgoing.js";
 import { $, el, icon, kb } from "./dom.js";
 import { S, render } from "./state.js";
 import { post } from "./api.js";
@@ -83,7 +84,7 @@ async function upload(f, name, mime, bus = false) {
 // nowhere the page can see, and one that fails gives them back to the field
 const PREVIEWS = 8, PREVIEW_MS = 600000, previews = [];   // {url, at}
 function previewOf(file) {
-  const used = (url) => Object.values(S.pending).some((list) => list?.some((p) => p.preview === url)) || [...document.images].some((i) => i.src === url);
+  const used = (url) => previewHeld(url) || Object.values(S.pending).some((list) => list?.some((p) => p.preview === url)) || [...document.images].some((i) => i.src === url);
   for (const p of previews.slice(0, -PREVIEWS + 1)) if (Date.now() - p.at > PREVIEW_MS && !used(p.url)) { URL.revokeObjectURL(p.url); previews.splice(previews.indexOf(p), 1); }
   previews.push({ url: URL.createObjectURL(file), at: Date.now() });
   return previews.at(-1).url;

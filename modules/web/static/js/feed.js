@@ -99,7 +99,7 @@ function thumbs(root, cwd, ver) {
   for (const path of seen) {
     // a guess already known to be missing — no preview and no three requests on every snapshot: its placeholder
     // flickered and pushed the text around (the chat text jumped); the file may appear — a background recheck, at most once per MISS_RECHECK
-    if (guessed.has(path) && pictureFrom.get(path) === "none") { recheck(path); again(root, MISS_RECHECK); continue; }
+    if (pictureFrom.get(path) === "none") { again(root, MISS_RECHECK); if (guessed.has(path)) { recheck(path); continue; } }
     const img = pic("thumb:" + path, ver, () => {
       const img = el("img");
       img.alt = path.split("/").pop();
@@ -187,7 +187,7 @@ function player(it) {
     v.playsInline = true;
     v.src = "/api/file?path=" + encodeURIComponent(it.path);
     v.title = it.caption || it.name;
-    players.set(k, v);
+    players.set(k, v); if (players.size > 50) tidySoon();
   }
   return sized(v, it);   // on every call: a player kept from before the size was known gets its box now
 }
@@ -324,7 +324,7 @@ function pasteTile(a, f) {
   const known = pasteTitles.get(key);
   if (typeof known === "string") return show(known);
   a.setAttribute("aria-busy", "true");
-  pasteHead(key).then((s) => { show(s); if (typeof pasteTitles.get(key) === "number") again(a, MISS_RECHECK); });
+  again(a, MISS_RECHECK); pasteHead(key).then((s) => { show(s); if (s && !a.isConnected) renderLive(); });
 }
 
 // a picture a bubble shows (outgoing.js, from the field's preview): the core's row of the same file takes this very node and
