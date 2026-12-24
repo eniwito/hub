@@ -76,6 +76,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   now makes about half as much. A tab in the background draws nothing until you look at it again (its title, its badge and
   the notifications go on), pictures of the chats you left no longer keep those chats in memory. If the system unloads the
   tab, the page opens at the same message you were reading, also hours later. Reload the page; no setting is needed
+- The messages of an open chat are not built anew when nothing in them has changed. Any event of any session used to rebuild
+  every message on the page: the longer the chat, the more memory and the more pauses. An event of another session no longer
+  touches the chat at all, one of its own adds its row. Reload the page; no setting is needed
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing

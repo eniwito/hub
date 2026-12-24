@@ -2,6 +2,7 @@
 // a node kept the whole feed it stood in — a node holds its tree — so every chat visited with a picture in it stayed in the
 // page's memory. A second after a chat is left its media are taken out of their old rows, and only the OFF_PAGE used last
 // are kept, so that going back does not load them anew; a tab in the background keeps none.
+import { filesOrigin } from "./origin.js";
 import { S } from "./state.js";
 
 const OFF_PAGE = 40;
@@ -30,3 +31,22 @@ let soon = 0;
 export const tidySoon = () => { clearTimeout(soon); soon = setTimeout(tidyMedia, 1000); };
 addEventListener("hashchange", tidySoon);
 document.addEventListener("visibilitychange", () => { if (document.hidden && S.snap) tidyMedia(0); });
+
+// an image that failed to load: the feed remembers that too, otherwise each re-render would show its placeholder (alt —
+// a line of text) for the duration of three requests, and everything above it would jump
+export const pictureFrom = new Map();   // path → where it loaded from: "own", "raw", "none"
+const missedAt = new Map();
+export const MISS_RECHECK = 30000;
+export function missed(path) {
+  pictureFrom.delete(path);
+  pictureFrom.set(path, "none");
+  missedAt.set(path, Date.now());
+  if (pictureFrom.size > 500) pictureFrom.delete(pictureFrom.keys().next().value);
+}
+export function recheck(path) {
+  if (Date.now() - (missedAt.get(path) || 0) < MISS_RECHECK) return;
+  missedAt.set(path, Date.now());
+  const probe = new Image();
+  probe.onload = () => { if (pictureFrom.get(path) === "none") pictureFrom.delete(path); };   // it appeared — pick it up from the next snapshot
+  probe.src = `${filesOrigin()}/raw?path=${encodeURIComponent(path)}`;
+}
