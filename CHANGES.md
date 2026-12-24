@@ -59,6 +59,8 @@ attaches to each session's next message only what it has not seen yet; the page 
   longer cancels a request under way, and noise no longer holds it for longer than two seconds. Sending, answering cards
   and deleting are as they were. For each phrase the hub's log (`hub-up.log`) has a line: its length, how long it took,
   how it ended and why; never a word of it, a name or a sound. Needs `hub restart web` and a reload of the page
+- Voice control: "answer billing that …" puts the words into its field (it was taken for a question about billing), and
+  "turn off …" is done and not answered with how things stand. Needs `hub restart web` and a reload of the page
 - Letters from other hubs reach the right session on a hub with hundreds of them. The liaison picks the addressee from
   `hub bus sessions`, and the list had outgrown what Claude Code shows a model at once: it saw the first few names. The
   list is now a short line per session and always fits, the hub session first; `hub bus sessions <words>` finds the

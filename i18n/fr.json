@@ -6295,6 +6295,7 @@
  "web.dive.say_polite": "s'il te plaît|s'il vous plaît|maintenant|bon|alors|ok|d'accord|eh bien|vas-y|tu peux|vous pouvez|pourrais-tu|pourriez-vous",
  "web.dive.say_press": "appuie sur|appuyez sur|clique sur|cliquez sur|choisis|choisissez|sélectionne|sélectionnez|active|désactive|déplie|replie|passe à|règle",
  "web.dive.say_repeat": "j'ai dit|je dis|j'ai demandé",
+ "web.dive.say_reply": "réponds à|répondez à",
  "web.dive.say_resume": "continue|termine",
  "web.dive.say_said": "il a dit|elle a dit|ils ont dit|elles ont dit|on m'a dit|on nous a dit|il dit|elle dit|ils disent|il m'a demandé|elle m'a demandé|on m'a demandé|il a demandé|elle a demandé",
  "web.dive.say_send": "envoie|envoie-le|envoie le message|envoie les remarques",

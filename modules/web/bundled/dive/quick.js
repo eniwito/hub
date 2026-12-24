@@ -28,7 +28,7 @@ const EN_INFO = {
 // questions about one session, * is its name
 const EN_ASK = "what is * doing|what s * doing|what does * do|what is * working on|what s * working on|what is * up to|what about *|what s up with *|what s with *|how is *|how s * doing|how is * doing|status of *|what is the status of *|has * finished|is * done|did * finish|is * working|why has * stopped|why did * stop|why is * waiting|what is * waiting for|where did we leave off with *|what did * say|what has * done";
 const EN_WORDS = { open: "open|show|show me|go to|switch to|take me to", press: "press|click|choose|select|turn on|turn off|enable|disable|expand|collapse|switch to|set", off: "turn off|disable|collapse",
-  on: "turn on|enable|expand", find: "find|search for|search|look for", about: "everything about|all about|about", tell: "tell|ask|let|write to|say to|remind|remark|note", what: "what|why|who|when|how|where|which|has|is|did|does", said: "he said|she said|they said|he says|she says|they say|he told|she told|they told|i was told|he asked|she asked|they asked|i heard", more: "more details|details|more|tell me more|in detail", kind: "the|session|chat|agent|section|tab|page|button|menu|to", polite: "please|now|well|okay|ok|so|then|let s|can you|could you", repeat: "i said|i told you", hey: "hub|hey hub|okay hub", one: "which session|what session|who|which one", which: "that|which|who|whose|where|when", it: "it|he|she|him|her|that one|this one" };
+  on: "turn on|enable|expand", find: "find|search for|search|look for", about: "everything about|all about|about", reply: "answer|reply to", tell: "tell|ask|let|write to|say to|remind|remark|note", what: "what|why|who|when|how|where|which|has|is|did|does", said: "he said|she said|they said|he says|she says|they say|he told|she told|they told|i was told|he asked|she asked|they asked|i heard", more: "more details|details|more|tell me more|in detail", kind: "the|session|chat|agent|section|tab|page|button|menu|to", polite: "please|now|well|okay|ok|so|then|let s|can you|could you", repeat: "i said|i told you", hey: "hub|hey hub|okay hub", one: "which session|what session|who|which one", which: "that|which|who|whose|where|when", it: "it|he|she|him|her|that one|this one" };
 
 const FAINT = 0.45;   // a name alike enough to ask about, too little to open
 const SOLE = 0.55;    // alike enough to open, when no other name is anywhere near; "show me the details" is 0.53 of "tiles"
@@ -114,7 +114,7 @@ export function createQuick(t, sounds) {
       let from = i;
       while (from > 0 && ands.has(all[from])) from += 1;
       const rest = i > 0 ? all.slice(from).join(" ") : "";
-      if (!rest || !([words.open, words.press, words.tell, words.find].some((list) => head(rest, list)) || bagOf(rest))) return null;
+      if (!rest || !([words.open, words.press, words.tell, words.reply, words.find].some((list) => head(rest, list)) || bagOf(rest))) return null;
       const got = this.read(all.slice(0, i).join(" "), world);
       if (got?.do !== "open" || !got.sure || got.wait) return null;
       // a written word may be several here ("hub-dev"), and politeness stands before them
@@ -156,10 +156,12 @@ export function createQuick(t, sounds) {
       if (hit && (press || hit.score >= 0.85)) return { do: "press", id: hit.id, want: head(p, words.off) ? false : head(p, words.on) ? true : null, sure: hit.score >= 0.85 };
       return got?.ids ? { do: "which", ids: got.ids, wait: true } : null;
     },
+    // it asks to press, turn on or off, set something; a verb that opens too ("switch to") is not taken for it
+    presses(text) { const p = polite(plain(text), words.hey); return !!head(p, words.press) && !head(p, words.open); },
     // it begins as a question and asks to do nothing: for it the page is not touched, whatever the model makes of it
     question(text) {
       const p = polite(plain(text), words.hey), has = (list) => list.some((w) => ` ${p} `.includes(` ${w} `));
-      return words.what.includes(p.split(" ")[0]) && !has(words.tell) && !has(words.open) && !has(words.find) && !has(words.press);
+      return words.what.includes(p.split(" ")[0]) && !head(p, words.reply) && !has(words.tell) && !has(words.open) && !has(words.find) && !has(words.press);
     },
     // somebody's words retold: "he said open the settings". The only talk the page itself takes for people's: the microphone
     // is turned on to speak to the hub, so any other phrase is for it, and what the model takes for a talk nearby is said so on
@@ -176,7 +178,7 @@ export function createQuick(t, sounds) {
     about(text, items) {
       const p = polite(plain(text), words.hey), has = (list) => list.some((w) => ` ${p} `.includes(` ${w} `));
       const who = words.one.some((w) => p.startsWith(w + " "));   // "which session mended the relay": the name itself is asked for
-      if (!has(words.what) || has(words.tell) || has(words.open) || has(words.find) || has(words.press)) return "";
+      if (!has(words.what) || head(p, words.reply) || has(words.tell) || has(words.open) || has(words.find) || has(words.press)) return "";
       const asking = new Set(asks.flat().join(" ").split(" ")), all = p.split(" ").filter((w) => !asking.has(w)), out = new Map(), near = awake(p, items);
       for (let i = 0; i < all.length; i++) for (const n of [1, 2, 3]) {
         const part = all.slice(i, i + n);

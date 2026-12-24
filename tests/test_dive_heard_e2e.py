@@ -3,6 +3,7 @@ on saying "Listening" and nothing was done: the phrase had been taken for a talk
 the room had held the plan back, and not a word was said of it."""
 import tests  # noqa: F401 — keep the machine's settings out
 import json
+import os
 import unittest
 
 from tests import test_dive_e2e as D
@@ -132,6 +133,13 @@ class Heard(D.Dive):
 
 
 class Log(unittest.TestCase):
+    def test_a_press_by_voice_does_not_hold_the_voices_own_requests(self):
+        # the page lets only the listed writes out right after such a press: the line of the log was lost, and the press could be taken for a refused one
+        from modules.web import diveweb
+        with open(os.path.join(os.path.dirname(diveweb.__file__), "bundled", "dive", "controls.js"), encoding="utf-8") as f:
+            listed = f.read().split("const HARMLESS", 1)[1].split("]", 1)[0]
+        self.assertEqual([p for p in diveweb.PATHS if f'"{p}"' not in listed], [])
+
     def test_no_word_gets_into_the_line(self):
         from modules.web import diveweb
         self.assertEqual(diveweb.line({"k": "phrase", "n": 3, "len": 24, "wait": 1840, "ms": 2100, "how": "not_mine", "rule": "retold", "text": "open maps"}),

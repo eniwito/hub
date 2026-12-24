@@ -6211,6 +6211,7 @@
  "web.dive.say_polite": "请|现在|嗯|好|好的|ok|那|那么|然后|一下|能不能|可以",
  "web.dive.say_press": "点击|按|选择|选|开启|关闭|启用|停用|展开|收起|切换到|设为",
  "web.dive.say_repeat": "我说|我问过",
+ "web.dive.say_reply": "回复",
  "web.dive.say_resume": "继续|做完它",
  "web.dive.say_said": "他说|她说|他们说|有人告诉我|别人告诉我|他告诉我|她告诉我|他们告诉我|他让我|她让我|他问|她问",
  "web.dive.say_send": "发送|发出去|发送消息|发送意见",
