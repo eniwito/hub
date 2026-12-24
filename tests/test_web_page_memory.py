@@ -207,6 +207,18 @@ class PageMemory(PageInChrome):
         self.assertTrue(got[2]["until"], got)
         self.assertNotEqual(got[-3]["eval"][0], was[0])
         self.assertEqual(got[-1]["eval"][0], got[-3]["eval"][0], "the reader was pulled back up")
+        # the same while the redraw still waits for a mouse button to be let go
+        was = got[-1]["eval"]
+        self.page({"eval": "(window.__cut = true, 1)"})
+        self.words(400, "more")
+        said = self.j.append("session.said", "a", {"text": "one more answer"})["seq"]
+        self.words(60, "more")
+        press = "(document.querySelector('main .feed').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })), window.__cut = false, 1)"
+        got = self.page({"sleep": 700}, {"eval": press}, {"until": f"st.S.snap.timelines.a.some((x) => x.seq === {said})", "ms": 2500},
+                        {"eval": f"(st.S.jumpAnswer({{ id: 'x' }}, {said}), document.dispatchEvent(new PointerEvent('pointerup', {{ bubbles: true }})), 1)"},
+                        {"sleep": 1500}, {"eval": self.TOP}, {"sleep": 3500}, {"eval": self.TOP})
+        self.assertNotEqual(got[-3]["eval"][0], was[0])
+        self.assertEqual(got[-1]["eval"][0], got[-3]["eval"][0], "the reader was pulled back to the place before the jump")
 
     def test_the_place_wins_over_the_line_of_the_new(self):
         self.chat("a", 12)

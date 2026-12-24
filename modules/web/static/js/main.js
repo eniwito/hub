@@ -611,7 +611,7 @@ function showRow(name, x, y) {
   jump.flash = key;
   jump.until = Date.now() + FLASH_MS;
   const was = away[name];
-  away[name] = true;   // as if the owner had scrolled up: the feed does not pull down
+  away[name] = true; restore = null;   // as if the owner had scrolled up: the feed does not pull down, nor back to a former place
   const held = newMark[name]?.hold;
   release(name);       // and the "Last read" line does not hold: what was found is in the middle of the window
   holding[name] = false;
@@ -725,10 +725,10 @@ function askTop(f) {
   return at >= f.scrollHeight - f.clientHeight ? { top: f.scrollHeight, end: true } : { top: at, end: false };
 }
 // the owner took the scroll themselves (wheel, finger, bar, keys) — the mark is not held any more, the feed behaves as usual
-const release = (name) => { const m = newMark[name]; if (m) m.hold = false; if (restore?.name === name && !restore.lost) restore = null; };
+const release = (name) => { const m = newMark[name]; if (m) m.hold = false; };
 // the feed goes to the end and stays with it (the button, typing in the input): the mark is not held
 function stickToEnd(f, name) {
-  away[name] = false;
+  away[name] = false; restore = null;
   release(name);
   f.__pinned = true;
 }
@@ -838,7 +838,7 @@ const jumper = jumpDown(() => {
     stickToEnd(f, name);
     setScroll(f, f.scrollHeight);
   } else {
-    away[name] = true;
+    away[name] = true; restore = null;   // the way back to a former place (readingplace.js) is called off: the reader goes elsewhere
     release(name);
     f.__pinned = false;
     setScroll(f, top);
@@ -1323,7 +1323,7 @@ const away = {};   // session name -> scrolled up
 S.reading = (name) => !!away[name] && S.cur?.name === name;   // timeline.js: while reading higher up, rows are not discarded
 // the start of the live feed has gone — what was loaded earlier no longer joins up with it; a running text search
 // continues from the new top (its page limit stays as it was)
-S.trimmed = (name, lost) => { if (lost && excerpt?.name !== name) restore = lose(restore, name); const sk = older[name]?.seek; delete older[name]; if (sk) olderAt(name).seek = sk; searchTrimmed(name); };
+S.trimmed = (name, lost) => { if (lost && S.reading(name) && excerpt?.name !== name) restore = lose(restore, name); const sk = older[name]?.seek; delete older[name]; if (sk) olderAt(name).seek = sk; searchTrimmed(name); };
 // A browser without CSS scroll anchoring (Safari): when a row above the reader changes its height later than the redraw that
 // set the place — a picture or a video loaded (the media of a row is moved on every event, and over a network a moved
 // media is fetched again), a long message folded, a card came or went — the text being read ran away by that height, on
