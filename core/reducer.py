@@ -2683,8 +2683,10 @@ def _cwd_set(st, ev, data, actions, name, kind, ts, sess, current):
         # the working folder moved (owner decision 2026-10-06: agent folders go under the hub state directory): the
         # owner or the hub; a free session restarts in the new folder with the same conversation (--resume looks for
         # it in the new cwd's project folder, and not every claude looks in other folders: before launching, the host
-        # puts a copy there, hosts/common.carry_transcript)
-        _setter(st, sess, data, name, T("core.reducer.cwd_who", "the owner or the hub changes a session's folder"))
+        # puts a copy there, hosts/common.carry_transcript). A crashed or closed one too (the folder may be why it
+        # crashes): only the record changes, and `hub session revive` starts it there
+        _setter(st, sess, data, name, T("core.reducer.cwd_who", "the owner or the hub changes a session's folder"),
+                stopped=True)
         if sess.get("worktree"):   # it has its own working copy, whose folder the core manages (review)
             raise Rejected(T("core.reducer.cwd_worktree",
                              "the session has its own working copy: its folder is not moved"))
@@ -4569,15 +4571,18 @@ def _rename(st, ev, data, actions):
         actions.append(spawn_action(sess, st=st))
 
 
-def _setter(st, sess, data, name, refusal, itself=False, raiser=False):
-    """A live session's setting (level, model, folder, mini-hub) is set by the owner or the hub; with itself, by the
-    session too; with raiser, by whoever raised it (its own check of the owner's word is the caller's)."""
-    if not sess or sess["state"] in ("removed", "closed", "failed"):
+def _setter(st, sess, data, name, refusal, itself=False, raiser=False, stopped=False):
+    """A live session's setting (level, model, folder) is set by the owner or the hub; with itself, by the session too;
+    with raiser, by whoever raised it (its own check of the owner's word is the caller's). stopped: a crashed or closed
+    session takes it too (its folder); another setting of one is refused with the way back."""
+    if not sess or sess["state"] == "removed":
         raise Rejected("unknown session")
     who = st["sessions"].get(data.get("sender") or "") or {}
     if not (tools.from_owner(data) or who.get("kind") == "hub" or (itself and data.get("sender") == name)
             or raiser and data.get("sender") and data.get("sender") == sess.get("raised_by")):
         raise Rejected(refusal)
+    if not stopped and sess["state"] in ("closed", "failed"):
+        raise Rejected(guards.SETTING_STOPPED.format(name=name))
 
 
 def _state_text(st, key):

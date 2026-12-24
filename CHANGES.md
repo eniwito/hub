@@ -9,6 +9,10 @@ attaches to each session's next message only what it has not seen yet; the page 
 - A chat: a find of the chat's search stays on the screen while the page still looks for the place you had read to before a
   reload; the way back to that place no longer takes you away from it. And a path to a picture that is not there no longer
   shows as a broken preview when you come back to the chat. Needs a reload of the page
+- A session that crashes at start because of its folder can be moved: `hub session cwd <name> <folder>` is now taken for a
+  crashed or closed session too, and `hub session revive <name>` starts it in the new folder with the same conversation.
+  It was refused as "unknown session", and a revive came up in the old folder and crashed again. Its other settings
+  (model, level) say to revive it first. Needs `hub restart` — thanks: @parkjs1362 (issue #277)
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page

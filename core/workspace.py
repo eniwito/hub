@@ -36,6 +36,19 @@ def requested(state_dir, name, cwd=None):
     return own(state_dir, name)
 
 
+def cwd_command(name, folder, put, rejected, current):
+    """`hub session cwd <name> <folder>`: the folder is moved first, then the core is told (the owner or the hub).
+    put, rejected, current — bin/hub's own: record a fact, the refused seqs, the state."""
+    import sys
+    from core import i18n
+    there = os.path.abspath(os.path.expanduser(folder))
+    if not os.path.isdir(there):
+        sys.exit(i18n.t("cli.session.cwd_missing", path=there))
+    seq = put("session.cwd_set", name, {"cwd": there})
+    if seq not in rejected and (current()["sessions"].get(name) or {}).get("state") in ("closed", "failed"):
+        print(i18n.t("cli.session.cwd_stopped", name=name))   # recorded only: nothing starts it by itself
+
+
 def own(state_dir, name):
     """The folder of a new session no folder was named for -> {"cwd": folder, "own_repo": True when it is a repository of
     its own with a commit now}: path(), made a repository with an empty first commit when it is new or empty
