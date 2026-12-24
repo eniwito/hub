@@ -566,6 +566,7 @@
  "cli.bus.owner_only": "{what} ist Sache des Inhabers: in einem Terminal außerhalb der Sitzungen ausführen (eine Sitzung oder der Hub kann das nicht stellvertretend tun)",
  "cli.bus.pair_checked": "Paarcode {code} · geprüft",
  "cli.bus.pair_unchecked": "Paarcode {code} · nicht geprüft (für Agenten gesperrt bis hub bus contact verify {name})",
+ "cli.bus.pass_critic": "abgelehnt: {name} ist ein Kritiker, prüft nur Entwürfe und erhält keine Nachrichten. Wählen Sie eine andere Sitzung",
  "cli.bus.passed": "weitergegeben: {inbox} → {to}",
  "cli.bus.person": "Person: {name}",
  "cli.bus.person_kinds": "Person: {name} (Wege: {kinds})",

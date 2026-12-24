@@ -565,6 +565,7 @@
  "cli.bus.owner_only": "{what} 须由所有者亲自执行：请在会话之外的终端中运行（会话或 Hub 不能代所有者执行）",
  "cli.bus.pair_checked": "配对码 {code} · 已核对",
  "cli.bus.pair_unchecked": "配对码 {code} · 未核对（在执行 hub bus contact verify {name} 之前不对智能体开放）",
+ "cli.bus.pass_critic": "已拒绝：{name} 是评审，只审阅草稿，不接收消息。请选择其他会话",
  "cli.bus.passed": "已转交：{inbox} → {to}",
  "cli.bus.person": "联系人：{name}",
  "cli.bus.person_kinds": "联系人：{name}（途径：{kinds}）",
