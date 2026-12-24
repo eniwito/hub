@@ -608,6 +608,11 @@
  "cli.bus.sent": "보냄 ({out}, id {id})",
  "cli.bus.sent_held": "소유자의 카드에 있음({out}): 소유자가 «보내기»를 누르면 나갑니다",
  "cli.bus.sent_thread": "{line}에서",
+ "cli.bus.sessions_more": {
+  "other": "… 외 {count}개 더 있음: hub bus sessions <words>로 찾을 수 있습니다"
+ },
+ "cli.bus.sessions_no_match": "이 단어가 하나라도 들어간 세션이 없습니다: {words}. 다른 단어로 찾아 보세요. 전체 목록은 hub bus sessions",
+ "cli.bus.sessions_no_match_hub": "이 단어가 하나라도 들어간 세션이 없습니다: {words}. 다른 단어로 찾아 보거나 허브 세션에 전달하세요: {hub}",
  "cli.bus.sessions_none": "전달할 세션이 없습니다",
  "cli.bus.stated": "자칭 «{label}»",
  "cli.bus.status_broken": "  하지만 코어 시작 시 점검에 실패했습니다: {reason} — 아무것도 주고받지 않습니다",
@@ -621,7 +626,7 @@
  "cli.bus.step.ssh": "OpenSSH (서명)",
  "cli.bus.step_skip": "초대에서",
  "cli.bus.taken": "수락됨",
- "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <확인 코드>] | contact set <name> [--status known|muted|blocked|pending] [--code <확인 코드>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (초대장은 stdin 또는 파일로) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (링크 또는 릴레이 초대장 — stdin으로) | offer <file>|- (세션이 다른 허브의 초대장을 카드로 소유자에게 전달) | chat <contact> [<text>|-] | contact verify <name> [--code <페어 코드>] | files [on|off] (버스로 파일 주고받기, 양방향) | reset [--yes]; 연락 담당: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (읽음, 할 일 없음: 닫히고 아무것도 나가지 않음) | note <contact> \"…\" [--on bN] | sessions | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
+ "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <확인 코드>] | contact set <name> [--status known|muted|blocked|pending] [--code <확인 코드>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (초대장은 stdin 또는 파일로) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (링크 또는 릴레이 초대장 — stdin으로) | offer <file>|- (세션이 다른 허브의 초대장을 카드로 소유자에게 전달) | chat <contact> [<text>|-] | contact verify <name> [--code <페어 코드>] | files [on|off] (버스로 파일 주고받기, 양방향) | reset [--yes]; 연락 담당: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (읽음, 할 일 없음: 닫히고 아무것도 나가지 않음) | note <contact> \"…\" [--on bN] | sessions [<word>…] | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
  "cli.bus.usage_text_part": "hub bus send <contact> --text-from mN --text \"…\"  — --to 없이 작성된 mN의 경우: 그중 이 단어들만 그대로 전송되며, 요청은 세션의 것으로 남습니다",
  "cli.bus.verified": "{name}: 페어 코드 확인됨 — 에이전트에게 공개",
  "cli.bus.waiting": "코어가 아직 응답하지 않았습니다. 결과는 hub bus status에서 확인하세요 (hubd가 실행 중인가요? hub status)",

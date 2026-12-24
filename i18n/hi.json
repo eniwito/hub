@@ -609,6 +609,12 @@
  "cli.bus.sent": "भेजा गया ({out}, id {id})",
  "cli.bus.sent_held": "उपयोगकर्ता के कार्ड में ({out}): उनके «भेजें» के बाद जाएगा",
  "cli.bus.sent_thread": "{line} में",
+ "cli.bus.sessions_more": {
+  "one": "… और {count} और: hub bus sessions <words> से इसे खोजें",
+  "other": "… और {count} और: hub bus sessions <words> से इन्हें खोजें"
+ },
+ "cli.bus.sessions_no_match": "किसी भी सत्र में इनमें से कोई शब्द नहीं है: {words}। दूसरे शब्द आज़माएँ; सभी सत्र — hub bus sessions",
+ "cli.bus.sessions_no_match_hub": "किसी भी सत्र में इनमें से कोई शब्द नहीं है: {words}। दूसरे शब्द आज़माएँ, या इसे हब सत्र को सौंपें: {hub}",
  "cli.bus.sessions_none": "सौंपने के लिए कोई सत्र नहीं",
  "cli.bus.stated": "ख़ुद को «{label}» कहता है",
  "cli.bus.status_broken": "  लेकिन कोर शुरू होने पर जाँच विफल रही: {reason} — कुछ प्राप्त या भेजा नहीं जाता",
@@ -622,7 +628,7 @@
  "cli.bus.step.ssh": "OpenSSH (हस्ताक्षर)",
  "cli.bus.step_skip": "आमंत्रण से",
  "cli.bus.taken": "स्वीकृत",
- "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <check code>] | contact set <name> [--status known|muted|blocked|pending] [--code <check code>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (निमंत्रण stdin पर या फ़ाइल में) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (लिंक या रिले निमंत्रण — stdin पर) | offer <file>|- (सत्र दूसरे हब का निमंत्रण उपयोगकर्ता के पास कार्ड के रूप में लाता है) | chat <contact> [<text>|-] | contact verify <name> [--code <pair code>] | files [on|off] (बस पर फ़ाइलें, दोनों दिशाओं में) | reset [--yes]; दूत: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (पढ़ लिया, कुछ करना नहीं: बंद, कुछ नहीं भेजा जाता) | note <contact> \"…\" [--on bN] | sessions | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
+ "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <check code>] | contact set <name> [--status known|muted|blocked|pending] [--code <check code>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (निमंत्रण stdin पर या फ़ाइल में) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (लिंक या रिले निमंत्रण — stdin पर) | offer <file>|- (सत्र दूसरे हब का निमंत्रण उपयोगकर्ता के पास कार्ड के रूप में लाता है) | chat <contact> [<text>|-] | contact verify <name> [--code <pair code>] | files [on|off] (बस पर फ़ाइलें, दोनों दिशाओं में) | reset [--yes]; दूत: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (पढ़ लिया, कुछ करना नहीं: बंद, कुछ नहीं भेजा जाता) | note <contact> \"…\" [--on bN] | sessions [<word>…] | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
  "cli.bus.usage_text_part": "hub bus send <contact> --text-from mN --text \"…\"  — --to के बिना लिखे mN के लिए: उसके केवल ये शब्द, ज्यों के त्यों, जाते हैं, और अनुरोध सत्र का ही रहता है",
  "cli.bus.verified": "{name}: जोड़ी कोड जाँचा गया — एजेंटों के लिए खुला",
  "cli.bus.waiting": "कोर ने अभी जवाब नहीं दिया: नतीजा hub bus status दिखाएगा (क्या hubd चल रहा है? hub status)",

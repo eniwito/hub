@@ -609,6 +609,12 @@
  "cli.bus.sent": "enviado ({out}, id {id})",
  "cli.bus.sent_held": "no cartão do titular ({out}): sai depois de «Enviar»",
  "cli.bus.sent_thread": "em {line}",
+ "cli.bus.sessions_more": {
+  "one": "… e mais {count}: hub bus sessions <words> encontra",
+  "other": "… e mais {count}: hub bus sessions <words> encontra"
+ },
+ "cli.bus.sessions_no_match": "nenhuma sessão tem alguma destas palavras: {words}. Tente outras palavras; todas elas — hub bus sessions",
+ "cli.bus.sessions_no_match_hub": "nenhuma sessão tem alguma destas palavras: {words}. Tente outras palavras ou repasse à sessão do hub: {hub}",
  "cli.bus.sessions_none": "nenhuma sessão para repassar",
  "cli.bus.stated": "se chama «{label}»",
  "cli.bus.status_broken": "  mas a verificação na inicialização do núcleo falhou: {reason} — nada é recebido nem enviado",
@@ -622,7 +628,7 @@
  "cli.bus.step.ssh": "OpenSSH (assinaturas)",
  "cli.bus.step_skip": "do convite",
  "cli.bus.taken": "aceito",
- "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <check code>] | contact set <name> [--status known|muted|blocked|pending] [--code <check code>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (o convite pela stdin ou em arquivo) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (um link ou convite de retransmissor — pela stdin) | offer <file>|- (uma sessão leva o convite do outro hub ao titular como cartão) | chat <contact> [<text>|-] | contact verify <name> [--code <pair code>] | files [on|off] (arquivos pelo barramento, nos dois sentidos) | reset [--yes]; o correspondente: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (lida, nada a fazer: fechada, nada sai) | note <contact> \"…\" [--on bN] | sessions | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
+ "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <check code>] | contact set <name> [--status known|muted|blocked|pending] [--code <check code>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (o convite pela stdin ou em arquivo) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (um link ou convite de retransmissor — pela stdin) | offer <file>|- (uma sessão leva o convite do outro hub ao titular como cartão) | chat <contact> [<text>|-] | contact verify <name> [--code <pair code>] | files [on|off] (arquivos pelo barramento, nos dois sentidos) | reset [--yes]; o correspondente: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (lida, nada a fazer: fechada, nada sai) | note <contact> \"…\" [--on bN] | sessions [<word>…] | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
  "cli.bus.usage_text_part": "hub bus send <contact> --text-from mN --text \"…\"  — para um mN escrito sem --to: só estas palavras dele seguem, literalmente, e o pedido continua sendo da sessão",
  "cli.bus.verified": "{name}: código do par conferido — aberto aos agentes",
  "cli.bus.waiting": "o núcleo ainda não respondeu: hub bus status mostrará o resultado (o hubd está rodando? hub status)",

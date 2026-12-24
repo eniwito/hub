@@ -609,6 +609,12 @@
  "cli.bus.sent": "gesendet ({out}, ID {id})",
  "cli.bus.sent_held": "in der Karte des Inhabers ({out}): geht nach „Senden“ hinaus",
  "cli.bus.sent_thread": "in {line}",
+ "cli.bus.sessions_more": {
+  "one": "… und {count} weitere: hub bus sessions <words> findet sie",
+  "other": "… und {count} weitere: hub bus sessions <words> findet sie"
+ },
+ "cli.bus.sessions_no_match": "keine Sitzung enthält eines dieser Wörter: {words}. Versuchen Sie andere Wörter; alle anzeigen: hub bus sessions",
+ "cli.bus.sessions_no_match_hub": "keine Sitzung enthält eines dieser Wörter: {words}. Versuchen Sie andere Wörter oder übergeben Sie es an die Hub-Sitzung: {hub}",
  "cli.bus.sessions_none": "keine Sitzungen zum Weitergeben",
  "cli.bus.stated": "nennt sich „{label}“",
  "cli.bus.status_broken": "  aber die Prüfung beim Start des Kerns ist fehlgeschlagen: {reason} – nichts wird empfangen oder gesendet",
@@ -622,7 +628,7 @@
  "cli.bus.step.ssh": "OpenSSH (Signaturen)",
  "cli.bus.step_skip": "aus der Einladung",
  "cli.bus.taken": "akzeptiert",
- "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <check code>] | contact set <name> [--status known|muted|blocked|pending] [--code <check code>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (die Einladung über stdin oder in einer Datei) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (ein Link oder eine Relay-Einladung — über stdin) | offer <file>|- (eine Sitzung bringt die Einladung des anderen Hubs dem Inhaber als Karte) | chat <contact> [<text>|-] | contact verify <name> [--code <pair code>] | files [on|off] (Dateien über den Bus, in beide Richtungen) | reset [--yes]; die Verbindungsstelle: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (gelesen, nichts zu tun: geschlossen, nichts geht raus) | note <contact> \"…\" [--on bN] | sessions | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
+ "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <check code>] | contact set <name> [--status known|muted|blocked|pending] [--code <check code>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (die Einladung über stdin oder in einer Datei) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (ein Link oder eine Relay-Einladung — über stdin) | offer <file>|- (eine Sitzung bringt die Einladung des anderen Hubs dem Inhaber als Karte) | chat <contact> [<text>|-] | contact verify <name> [--code <pair code>] | files [on|off] (Dateien über den Bus, in beide Richtungen) | reset [--yes]; die Verbindungsstelle: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (gelesen, nichts zu tun: geschlossen, nichts geht raus) | note <contact> \"…\" [--on bN] | sessions [<word>…] | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
  "cli.bus.usage_text_part": "hub bus send <contact> --text-from mN --text \"…\"  — für mN, das ohne --to geschrieben wurde: Nur diese Worte daraus gehen wörtlich raus, und die Anfrage bleibt die der Sitzung",
  "cli.bus.verified": "{name}: Paarcode geprüft – für Agenten freigegeben",
  "cli.bus.waiting": "der Kern hat noch nicht geantwortet: hub bus status zeigt das Ergebnis (läuft hubd? hub status)",

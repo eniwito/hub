@@ -51,6 +51,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   1.6, `hub schedule list` 0.75 s instead of 1.5 (a state of 64 MB). A command no longer copies the whole state in memory
   to read the last event, and does not spend a third of a second on clearing it away after the answer. Nothing to turn
   on; the core itself takes it up with `hub restart`
+- Letters from other hubs reach the right session on a hub with hundreds of them. The liaison picks the addressee from
+  `hub bus sessions`, and the list had outgrown what Claude Code shows a model at once: it saw the first few names. The
+  list is now a short line per session and always fits, the hub session first; `hub bus sessions <words>` finds the
+  sessions by words of the letter, the best match first. The liaison searches by itself; nothing to turn on
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing

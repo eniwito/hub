@@ -609,6 +609,12 @@
  "cli.bus.sent": "gönderildi ({out}, id {id})",
  "cli.bus.sent_held": "sahibin kartında ({out}): sahip «Gönder»e basınca gider",
  "cli.bus.sent_thread": "{line} içinde",
+ "cli.bus.sessions_more": {
+  "one": "… ve {count} tane daha: hub bus sessions <words> ile bulunur",
+  "other": "… ve {count} tane daha: hub bus sessions <words> ile bulunur"
+ },
+ "cli.bus.sessions_no_match": "bu kelimelerden hiçbirini içeren oturum yok: {words}. Başka kelimeler deneyin; tümü için: hub bus sessions",
+ "cli.bus.sessions_no_match_hub": "bu kelimelerden hiçbirini içeren oturum yok: {words}. Başka kelimeler deneyin ya da bunu hub oturumuna iletin: {hub}",
  "cli.bus.sessions_none": "iletilecek oturum yok",
  "cli.bus.stated": "kendini «{label}» olarak adlandırıyor",
  "cli.bus.status_broken": "  ancak çekirdek başlangıcındaki denetim başarısız: {reason} — hiçbir şey alınmıyor veya gönderilmiyor",
@@ -622,7 +628,7 @@
  "cli.bus.step.ssh": "OpenSSH (imzalar)",
  "cli.bus.step_skip": "davetten",
  "cli.bus.taken": "kabul edildi",
- "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <doğrulama kodu>] | contact set <name> [--status known|muted|blocked|pending] [--code <doğrulama kodu>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (davet stdin'de veya dosyada) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (bağlantı veya aktarıcı daveti — stdin'de) | offer <file>|- (oturum diğer hub'ın davetini sahibine kart olarak getirir) | chat <contact> [<text>|-] | contact verify <name> [--code <eşleştirme kodu>] | files [on|off] (veri yolu üzerinden dosyalar, iki yönde) | reset [--yes]; irtibatçı: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (okundu, yapılacak bir şey yok: kapatılır, hiçbir şey gönderilmez) | note <contact> \"…\" [--on bN] | sessions | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
+ "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <doğrulama kodu>] | contact set <name> [--status known|muted|blocked|pending] [--code <doğrulama kodu>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path> (davet stdin'de veya dosyada) | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes] (bağlantı veya aktarıcı daveti — stdin'de) | offer <file>|- (oturum diğer hub'ın davetini sahibine kart olarak getirir) | chat <contact> [<text>|-] | contact verify <name> [--code <eşleştirme kodu>] | files [on|off] (veri yolu üzerinden dosyalar, iki yönde) | reset [--yes]; irtibatçı: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"] (okundu, yapılacak bir şey yok: kapatılır, hiçbir şey gönderilmez) | note <contact> \"…\" [--on bN] | sessions [<word>…] | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
  "cli.bus.usage_text_part": "hub bus send <contact> --text-from mN --text \"…\"  — --to olmadan yazılmış mN için: ondan yalnızca bu sözcükler aynen gider, istek oturumun olarak kalır",
  "cli.bus.verified": "{name}: eşleşme kodu kontrol edildi — ajanlara açık",
  "cli.bus.waiting": "çekirdek henüz yanıt vermedi: sonucu hub bus status gösterecek (hubd çalışıyor mu? hub status)",

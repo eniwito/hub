@@ -608,6 +608,11 @@
  "cli.bus.sent": "送信しました（{out}、id {id}）",
  "cli.bus.sent_held": "オーナーのカード内（{out}）: オーナーが「送信」を押すと送られます",
  "cli.bus.sent_thread": "{line} で",
+ "cli.bus.sessions_more": {
+  "other": "… ほか {count} 件: hub bus sessions <words> で検索できます"
+ },
+ "cli.bus.sessions_no_match": "これらの語を含むセッションはありません: {words}。別の語で試してください。すべて表示 — hub bus sessions",
+ "cli.bus.sessions_no_match_hub": "これらの語を含むセッションはありません: {words}。別の語で試すか、ハブのセッションに渡してください: {hub}",
  "cli.bus.sessions_none": "渡せるセッションがありません",
  "cli.bus.stated": "「{label}」と名乗っています",
  "cli.bus.status_broken": "  ただしコア起動時のチェックに失敗: {reason} — 送受信は行われません",
@@ -621,7 +626,7 @@
  "cli.bus.step.ssh": "OpenSSH（署名）",
  "cli.bus.step_skip": "招待から",
  "cli.bus.taken": "承認済み",
- "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <check code>] | contact set <name> [--status known|muted|blocked|pending] [--code <check code>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path>（招待は stdin またはファイルで） | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes]（リンクまたはリレーの招待を stdin で） | offer <file>|-（セッションが他のハブの招待をカードとしてオーナーに渡す） | chat <contact> [<text>|-] | contact verify <name> [--code <pair code>] | files [on|off]（バス経由のファイル、送受信） | reset [--yes]; 連絡役: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"]（既読・対応不要: クローズし、何も送らない） | note <contact> \"…\" [--on bN] | sessions | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
+ "cli.bus.usage": "hub bus [status] | name [\"<name>\"] | mode [secretary|remote] | on [--install] [--label \"<name>\"] | off | card | contact add <card> --as <name> [--code <check code>] | contact set <name> [--status known|muted|blocked|pending] [--code <check code>] | contact rename <name> \"<name>\" | contact remove <name> | contact ls | wire <folder> | relay [status] | relay join - | --file <path>（招待は stdin またはファイルで） | relay invite | relay leave | link [--ttl 1h|24h|7d] [--label \"<name>\"] [--yes] | join [-] [--yes]（リンクまたはリレーの招待を stdin で） | offer <file>|-（セッションが他のハブの招待をカードとしてオーナーに渡す） | chat <contact> [<text>|-] | contact verify <name> [--code <pair code>] | files [on|off]（バス経由のファイル、送受信） | reset [--yes]; 連絡役: send <contact> [--agent <session>] [--thread <T>] (--text-from mN | --text \"…\" [--files-from mN [--skip <n>]…]) | pass bN <session> [--note \"…\"] | decline <bN|mN> [--why \"…\"] | done bN [--why \"…\"]（既読・対応不要: クローズし、何も送らない） | note <contact> \"…\" [--on bN] | sessions [<word>…] | rule ls [<contact>] | rule add <contact|*> \"…\" | rule rm <id>",
  "cli.bus.usage_text_part": "hub bus send <contact> --text-from mN --text \"…\"  — --to なしで書かれた mN の場合: その中のこの言葉だけがそのまま送られ、依頼はセッションのものとして残ります",
  "cli.bus.verified": "{name}: ペアコードを確認済み — エージェントに公開",
  "cli.bus.waiting": "コアからまだ応答がありません: 結果は hub bus status で確認できます（hubd は動いていますか？ hub status）",
