@@ -3,7 +3,9 @@
 The board is the direction's backlog files (modules/directions); the model writes them. The core knows something else
 about the work: who was raised, who handed in. Here: the "delegation <-> card" link and the facts layer over it: who works
 on a card, whether it was handed in and whether the lead has sorted it out. The core never sets Done: "merged" is an
-external fact, the lead decides it.
+external fact, the lead decides it. The one status it can set is In Progress, on a To Do card (hub.json board.start_cards,
+off by default): an executor raised for it (flag, brief) has its task (linked below; the file is written by
+core/boardfiles.py), once per launch.
 
 An executor is linked to a card by three sources (spec K1):
   flag  - `hub task run <name> "..." --board TASK-N` (a direction session only; the card exists on the board);
@@ -14,7 +16,8 @@ An executor is linked to a card by three sources (spec K1):
 State: the delegation and its executor (the session record) - the board field {slug, card, how}; edits - st["boards"][slug]
 (the key appears with the first direction.card fact: journals without them fold as before):
   cards[TASK-N]   - {ts, seq, by, owner?: the last edit (by - a session; owner - the owner; seq - its place in the journal);
-                    judged: when the lead or the owner changed the status or notes}
+                    judged: when the lead or the owner changed the status or notes;
+                    hub: when the hub itself moved it to In Progress - not an edit: ts, seq, by and judged stay}
   touched[session] - [session_id, the cards the executor edited] (no more than EDIT_LINK_MAX + 1: beyond that it is
                     already a reconciler; a new session with the same name starts from a clean slate)
 """
@@ -25,6 +28,7 @@ from core.coretext import T
 
 CARD = re.compile(r"\bTASK-(\d+)\b")
 EDIT_LINK_MAX = 3
+CORE = "core"   # the sender of the hub's own direction.card facts (core/boardfiles.py)
 # what clears "handed in - not sorted out" when the lead or the owner changes it (a title, label, priority - no)
 JUDGING = ("status", "notes", "append-notes", "archive")
 FIELDS = ("title", "description", "status", "ac", "check-ac", "uncheck-ac", "remove-ac", "notes", "append-notes", "plan",
@@ -104,6 +108,14 @@ def direction_of(st, sess):
     return None
 
 
+def linked(st, d, actions):
+    """An executor's task d for a board card is made (reducer, delegation.created): the card goes to the executor's record,
+    held until the session ends, and the daemon is told to move it To Do -> In Progress. Here and not at the request
+    (task.run_requested): a request may wait in the queue, be cancelled or not be let in."""
+    st["sessions"][d["session"]]["board"] = dict(d["board"])
+    actions.append({"do": "board_take", "session": None, "slug": d["board"]["slug"], "card": d["board"]["card"]})
+
+
 # --- the direction.card fact (reducer) --------------------------------------------------------------------------------
 
 def card_edited(st, ev, data, owner):
@@ -119,6 +131,9 @@ def card_edited(st, ev, data, owner):
         return T("core.board.card_who", "direction.card: unknown who edited it")
     board = st.setdefault("boards", {}).setdefault(slug, {})
     rec = board.setdefault("cards", {}).setdefault(card, {})
+    if ev.get("src") == "core" and data.get("channel") == "core":   # the hub moved it for a raised executor: nobody's edit
+        rec["hub"] = ev["ts"]
+        return None
     rec["ts"], rec["seq"], rec["by"] = ev["ts"], ev["seq"], who   # by None and owner - the owner edited it
     if owner:
         rec["owner"] = True
@@ -128,12 +143,17 @@ def card_edited(st, ev, data, owner):
     if (owner or lead) and any(f in JUDGING for f in fields):
         rec["judged"] = ev["ts"]
     if sess and sess.get("role") == "executor" and not sess.get("backlog"):
-        rec = board.setdefault("touched", {}).get(sess["name"])
-        if not rec or rec[0] != sess.get("session_id"):   # the same name for a new session - a clean slate
-            rec = board["touched"][sess["name"]] = [sess.get("session_id"), []]
-        if card not in rec[1] and len(rec[1]) <= EDIT_LINK_MAX:
-            rec[1].append(card)
+        _touch(board, sess, card)
     return None
+
+
+def _touch(board, sess, card):
+    """The executor sess edited the card: a link by edit (links)."""
+    rec = board.setdefault("touched", {}).get(sess["name"])
+    if not rec or rec[0] != sess.get("session_id"):   # the same name for a new session - a clean slate
+        rec = board["touched"][sess["name"]] = [sess.get("session_id"), []]
+    if card not in rec[1] and len(rec[1]) <= EDIT_LINK_MAX:
+        rec[1].append(card)
 
 
 # --- links -----------------------------------------------------------------------------------------------------------
@@ -218,7 +238,8 @@ def facts(st, slug, cards, now, common=None):
     kind: working - a linked executor works on it (who, gist, waiting, stuck, handed, total);
           unsorted - all linked ones handed in, and the lead or the owner has not touched status and notes since (since, who);
           unknown - the card file changed after the hand-in, and there is no edit fact (since);
-          idle - In Progress, no live linked ones and no one editing it now (last: {ts, by} - the last known edit).
+          idle - In Progress, no live linked ones and no one editing it now (last: {ts, by} - the last known edit;
+          hub: True - the hub's own move to In Progress).
     A session that is not linked to the card but edited it (the last edit of the card) in the turn it is running now, no
     longer than EDITING_FRESH ago (a lead, another agent), also works on it: kind working, who - it. The turn is the core's
     fact (turn_seq), the edit is the direction.card fact (seq). Only for an In Progress card with no live executor on it
@@ -270,16 +291,22 @@ def facts(st, slug, cards, now, common=None):
             if holder:
                 out[cid] = holder
                 continue
-            last = {"ts": edit["ts"], "by": edit.get("by"), **({"owner": True} if edit.get("owner") else {})} \
-                if edit.get("ts") else \
-                {"ts": None, "by": None, "updated": c.get("updated")}
-            out[cid] = {"kind": "idle", "last": last}
+            out[cid] = {"kind": "idle", "last": last_edit(edit, c)}
     unlinked.sort(key=lambda u: -(u.get("since") or 0))
     counts = {"working": sum(1 for f in out.values() if f["kind"] == "working"),
               "unsorted": sum(1 for f in out.values() if f["kind"] in ("unsorted", "unknown")),
               "unlinked": len(unlinked)}
     behind = lag(st, slug, cards, edits, now, common, {s["name"] for s in team})
     return {"cards": out, "unlinked": unlinked, "counts": counts, **({"lag": behind} if behind else {})}
+
+
+def last_edit(edit, card):
+    """The last known change of a card, for "no executor": {ts, by, owner? | hub?}, or the date in its file."""
+    if (edit.get("hub") or 0) > (edit.get("ts") or 0):
+        return {"ts": edit["hub"], "by": "hub", "hub": True}
+    if edit.get("ts"):
+        return {"ts": edit["ts"], "by": edit.get("by"), **({"owner": True} if edit.get("owner") else {})}
+    return {"ts": None, "by": None, "updated": card.get("updated")}
 
 
 def editing_now(st, edit, now):
@@ -417,7 +444,8 @@ def verdict(f):
         return i18n.t("core.board.unknown", when=_when(f["since"]))
     last = f.get("last") or {}
     if last.get("ts"):
-        who = i18n.t("core.board.owner") if last.get("owner") else last.get("by") or "?"
+        who = i18n.t("core.board.hub") if last.get("hub") else i18n.t("core.board.owner") if last.get("owner") \
+            else last.get("by") or "?"
         return i18n.t("core.board.no_executor_by", when=_when(last["ts"]), who=who)
     return i18n.t("core.board.no_executor") + (i18n.t("core.board.last_edit_utc", when=last["updated"])
                                                if last.get("updated") else "")

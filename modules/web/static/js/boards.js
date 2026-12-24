@@ -87,7 +87,7 @@ function fact(f) {
     sub: t("web.boards.fact_unsorted_who", { who: f.who.join(", ") }) };
   if (f.kind === "unknown") return { kind: "unsorted", head: t("web.boards.fact_unknown", { when: stamp(f.since) }), sub: "" };
   const last = f.last || {};
-  const by = last.owner ? t("web.boards.fact_owner") : last.by;
+  const by = last.hub ? t("web.boards.fact_hub") : last.owner ? t("web.boards.fact_owner") : last.by;
   return { kind: "idle", head: t("web.boards.fact_idle"), sub: last.ts ? t("web.boards.fact_last", { when: stamp(last.ts), by })
     : last.updated ? t("web.boards.fact_last_file", { when: last.updated }) : "" };
 }
