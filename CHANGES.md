@@ -13,6 +13,14 @@ attaches to each session's next message only what it has not seen yet; the page 
   crashed or closed session too, and `hub session revive <name>` starts it in the new folder with the same conversation.
   It was refused as "unknown session", and a revive came up in the old folder and crashed again. Its other settings
   (model, level) say to revive it first. Needs `hub restart` — thanks: @parkjs1362 (issue #277)
+- While you are away, the hub's turn on a card a session left for you no longer shows up as a reply. Before, the hub
+  often wrote a line such as "I leave card q12 to you" before its «—», so the line appeared in the hub's feed and in
+  Telegram, and the card it named was often gone by the time you looked. Now a turn that took only the core's
+  "the owner is away" message is quiet whatever its text, as a «—»: no reply in "Brief" (its words stay in the turn's
+  steps and in the full feed), nothing in Telegram, no "New" on the hub. A failure of such a turn is reported as
+  before. A turn that also took something else (your own message, a session's "for your information" that came along,
+  a background job's notice), or one you came back during, is answered as before. Takes effect after `hub restart`
+  — thanks: @visualpharm (PR #241)
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
@@ -144,13 +152,6 @@ attaches to each session's next message only what it has not seen yet; the page 
   owners (`hub bus mode remote`: nobody sits at that page to press). A refusal tells the liaison what to show you. A hub
   that does not turn the gate on works as before, and its liaison gets the same instructions as before. Takes effect
   after `hub restart`; reload the page — thanks: @eniwito (PR #256)
-- While you are away, the hub's turn on a card a session left for you no longer shows up as a reply. Before, the hub
-  often wrote a line such as "I leave card q12 to you" before its «—», so the line appeared in the hub's feed and in
-  Telegram, and the card it named was often gone by the time you looked. Now a turn that took only the core's
-  "the owner is away" message is quiet whatever its text, as a «—»: no reply in "Brief" (its words stay in the turn's
-  steps and in the full feed), nothing in Telegram, no "New" on the hub. A failure of such a turn is reported as
-  before. A turn that also took something else (your own message, a session's "for your information" that came along,
-  a background job's notice), or one you came back during, is answered as before. Takes effect after `hub restart`
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
