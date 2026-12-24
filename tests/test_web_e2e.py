@@ -13124,7 +13124,7 @@ class PageInChrome(test_web.WebTest):
         self.ev("session.close_requested", "old-task", retire=True)
         self.ev("session.exited", "old-task", why="sleep")
         got = self.page({"go": f"http://127.0.0.1:{self.port}/#/"}, {"sleep": 1500}, {"errors": 2500},
-                        {"eval": "[...document.querySelectorAll('details.resting .srow .nm')].map(n => n.textContent)"})
+                        {"eval": "(document.querySelector('details.resting > summary').click(), [...document.querySelectorAll('details.resting .srow .nm')].map(n => n.textContent))"})
         self.assertEqual(got[2]["errors"], [])
         self.assertEqual(got[3]["eval"], ["old-task"])                           # asleep — in "Asleep or failed"
 
@@ -13712,9 +13712,9 @@ class PageInChrome(test_web.WebTest):
         chips = "(() => [...document.querySelectorAll('.react-chip')].map((x) => x.closest('.row').className + ' ' + x.textContent))()"
         url = f"http://127.0.0.1:{self.port}/#/s/a"
         on = self.page({"go": url}, {"wait": "Report ready"}, {"sleep": 300}, {"eval": chips})
-        self.assertEqual(on[-1]["eval"], ["row me mine 👍", "row out 👍"], on)   # the receipt on his message, his reaction on the reply
+        self.assertEqual(on[-1]["eval"], ["row me mine 👍", "row out has-byline 👍"], on)   # the receipt on his message, his reaction on the reply
         off = self.page({"go": "about:blank"}, {"go": url, "brief": {"receipts": False}}, {"wait": "Report ready"}, {"sleep": 300}, {"eval": chips})
-        self.assertEqual(off[-1]["eval"], ["row out 👍"], off)                  # only the reply's one
+        self.assertEqual(off[-1]["eval"], ["row out has-byline 👍"], off)                  # only the reply's one
 
     def test_reactions_core_marks_the_own_message_and_the_owner_reacts_to_a_reply(self):
         """Emoji reactions as in Telegram: 👀 "took it" → 👍 "answered" on the owner's own message; a session reply carries one
@@ -15110,7 +15110,7 @@ class PageInChrome(test_web.WebTest):
         row = ("(() => { const r = [...document.querySelectorAll('.srow')].find((x) => x.querySelector('.nm')?.textContent.trim() === 'x'); "
                "return r ? [r.classList.contains('blocked'), !!r.querySelector('.tag'), !!r.closest('details.resting')] : 'none'; })()")
         got = self.page({"go": f"http://127.0.0.1:{self.port}/#/"}, {"until": "document.querySelector('.fork-toggle')"},
-                        {"sleep": 500}, {"eval": row}, {"eval": "document.querySelector('.wpill').textContent"},
+                        {"eval": "document.querySelector('#list details.resting > summary').click()"}, {"eval": row}, {"eval": "document.querySelector('.wpill').textContent"},
                         {"eval": "document.querySelector('.counts').textContent"},
                         {"eval": "document.querySelector('.fork-toggle').title"})
         self.assertEqual(got[3]["eval"], [False, False, True])          # x: failed, in the collapsed group
@@ -23302,7 +23302,8 @@ class PageInChrome(test_web.WebTest):
         self.assertEqual(json.loads(got[3]["eval"]), ["q"])
         self.assertFalse(got[4]["eval"])
         # in "All" — as before: the sleeping one is in "Asleep or failed"
-        got = self.page({"click": "All"}, {"until": "!!document.querySelector('#list details.resting li[data-m=\"notes\"]')"})
+        got = self.page({"click": "All"}, {"until": "!!document.querySelector('#list details.resting')"},
+                        {"eval": "document.querySelector('#list details.resting > summary').click()"}, {"until": "!!document.querySelector('#list details.resting li[data-m=\"notes\"]')"})
         self.assertTrue(got[-1]["until"])
 
     def test_active_only_on_the_phone_list(self):

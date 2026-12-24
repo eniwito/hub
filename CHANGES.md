@@ -93,6 +93,11 @@ attaches to each session's next message only what it has not seen yet; the page 
   chat, or the laptop slept, the page got only the newest of them: the rows in between were missing, and a step that had
   ended there could stay "running", until the page was reloaded. Needs `hub restart web` — thanks:
   @Eugenius-S (PR #272)
+- The page takes less memory, most of all in a tab left open for a day. It built its whole list anew on every event, the
+  folded "Asleep or failed" too, and on a hub of hundreds of sessions that garbage grew to hundreds of megabytes: an event
+  now makes a third less of it. A tab in the background draws nothing until you look at it again (its title, its badge and
+  the notifications go on), pictures of the chats you left no longer keep those chats in memory. If the system unloads the
+  tab, the page opens at the same message you were reading, also hours later. Reload the page; no setting is needed
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
