@@ -115,6 +115,85 @@ class PageMemory(PageInChrome):
         self.assertEqual(got[-1]["eval"][0], was[5]["eval"][0])
         self.assertLess(abs(got[-1]["eval"][1] - was[5]["eval"][1]), 4)
 
+    # the reader's place: the row at the top of the window and its offset
+    TOP = ("(() => { const f = document.querySelector('main .feed'), t = f.getBoundingClientRect().top;"
+           " const n = [...f.querySelectorAll('[data-key]')].find((x) => x.getBoundingClientRect().bottom > t + 1);"
+           " return [n.dataset.key, Math.round(n.getBoundingClientRect().top - t)]; })()")
+
+    def reopened(self, name, place):
+        """The page opened anew with the place kept two hours ago."""
+        keep = "sessionStorage.setItem('hub.scroll', JSON.stringify({...%s, name: '%s', ts: Date.now() - 7200000}))" % (place, name)
+        return self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/#/s/{name}", "init": keep}, {"until": "!!document.querySelector('.feed [data-key]')", "ms": 8000},
+                         {"sleep": 2500}, {"eval": self.TOP}, {"eval": "document.querySelectorAll('.feed [data-key]').length"})
+
+    def test_the_place_is_found_in_the_past_that_is_not_loaded(self):
+        self.ev("session.requested", "a", session_id="s-a", cwd="/w", channel="cli", owner=True)
+        self.ev("session.started", "a", session_id="s-a")
+        seqs = [self.j.append("message.received", None, {"to": "a", "text": f"word {i}", "channel": "web", "owner": True})["seq"] for i in range(520)]
+        for i in seqs:
+            self.ev("turn.started", "a", marker=f"m{i}", prompt_head="x")
+        got = self.reopened("a", "{gap: 90000, key: '%dinm%d', y: -5}" % (seqs[-300], seqs[-300]))
+        self.assertEqual(got[4]["eval"][0], f"{seqs[-300]}inm{seqs[-300]}", got)
+        self.assertGreater(got[5]["eval"], 200)   # the first window of the feed is 150 rows
+
+    def test_the_place_wins_over_the_line_of_the_new(self):
+        self.chat("a", 12)
+        self.ev("owner.seen", "a", seq=self.j.seq)
+        self.ev("turn.started", "a", marker=None, prompt_head="x")
+        self.ev("session.said", "a", text="news\n\n" + "a line\n\n" * 30)
+        self.ev("turn.result", "a", text="news")
+        keys = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": "!!document.querySelector('.feed [data-key]')", "ms": 8000}, {"sleep": 500},
+                         {"eval": "[...document.querySelectorAll('.feed [data-key]')].map((n) => n.dataset.key)"})[-1]["eval"]
+        got = self.reopened("a", "{gap: 1, key: '%s', y: -5}" % keys[2])
+        self.assertEqual(got[4]["eval"], [keys[2], -5])
+
+    def test_a_row_that_got_shorter_stays_in_the_window(self):
+        self.chat("a", 12)
+        keys = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": "!!document.querySelector('.feed [data-key]')", "ms": 8000}, {"sleep": 500},
+                         {"eval": "[...document.querySelectorAll('.feed [data-key]')].map((n) => n.dataset.key)"})[-1]["eval"]
+        self.assertEqual(self.reopened("a", "{gap: 1, key: '%s', y: -5000}" % keys[2])[4]["eval"][0], keys[2])
+
+    def test_the_place_of_another_chat_is_not_kept_for_later(self):
+        self.chat("a", 12)
+        self.chat("b", 1)
+        keep = "sessionStorage.setItem('hub.scroll', JSON.stringify({name: 'a', gap: 900, key: '1out', y: 0, ts: Date.now() - 7200000}))"
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/b", "init": keep}, {"wait": "b answer 0"}, {"eval": "(location.hash = '#/s/a', 1)"},
+                        {"wait": "a answer 11"}, {"sleep": 600},
+                        {"eval": "(() => { const f = document.querySelector('main .feed'); return Math.round(f.scrollHeight - f.scrollTop - f.clientHeight); })()"})
+        self.assertLess(got[-1]["eval"], 5)
+
+    def test_the_sleeping_group_folds_by_hand_with_its_session_open(self):
+        self.fleet()
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/old-3"}, {"until": "document.querySelector('#list details.resting')?.open === true", "ms": 8000},
+                        {"eval": "(document.querySelector('#list details.resting > summary').click(), 1)"}, {"sleep": 300},
+                        {"eval": "document.querySelector('#list details.resting').open"},
+                        {"eval": "(document.querySelector('#list details.resting > summary').click(), 1)"}, {"sleep": 300},
+                        {"eval": "[document.querySelector('#list details.resting').open, document.querySelectorAll('#list details.resting li[data-m]').length]"})
+        self.assertTrue(got[1]["until"])
+        self.assertFalse(got[4]["eval"])
+        self.assertEqual(got[7]["eval"], [True, ASLEEP])
+
+    def test_back_in_the_tab_what_came_meanwhile_stands_under_the_new_line(self):
+        self.chat("a", 2)
+        self.ev("owner.seen", "a", seq=self.j.seq)
+        self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 1"}, {"sleep": 1500}, {"eval": self.HIDE % "true"}, {"sleep": 200})
+        m = self.j.append("message.received", None, {"to": "a", "text": "a question", "channel": "web", "owner": True})
+        self.ev("turn.started", "a", marker=f"m{m['seq']}", prompt_head="x")
+        self.ev("session.said", "a", text="came behind")
+        self.ev("turn.result", "a", text="came behind")
+        got = self.page({"sleep": 1500}, {"eval": self.HIDE % "false"}, {"until": "document.body.innerText.includes('came behind')"},
+                        {"until": "!!document.querySelector('.feed .row.newdiv')", "ms": 4000})
+        self.assertTrue(got[2]["until"] and got[3]["until"])
+
+    def test_a_plugin_gets_every_snapshot_in_the_background_too(self):
+        self.chat("a", 1)
+        self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 0"},
+                  {"eval": "import('/static/js/ext.js').then((m) => m.registerBuiltIn('probe', '/', (hub) => hub.addSlot('sidebar.footer',"
+                           " { id: 'probe', render: (root, snap) => { root.textContent = 'p'; window.__told = snap.sessions.find((s) => s.name === 'a').state; } }))), 1"},
+                  {"eval": "import('/static/js/state.js').then((m) => m.render()), 1"}, {"until": "window.__told === 'idle'"}, {"eval": self.HIDE % "true"})
+        self.ev("turn.started", "a", marker=None, prompt_head="x")
+        self.assertTrue(self.page({"until": "window.__told === 'busy'", "ms": 5000})[0]["until"])
+
 
 def load_tests(loader, standard, pattern):
     """Only its own tests: the page's class comes with the import, and its tests already run in test_web_e2e."""

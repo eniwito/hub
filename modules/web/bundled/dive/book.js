@@ -1,0 +1,36 @@
+// What became of each phrase that was heard. It keeps two promises: no phrase ends in silence — when the plate says nothing
+// about it for a moment, `silent` says so for the page — and the hub's log has a line for each: how long it was, how it
+// ended and by which rule. Never a word of it, no name and no sound: numbers and the codes below (modules/web/diveweb.py
+// writes no others). No DOM here.
+const SOON = 1200;     // ms the plate may say nothing about a phrase whose text has come
+
+// log(line) — to the hub's log; quiet() — the plate says only that it listens; silent(entry) — says something instead
+export function createBook({ log = () => {}, quiet, silent, clock = () => Date.now() }) {
+  let n = 0, ended = 0, sounds = 0, open = [];   // ended — when the last sound stopped; sounds — in a row, with no text for them
+  function close(e, how, rule = "") {
+    if (!e || e.how) return;
+    e.how = how; open = open.filter((x) => x !== e);
+    log({ k: "phrase", n: e.n, len: e.len, wait: e.wait, ms: clock() - e.from, how, rule: rule || e.rule || "" });
+  }
+  function look(e) {
+    if (e.how) return;
+    if (quiet(e)) { e.rule = "nothing_shown"; silent(e); return close(e, "unheard"); }
+    e.timer = setTimeout(() => look(e), SOON);   // it is being worked on; its end may still be a silent one
+  }
+  return {
+    close,
+    get open() { return [...open]; },
+    sound(on) { if (!on) ended = clock(); },
+    // the text of a phrase has come → its entry
+    text(text, rule = "") {
+      const from = ended && clock() - ended < 30_000 ? ended : clock(), e = { n: ++n, len: text.length, wait: clock() - from, from, came: clock(), text, rule, how: "" };
+      ended = 0; sounds = 0; open.push(e);
+      setTimeout(() => look(e), SOON);
+      return e;
+    },
+    // a sound like speech came to no text → how many in a row
+    nothing(ms) { log({ k: "sound", len: 0, wait: ms, how: "no_text", ms }); return ++sounds; },
+    all(how) { for (const e of [...open]) close(e, how); sounds = 0; ended = 0; },
+    turned(on, why = "") { if (!on) this.all("off"); else n = 0; log({ k: on ? "on" : "off", how: why }); },
+  };
+}

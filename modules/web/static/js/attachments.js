@@ -79,13 +79,14 @@ async function upload(f, name, mime, bus = false) {
 }
 
 // a picture's address for its chip and its bubble holds the file until it is let go: of the pictures sent since the page
-// opened only the last few keep theirs (a send that failed late gives its files back to the field), and any still in use
-const PREVIEWS = 8, previews = [];
+// opened only the last few keep theirs, any still in use, and those of the last minutes: a send on its way holds its files
+// nowhere the page can see, and one that fails gives them back to the field
+const PREVIEWS = 8, PREVIEW_MS = 600000, previews = [];   // {url, at}
 function previewOf(file) {
   const used = (url) => Object.values(S.pending).some((list) => list?.some((p) => p.preview === url)) || [...document.images].some((i) => i.src === url);
-  for (const url of previews.slice(0, -PREVIEWS + 1)) if (!used(url)) { URL.revokeObjectURL(url); previews.splice(previews.indexOf(url), 1); }
-  previews.push(URL.createObjectURL(file));
-  return previews.at(-1);
+  for (const p of previews.slice(0, -PREVIEWS + 1)) if (Date.now() - p.at > PREVIEW_MS && !used(p.url)) { URL.revokeObjectURL(p.url); previews.splice(previews.indexOf(p), 1); }
+  previews.push({ url: URL.createObjectURL(file), at: Date.now() });
+  return previews.at(-1).url;
 }
 export function addFiles(name, files) {
   const dirs = files.filter((f) => folders.has(f));

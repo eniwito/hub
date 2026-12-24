@@ -45,7 +45,9 @@ export function createLoop({ reads, act, reply, end, busy = () => {}, clock = ()
       if (!a || a.dropped) return reply(id, DROPPED, false);
       a.at = clock(); a.said = "";
       // whom the phrase is said to is settled by the first call too: talk nearby is not taken up again
-      a.to ||= args.to === "hub" ? "hub" : "people";
+      // The person has turned the microphone on, so it is said to the hub unless the model says otherwise; `mine` — they have
+      // pressed "do it"
+      a.to ||= args.to === "people" && !a.mine ? "people" : "hub";
       if (a.to !== "hub") return reply(id, "It is not said to the hub. Answer \"-\".", false);
       let got;
       if (READING.has(tool)) got = await read(a, tool, args);

@@ -358,6 +358,25 @@ class Dive(E.PageInChrome):
         self.assertEqual((got[-4]["eval"], got[-1]["eval"]), ("check the refunds. Send", "check the refunds"))
         self.assertFalse([e for e in self.spooled() if e["type"] == "message.received"])
 
+    def test_a_hub_that_has_not_turned_it_on_has_no_trace_of_it(self):
+        with open(os.environ["HUB_CONFIG"], "w") as f:
+            json.dump({"update": {"enabled": False}, "language": "en"}, f)
+        trace = """[!!document.querySelector('.live-nav'), !!document.querySelector('.dive'), !!document.querySelector('[data-plugin="dive"]'),
+          performance.getEntriesByType('resource').filter((r) => /\\/(api|ext)\\/dive/.test(r.name)).length]"""
+        up = {"until": "!!document.querySelector('[data-view=\"flow\"]')", "ms": 8000}   # the other plugins have come
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/"}, up, {"sleep": 500}, {"eval": trace}, {"errors": 300})
+        self.assertTrue(got[1]["until"], got)
+        self.assertEqual((got[3]["eval"], got[-1]["errors"]), ([False, False, False, 0], []))
+        self.assertEqual(self.req("POST", "/api/plugins/toggle", {"name": "dive", "enabled": True})[0], 200)
+        got = self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/"}, {"until": "!!document.querySelector('.live-nav')", "ms": 8000})
+        self.assertTrue(got[-1]["until"], got)
+
+    def test_a_page_left_open_says_where_it_was_turned_off(self):
+        got = self.page(*self.at(), js("D.turn(false, 'disabled')"), {"until": "!!document.querySelector('.dive-press')", "ms": 4000}, {"sleep": 200},
+                        {"eval": LINE}, {"mclick": ".dive-press"}, {"until": "location.hash === '#/settings/plugins'", "ms": 4000})
+        self.assertIn("turned off in Settings → Plugins", got[-3]["eval"])
+        self.assertTrue(got[-1]["until"], got)
+
     def test_switched_off_in_settings_it_is_gone(self):
         self.page(*self.at(), js("window.before = 1"))
         self.assertEqual(self.req("POST", "/api/plugins/toggle", {"name": "dive", "enabled": False})[0], 200)

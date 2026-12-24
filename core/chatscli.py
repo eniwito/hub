@@ -9,7 +9,7 @@ Without arguments — the connections and the open messages.
 """
 import sys
 
-from core import chats, coretext, i18n
+from core import bussessions, chats, coretext, i18n
 
 
 def _opt(args, flag):
@@ -49,19 +49,26 @@ def status(st):
     return 0
 
 
+def _pass(rest, put, current, rejected):
+    note, rest = _opt(rest, "--note")
+    if len(rest) != 2:
+        raise SystemExit(i18n.t("cli.chats.usage"))
+    if why := bussessions.refusal(current(), rest[1]):
+        print(why)
+        return 1
+    if _request(put, rejected, "chat.pass_requested", {"inbox": rest[0], "session": rest[1],
+                                                      **({"note": note} if note else {})}) is None:
+        return 1
+    print(i18n.t("cli.chats.passed", inbox=rest[0], to=rest[1]))
+    return 0
+
+
 def main(argv, put, current, rejected):
     cmd, rest = (argv[0], list(argv[1:])) if argv else ("", [])
     if not cmd or cmd == "status" and not rest:
         return status(current())
     if cmd == "pass":
-        note, rest = _opt(rest, "--note")
-        if len(rest) != 2:
-            raise SystemExit(i18n.t("cli.chats.usage"))
-        if _request(put, rejected, "chat.pass_requested", {"inbox": rest[0], "session": rest[1],
-                                                      **({"note": note} if note else {})}) is None:
-            return 1
-        print(i18n.t("cli.chats.passed", inbox=rest[0], to=rest[1]))
-        return 0
+        return _pass(rest, put, current, rejected)
     if cmd == "done":
         why, rest = _opt(rest, "--why")
         if len(rest) != 1:

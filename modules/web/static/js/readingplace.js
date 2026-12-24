@@ -7,16 +7,18 @@
 import { OWN } from "./dom.js";
 import { on as inApp } from "./appcache.js";
 
-const KEY = "hub.scroll", KEEP_MS = 864e5, WAIT_MS = 10000, PAGES = 10;
+const KEY = "hub.scroll", KEEP_MS = 864e5, WAIT_MS = 10000, PAGES = 10, LEAVE = 60;
 const store = () => (inApp ? localStorage : sessionStorage);
 
 const rowsOf = (f) => [...f.querySelectorAll(`[data-key]${OWN}`)];
-// the row at the top of the feed window and its offset: after a redraw the same row stays at the same place (everything above it may have changed)
-export function rowAt(f) {
+const numOf = (key) => parseInt(key, 10);   // a row's key starts with its event's number; a question card's has none — NaN
+// the row at the top of the feed window and its offset: after a redraw the same row stays at the same place (everything above
+// it may have changed). lasting — a row that is there after a page loaded anew too: not a card, which goes once it is answered
+export function rowAt(f, lasting = false) {
   const top = f.getBoundingClientRect().top;
   for (const n of rowsOf(f)) {
     const r = n.getBoundingClientRect();
-    if (r.bottom > top) return { key: n.dataset.key, y: r.top - top };
+    if (r.bottom > top && !(lasting && isNaN(numOf(n.dataset.key)))) return { key: n.dataset.key, y: r.top - top };
   }
   return null;
 }
@@ -41,7 +43,7 @@ function flush() {
   notes.clear();
   try {
     for (const [name, { f, gap, away }] of all) {
-      if (away && gap > 4) store().setItem(KEY, JSON.stringify({ name, gap: Math.round(gap), ts: Date.now(), ...(f.isConnected ? rowAt(f) : null) }));
+      if (away && gap > 4) store().setItem(KEY, JSON.stringify({ name, gap: Math.round(gap), ts: Date.now(), ...(f.isConnected ? rowAt(f, true) : null) }));
       else if (saved()?.name === name) store().removeItem(KEY);
     }
   } catch { /* storage is unavailable — no restoring */ }
@@ -57,10 +59,18 @@ export function notePlace(f, name, away, gap = f.scrollHeight - f.scrollTop - f.
 // the scroll that puts the reader back, -1 — not yet: the feed is still too short, or the row is in the past, a page of which
 // more() asks for (false — there is none, null — one is on its way)
 export function placeTop(f, back, more) {
-  const n = back.key && rowsOf(f).find((x) => x.dataset.key === back.key);
-  if (n) return Math.max(0, f.scrollTop + n.getBoundingClientRect().top - f.getBoundingClientRect().top - back.y);
-  const asked = back.key && back.pages < PAGES && more();
-  if (asked === null) return -1;
-  if (asked) { back.pages++; back.until = Date.now() + WAIT_MS; return -1; }
-  return f.scrollHeight - f.clientHeight - back.gap;
+  const rows = rowsOf(f), want = numOf(back.key), top = f.getBoundingClientRect().top;
+  let n = rows.find((x) => x.dataset.key === back.key), y = back.y;
+  if (!n && !isNaN(want)) {
+    const first = rows.map((x) => numOf(x.dataset.key)).find((k) => !isNaN(k));
+    if (first === undefined) return -1;
+    const asked = want < first && back.pages < PAGES && more();
+    if (asked === null) return -1;
+    if (asked) { back.pages++; back.until = Date.now() + WAIT_MS; return -1; }
+    n = rows.findLast((x) => numOf(x.dataset.key) <= want) || rows.find((x) => !isNaN(numOf(x.dataset.key))); y = 0;   // folded into another row now, or gone: the nearest one
+  }
+  if (!n) return f.scrollHeight - f.clientHeight - back.gap;
+  const r = n.getBoundingClientRect();
+  // the row may be shorter now (its steps folded): it stays in the window
+  return Math.max(0, f.scrollTop + r.top - top - Math.max(y, Math.min(0, LEAVE - r.height)));
 }

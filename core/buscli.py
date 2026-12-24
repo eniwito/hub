@@ -460,6 +460,9 @@ class Cli:
         note, args = _opt(args, "--note")
         if len(args) != 2:
             raise SystemExit(_usage())
+        if why := bussessions.refusal(self.current(), args[1]):
+            print(why)
+            return 1
         return self.decided("bus.pass_requested", {"inbox": args[0], "session": args[1], **({"note": note} if note else {})},
                             ("core.bus_passed",))
 

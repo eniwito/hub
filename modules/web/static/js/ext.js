@@ -130,6 +130,7 @@
 //   feed row as it is when chosen. hub.on("reaction", fn) — fn({ session, target, emoji, quote, part }) after the owner
 //   set a reaction on the page (an empty emoji took it off; part: on a selected fragment). To check:
 //   hub.capabilities.messageMenu === 1.
+import { skipped } from "./unseen.js";
 import { el, icon, kit } from "./dom.js";
 import { inputBox } from "./inputbox.js";
 import { dictateButton, dictable, fieldMic } from "./dictate.js";
@@ -644,6 +645,15 @@ export function subgroups(group, rows) {
   }
   return null;
 }
+// the page of a tab in the background is not drawn (unseen.js), but a plugin gets every snapshot, as it was promised: its
+// elements that stand on the page and its open view
+skipped(() => {
+  const by = new Map((S.snap.sessions || []).map((s) => [s.name, s]));
+  for (const [slot, items] of slots) for (const it of items) for (const [key, root] of it.roots) {
+    if (root.isConnected && (!key || by.has(key))) draw(it.ext, t("web.ext.slot_failed", { slot }), () => it.render(root, S.snap, key ? { ...root.__own, session: by.get(key) } : root.__own));
+  }
+  if (S.selected?.startsWith(":x:")) extView(S.selected.slice(3));
+});
 
 // nodes of a slot: each element has its own root (and each session has one for session slots); empty means an empty list
 export function slotNodes(slot, ctx = {}) {
@@ -671,6 +681,7 @@ export function slotNodes(slot, ctx = {}) {
     });
     if (it.opener === false) root.dataset.opener = "0"; else delete root.dataset.opener;   // session.aside, 1.44
     root.dataset.front = front;
+    root.__own = own;
     return root;
   });
   if (aside) {   // the front one hides the others while it has content; an empty front lets them show again

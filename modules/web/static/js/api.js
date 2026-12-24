@@ -1,6 +1,6 @@
 // Connection to the page's server: the live core snapshot (SSE) and actions (POST with the X-Hub header).
 import { $, icon, kit } from "./dom.js";
-import { S, renderLive, keepMsgs } from "./state.js";
+import { S, renderLive, renderSoon, keepMsgs } from "./state.js";
 import { staleVersion } from "./updates.js";
 import { adopt, retryFailed, sync } from "./timeline.js";
 import { t, bare } from "./i18n.js";
@@ -9,6 +9,7 @@ import { failedOnce, showWait } from "./backoff.js";
 import { applyPatch } from "./stream-delta.js";
 import { shareTextScale } from "./textscale.js";
 import { lead, leads, setLive } from "./tabs.js";
+import { forget } from "./unseen.js";
 import { on as appCache, live as cacheGone, saveSoon, fromKeeper } from "./appcache.js";
 import { keeping, streamUrl, learnLean, followKept } from "./appkept.js";
 import { markState } from "./appstate.js";
@@ -135,7 +136,7 @@ export function account() {
   if (S.connOk && S.checkFailed) notes.push(check);
   // the hub as last seen on the phone (appcache.js) is not live while the stream's first snapshot is on its way: "connecting"
   const state = S.connOk === undefined ? "wait" : !S.connOk ? "off" : S.fromCache ? "wait" : notes.length ? "warn" : "ok";
-  b.querySelector(".dot").dataset.s = state;
+  b.dataset.net = b.querySelector(".dot").dataset.s = state;
   const m = $("navmenu")?.querySelector(".dot");
   if (m) m.dataset.s = state;
   const ic = b.querySelector(".icon"), want = kit.icons.account || "";   // the account icon — a theme may have its own
@@ -185,6 +186,7 @@ function letGo() {
   es = null;
   idle = true;
   behind = true;
+  forget();
   setLive(false);
 }
 function resume() {
@@ -317,7 +319,10 @@ function stream(fresh = false) {
     adopt(S.snap);  // the stream has no feeds — only the ones the page already knows (timeline.js)
     if (reloadIfUpdated()) return;
     saveSoon();
-    renderLive();   // do not break the text selection (state.js)
+    // the first one at once (the marks below say it is drawn), the next ones once per frame; neither breaks the text selection (state.js)
+    // and so is one that settles which session is open (an empty address when the hub appears, a renamed one): its feed is asked for below
+    const same = S.cur ? S.snap.sessions.some((s) => s.name === S.cur.name) : /^:(?!sessions$)/.test(S.selected || "");
+    if (same && document.documentElement.dataset.snap) renderSoon(); else renderLive();
     // the list is drawn from a snapshot: the mark the phone app's loading screen waits for (the connection mark goes on
     // when the stream opens, before its first snapshot — megabytes on a big hub); it stays through a reconnect
     if (!document.documentElement.dataset.snap) document.documentElement.dataset.snap = "1";

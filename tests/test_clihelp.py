@@ -35,7 +35,7 @@ ELSEWHERE = {
     "video": [("modules/proof/video.py", ("main",))],
     "critic": [("core/critic.py", ("main", "parse"))],
     "contacts": [("modules/contacts/contacts.py", ("main",)), ("core/deputycli.py", ("main",))],
-    "chats": [("core/chatscli.py", ("main",))],
+    "chats": [("core/chatscli.py", ("main", "_pass"))],
     "question": [("core/deputycli.py", ("route",))],
     "market": [("modules/market/market.py", ("main",))],
     "secret": [("modules/secrets/cli.py", ("main", "parse", "parse_add")), ("modules/secrets/askcli.py", ("parse",))],
