@@ -192,12 +192,20 @@ class Shots(D.Dive):
         got = self.page({"until": shown % "'written under the small window'", "ms": 6000}, {"eval": watched},
                         js("D.runner.start([D.acts.open('billing')])"),
                         {"until": "location.hash === '#/s/billing' && !!document.querySelector('#main form.composer')", "ms": 8000},
-                        {"eval": f"[document.hidden, D.on, P.seen(), {SMALL}.querySelector('.dive-first').textContent !== '']"},
-                        {"eval": "(documentPictureInPicture.window.close(), 1)"}, {"until": "!P.seen()"}, {"sleep": 300}, {"eval": watched})
+                        {"eval": f"[document.hidden, D.on, P.seen(), {SMALL}.querySelector('.dive-first').textContent !== '']"})
         self.assertTrue(got[0]["until"], "the page behind the small window is not drawn")
         self.assertTrue(got[1]["eval"])
         self.assertTrue(got[3]["until"], "a step of the voice did not reach the page")
         self.assertEqual(got[4]["eval"], [True, True, True, True])
+        # another window over the small one: nobody sees either; seen again, it shows what came meanwhile, with no new event
+        over = ("(() => { const d = documentPictureInPicture.window.document; Object.defineProperty(d, 'visibilityState', { configurable: true, get: () => '%s' });"
+                " d.dispatchEvent(new Event('visibilitychange')); return 1; })()")
+        self.page({"eval": over % "hidden"})
+        self.ev("session.said", "billing", text="written with the small window covered")
+        covered = shown % "'written with the small window covered'"
+        back = self.page({"sleep": 1500}, {"eval": covered}, {"eval": over % "visible"}, {"until": covered, "ms": 5000}, {"eval": watched})
+        self.assertEqual([back[1]["eval"], back[3]["until"], back[4]["eval"]], [False, True, True])
+        got = self.page({"eval": "(documentPictureInPicture.window.close(), 1)"}, {"until": "!P.seen()"}, {"sleep": 300}, {"eval": watched})
         self.assertFalse(got[-1]["eval"])
         self.ev("session.said", "billing", text="written with nobody looking")
         got = self.page({"sleep": 1500}, {"eval": shown % "'written with nobody looking'"}, {"eval": HIDE % "false"},

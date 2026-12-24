@@ -137,6 +137,61 @@ class PageMemory(PageInChrome):
         self.assertEqual(got[4]["eval"][0], f"{seqs[-300]}inm{seqs[-300]}", got)
         self.assertGreater(got[5]["eval"], 200)   # the first window of the feed is 150 rows
 
+    BEHIND = HIDE % "window.__behind !== false"
+
+    def long_chat(self, n):
+        self.ev("session.requested", "a", session_id="s-a", cwd="/w", channel="cli", owner=True)
+        self.ev("session.started", "a", session_id="s-a")
+        return self.words(n)
+
+    def words(self, n, what="word"):
+        seqs = [self.j.append("message.received", None, {"to": "a", "text": f"{what} {i}", "channel": "web", "owner": True})["seq"] for i in range(n)]
+        for i in seqs:
+            self.ev("turn.started", "a", marker=f"m{i}", prompt_head="x")
+        return [f"{i}inm{i}" for i in seqs]
+
+    def reopened_behind(self, place):
+        """The same by the browser itself, with the tab in the background."""
+        keep = "sessionStorage.setItem('hub.scroll', JSON.stringify({...%s, name: 'a', ts: Date.now() - 7200000}))" % place
+        return self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": f"{keep}; {self.BEHIND}"},
+                         {"until": "!!document.querySelector('.feed .row[data-key]')", "ms": 6000}, {"sleep": 2500}, {"eval": self.TOP + " + ''"},
+                         {"eval": "(window.__behind = false, document.dispatchEvent(new Event('visibilitychange', { bubbles: true })), 1)"},
+                         {"sleep": 600}, {"eval": self.TOP})
+
+    def test_a_tab_reloaded_behind_draws_its_feed_with_a_question_open(self):
+        # the question's card is there before the feed: it is not the feed, after which a tab behind draws nothing
+        keys = self.long_chat(60)
+        self.ev("permission.requested", "a", request_id="r1", tool="AskUserQuestion", interactive=True,
+                input={"questions": [{"question": "Which one?", "options": [{"label": "One"}, {"label": "Two"}]}]})
+        got = self.reopened_behind("{gap: 900, key: '%s', y: -5}" % keys[20])
+        self.assertTrue(got[2]["until"], "the feed is not drawn")
+        self.assertEqual(got[-1]["eval"], [keys[20], -5])
+
+    def test_a_tab_reloaded_behind_finds_the_place_in_the_past(self):
+        keys = self.long_chat(520)
+        got = self.reopened_behind("{gap: 90000, key: '%s', y: -5}" % keys[-300])
+        self.assertEqual(got[4]["eval"], f"{keys[-300]},-5")
+        self.assertEqual(got[-1]["eval"], [keys[-300], -5])
+
+    def test_the_place_stays_when_more_came_than_the_page_is_given(self):
+        # the page was cut off while the owner read higher up; what came meanwhile puts the feed in anew with its last rows only
+        from core import history, journal, reducer
+        self.long_chat(60)
+        journal.rotate(self.state, reducer.fold(reducer.empty(), journal.read(self.j.path)), keep=2, per_session=60)   # the past is read from the archive
+        self.j = journal.Journal(self.j.path)
+        history.History(self.state).build_all()
+        cut = ("(() => { const f = window.fetch; window.fetch = async (u, ...a) => { while (window.__cut && String(u).includes('/api/timeline')) await new Promise((r) => setTimeout(r, 50));"
+               " return f(u, ...a); }; window.__cut = true; return 1; })()")
+        up = ("(() => { const f = document.querySelector('main .feed'); f.dispatchEvent(new WheelEvent('wheel', { deltaY: -900, bubbles: true }));"
+              " f.scrollTop = Math.round(f.scrollHeight * 0.4); return 1; })()")
+        was = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "word 59", "ms": 15000}, {"sleep": 600}, {"eval": up}, {"sleep": 700}, {"eval": self.TOP}, {"eval": cut})[-2]["eval"]
+        self.words(450, "meanwhile")
+        got = self.page({"sleep": 700}, {"eval": self.TOP}, {"eval": "(window.__cut = false, 1)"}, {"until": "document.querySelector('main .feed').textContent.includes('meanwhile 449')", "ms": 8000},
+                        {"until": f"{self.TOP}[0] === '{was[0]}'", "ms": 8000}, {"sleep": 700}, {"eval": self.TOP})
+        self.assertEqual(got[1]["eval"], was)
+        self.assertEqual(got[-1]["eval"][0], was[0])
+        self.assertLessEqual(abs(got[-1]["eval"][1] - was[1]), 1)
+
     def test_the_place_wins_over_the_line_of_the_new(self):
         self.chat("a", 12)
         self.ev("owner.seen", "a", seq=self.j.seq)

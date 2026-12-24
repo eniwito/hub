@@ -7,11 +7,14 @@ const told = [];
 export const skipped = (fn) => { told.push(fn); };
 // a page opened in the background draws until it was seen once or has its first feed: it is marked read by what is on it
 let settled = false;
+// or while the reader is being put back to a place in the past: the pages it is looked for in are asked by the redraws
+let coming = () => false;
+export const drawnWhile = (fn) => { coming = fn; };
 // draw() is owed instead of done now; not in a page shown in a window of its own while its tab is behind
 // (html[data-hub-watched], voice control's little window)
 export function unseen(draw) {
-  settled ||= !document.hidden || !!document.querySelector("main .feed [data-key]");
-  if (!document.hidden || !settled || document.documentElement.hasAttribute("data-hub-watched")) { owed = null; return false; }
+  settled ||= !document.hidden || !!document.querySelector('main .feed [data-key]:not([data-key^="card:"])');   // a question's card comes before the feed
+  if (!document.hidden || !settled || coming() || document.documentElement.hasAttribute("data-hub-watched")) { owed = null; return false; }
   owed = draw;
   for (const fn of told) fn();
   return true;
@@ -23,3 +26,8 @@ export const forget = () => { owed = null; };
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && owed) requestAnimationFrame(() => { const draw = owed; if (draw && !document.hidden) { owed = null; draw(); } });
 });
+// the little window is seen again with the tab still behind it: what came while nobody saw either
+if (typeof MutationObserver === "function") new MutationObserver(() => {
+  const draw = owed;
+  if (draw && document.documentElement.hasAttribute("data-hub-watched")) { owed = null; draw(); }
+}).observe(document.documentElement, { attributes: true, attributeFilter: ["data-hub-watched"] });

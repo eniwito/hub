@@ -17,7 +17,7 @@ import { settingsView, settingsListScreen, settingsBackTo, narrowScreen, setting
 import { hubView, busNews } from "./hubs.js";
 import { fadeIn, keepsSnapshots } from "./panefade.js";
 import { jumpDown } from "./jumpdown.js";
-import { notePlace, placeTop, rowAt, savedPlace } from "./readingplace.js";
+import { notePlace, placeLost, placeTop, rowAt, savedPlace, stands } from "./readingplace.js";
 import { lending, sameMedia, takeMedia, wholeMarkup } from "./lent.js";
 import { ahead, collect, hasRows } from "./ahead.js";
 import { endHold, newest, stillHeld } from "./newhold.js";
@@ -1323,7 +1323,7 @@ const away = {};   // session name -> scrolled up
 S.reading = (name) => !!away[name] && S.cur?.name === name;   // timeline.js: while reading higher up, rows are not discarded
 // the start of the live feed has gone — what was loaded earlier no longer joins up with it; a running text search
 // continues from the new top (its page limit stays as it was)
-S.trimmed = (name) => { const sk = older[name]?.seek; delete older[name]; if (sk) olderAt(name).seek = sk; searchTrimmed(name); };
+S.trimmed = (name) => { if (excerpt?.name !== name) restore = placeLost(restore, name); const sk = older[name]?.seek; delete older[name]; if (sk) olderAt(name).seek = sk; searchTrimmed(name); };
 // A browser without CSS scroll anchoring (Safari): when a row above the reader changes its height later than the redraw that
 // set the place — a picture or a video loaded (the media of a row is moved on every event, and over a network a moved
 // media is fetched again), a long message folded, a card came or went — the text being read ran away by that height, on
@@ -1361,7 +1361,7 @@ function cardAt(f, name, stick) {
 }
 const gapOf = {};  // session name -> distance to the bottom at the last scroll (the feed was recreated — restore the same place)
 let shownFeed = null;   // the session whose feed was last on the page (only "empty" redraws happened in between)
-let restore = savedPlace();   // the page loaded anew: a reader higher up returns to the same place, not to the bottom (readingplace.js)
+let restore = savedPlace(() => restore);   // the page loaded anew: a reader higher up returns to the same place, not to the bottom (readingplace.js)
 const rememberScroll = (f, name, gap) => { if (excerpt?.name !== name) notePlace(f, name, !!away[name], !!newMark[name]?.hold, gap); };   // (an excerpt of the search shows another part of the chat)
 // whether the feed is pinned to the bottom — kept on the node itself: it lives across redraws, and there is a single scroll listener on it
 function follow(f, pinned, name) {
@@ -1496,8 +1496,8 @@ function renderMain0() {
   if (main.dataset.for !== s.name && resume == null) openUnread(s);   // not on returning to the former place: the line does not carry off one who read higher up
   else if (main.dataset.for === s.name) midNews(s);
   if (resume == null && (!old || main.dataset.for !== s.name)) away[s.name] = false;   // a session was opened — from the bottom
-  if (restore && (ownerScrolled() || restore.name !== s.name)) restore = null;   // scrolled by themselves after the reload — the place is theirs now, do not restore
-  const back = restore && restore.name === s.name && Date.now() < restore.until ? restore : null;   // return to the place after a reload
+  if (restore && (ownerScrolled(restore.at) || restore.name !== s.name)) restore = null;   // scrolled by themselves after the reload — the place is theirs now, do not restore
+  const back = restore && restore.name === s.name && stands(restore) ? restore : null;   // return to the place after a reload
   if (restore && restore.name === s.name && !back) { restore = null; if (!old) away[s.name] = false; }   // the height did not arrive in time — as usual, from the bottom
   if (back) away[s.name] = true;
   // a scroll up that the scroll event has not delivered yet (PageUp, Home, the scrollbar): the pin is stale. A scroll
@@ -1573,7 +1573,7 @@ function renderMain0() {
     const ask = dv && mk.reveal && !placed && !(back && room < 0) ? askTop(f) : null;
     const wait = !!back && room < 0, plain = !ask && !!dv && mk.reveal && (S.feedAtEnd || placed || wait);
     if (plain && !wait) mk.reveal = false;
-    const top = placed ? room : ask ? ask.top : dv && !plain ? lineTop(f, dv) : S.anchor != null ? f.scrollHeight - S.anchor : resume != null ? f.scrollHeight - f.clientHeight - resume : back ? f.scrollHeight : fol && !card ? f.scrollHeight : same ? null : prevTop;
+    const top = placed ? room : ask ? ask.top : dv && !plain ? lineTop(f, dv) : S.anchor != null ? f.scrollHeight - S.anchor : resume != null ? f.scrollHeight - f.clientHeight - resume : back ? (back.live ? f.scrollTop : f.scrollHeight) : fol && !card ? f.scrollHeight : same ? null : prevTop;
     if (top != null) {
       setScroll(f, top);
       if (ask) { mk.reveal = false; away[s.name] = !ask.end; }
