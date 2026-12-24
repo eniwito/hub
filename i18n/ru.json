@@ -1925,6 +1925,7 @@
  "cli.session.bad_name": "плохое имя сессии «{name}»: латиница, цифры, дефис, до 40 знаков, не с дефиса",
  "cli.session.compact_whom": "кому: hub session compact <сессия>",
  "cli.session.cwd_missing": "нет папки {path}: сначала перенеси её, потом hub session cwd",
+ "cli.session.cwd_dropped": "её исполнители в очереди сняты вместе с переносом ({names}): после подъёма закажите их заново",
  "cli.session.cwd_stopped": "{name} не запущена: hub session revive {name} поднимет её в новой папке",
  "cli.session.effort_whom": "кому: hub session effort <сессия> <low|medium|high|xhigh|max|default>",
  "cli.session.forks_gone": "форков больше нет: под задачу — исполнитель, hub task run <имя> \"<задача>\" --work normal|risky",

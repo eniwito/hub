@@ -44,9 +44,18 @@ def cwd_command(name, folder, put, rejected, current):
     there = os.path.abspath(os.path.expanduser(folder))
     if not os.path.isdir(there):
         sys.exit(i18n.t("cli.session.cwd_missing", path=there))
+    waited = [n for n, run in (current().get("runs") or {}).items() if run.get("by") == name]
     seq = put("session.cwd_set", name, {"cwd": there})
-    if seq not in rejected and (current()["sessions"].get(name) or {}).get("state") in ("closed", "failed"):
-        print(i18n.t("cli.session.cwd_stopped", name=name))   # recorded only: nothing starts it by itself
+    st = current()
+    # only once it is recorded: a revive before that still names the old folder
+    if seq is None or seq in rejected or (st["sessions"].get(name) or {}).get("state") not in ("closed", "failed"):
+        return
+    print(i18n.t("cli.session.cwd_stopped", name=name))   # nothing starts it by itself
+    # the move takes its queued executors off, as any move does (nothing is raised into a folder the core has not looked
+    # at); a session with a process gets a message about it, this one cannot: whoever moves it is told
+    gone = [n for n in waited if n not in (st.get("runs") or {}) and n not in st["sessions"]]
+    if gone:
+        print(i18n.t("cli.session.cwd_dropped", names=", ".join(gone)))
 
 
 def own(state_dir, name):

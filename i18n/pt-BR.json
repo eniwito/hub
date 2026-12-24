@@ -1622,6 +1622,7 @@
  "cli.service.was_on": "o hub já está em execução: {url}",
  "cli.session.bad_name": "nome de sessão inválido \"{name}\": letras latinas, dígitos, hífen, até 40 caracteres, sem começar com hífen",
  "cli.session.compact_whom": "para quem: hub session compact <sessão>",
+ "cli.session.cwd_dropped": "os executores dela na fila saem com a mudança ({names}): peça-os de novo depois de reativá-la",
  "cli.session.cwd_missing": "a pasta {path} não existe: mova-a primeiro, depois hub session cwd",
  "cli.session.cwd_stopped": "{name} não está em execução: hub session revive {name} a inicia na nova pasta",
  "cli.session.effort_whom": "para quem: hub session effort <sessão> <low|medium|high|xhigh|max|default>",

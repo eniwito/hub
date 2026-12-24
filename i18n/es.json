@@ -1632,6 +1632,7 @@
  "cli.service.was_on": "el hub ya está en marcha: {url}",
  "cli.session.bad_name": "nombre de sesión no válido «{name}»: letras latinas, dígitos, guion, hasta 40 caracteres, sin empezar por guion",
  "cli.session.compact_whom": "a quién: hub session compact <sesión>",
+ "cli.session.cwd_dropped": "sus ejecutores en cola se retiran con el traslado ({names}): vuelva a pedirlos tras la reactivación",
  "cli.session.cwd_missing": "no existe la carpeta {path}: muévela primero y luego hub session cwd",
  "cli.session.cwd_stopped": "{name} no está en ejecución: hub session revive {name} la inicia en la nueva carpeta",
  "cli.session.effort_whom": "a quién: hub session effort <sesión> <low|medium|high|xhigh|max|default>",

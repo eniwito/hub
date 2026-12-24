@@ -1895,6 +1895,7 @@
  "cli.session.bad_name": "bad session name \"{name}\": Latin letters, digits, hyphen, up to 40 characters, not starting with a hyphen",
  "cli.session.compact_whom": "to whom: hub session compact <session>",
  "cli.session.cwd_missing": "no folder {path}: move it first, then hub session cwd",
+ "cli.session.cwd_dropped": "its queued executors are taken off with the move ({names}): ask for them again after the revive",
  "cli.session.cwd_stopped": "{name} is not running: hub session revive {name} starts it in the new folder",
  "cli.session.effort_whom": "to whom: hub session effort <session> <low|medium|high|xhigh|max|default>",
  "cli.session.forks_gone": "there are no forks any more: for a task — an executor, hub task run <name> \"<task>\" --work normal|risky",

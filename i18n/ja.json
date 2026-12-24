@@ -1605,6 +1605,7 @@
  "cli.service.was_on": "ハブはすでに稼働中です: {url}",
  "cli.session.bad_name": "セッション名 \"{name}\" は無効です: 英字、数字、ハイフンのみ、40文字まで、先頭にハイフンは使えません",
  "cli.session.compact_whom": "対象を指定: hub session compact <session>",
+ "cli.session.cwd_dropped": "移動に伴い、キュー内の実行役は取り消されました（{names}）。再開後に改めて依頼してください",
  "cli.session.cwd_missing": "フォルダ {path} がありません。先に移動してから hub session cwd を実行してください",
  "cli.session.cwd_stopped": "{name} は実行されていません: hub session revive {name} で新しいフォルダで起動します",
  "cli.session.effort_whom": "対象を指定: hub session effort <session> <low|medium|high|xhigh|max|default>",

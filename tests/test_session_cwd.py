@@ -271,6 +271,37 @@ class SessionCwd(unittest.TestCase):
                                       lambda: {"sessions": {"ads": {"state": state}}})
                 self.assertEqual("hub session revive ads" in out.getvalue(), told)
 
+    def test_the_command_names_revive_only_once_the_move_is_recorded(self):
+        # put returns None: the core has not taken the fact yet, a revive now would still name the old folder; 7 in the
+        # refused ones: the folder is the old one
+        for seq, refused in ((None, []), (7, [7])):
+            with self.subTest(seq=seq), contextlib.redirect_stdout(io.StringIO()) as out:
+                workspace.cwd_command("ads", os.path.dirname(__file__), lambda *a: seq, refused,
+                                      lambda: {"sessions": {"ads": {"state": "failed"}}})
+                self.assertEqual(out.getvalue(), "")
+
+    def test_moving_a_crashed_lead_takes_its_queued_executors_off_and_the_command_names_them(self):
+        # nothing is raised into a folder the core has not looked at; the session has no process to be told
+        self.ev("owner.settings", None, parallel=2, channel="core")
+        self.crash()
+        self.st["runs"] = {n: {"by": by, "task": "one", "state": "queued", "ts": 1}
+                           for n, by in (("x1", "ads"), ("x2", "ads"), ("y1", "seo"))}
+
+        def put(kind, name, data):
+            self.assertIsNone(self.ev(kind, name, **data, **self.owner)[1])
+            return self.seq
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            workspace.cwd_command("ads", os.path.dirname(__file__), put, [], lambda: self.st)
+        self.assertEqual(sorted(self.st["runs"]), ["y1"])
+        self.assertIn("(x1, x2)", out.getvalue())
+
+    def test_a_crashed_session_with_its_own_working_copy_is_not_moved(self):
+        self.crash()
+        self.st["sessions"]["ads"]["worktree"] = {"path": "/w/copy", "repo": "/w"}
+        _, why = self.ev("session.cwd_set", "ads", cwd="/new/ads", **self.owner)
+        self.assertIn("its own working copy", why or "")
+        self.assertEqual(self.st["sessions"]["ads"]["cwd"], "/old/ads")
+
 
 if __name__ == "__main__":
     unittest.main()

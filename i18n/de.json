@@ -1621,6 +1621,7 @@
  "cli.service.was_on": "der Hub läuft bereits: {url}",
  "cli.session.bad_name": "Ungültiger Sitzungsname „{name}“: lateinische Buchstaben, Ziffern, Bindestrich, bis zu 40 Zeichen, kein Bindestrich am Anfang",
  "cli.session.compact_whom": "an wen: hub session compact <Sitzung>",
+ "cli.session.cwd_dropped": "ihre wartenden Executors werden mit dem Umzug entfernt ({names}): fordern Sie sie nach der Wiederbelebung erneut an",
  "cli.session.cwd_missing": "kein Ordner {path}: zuerst verschieben, dann hub session cwd",
  "cli.session.cwd_stopped": "{name} läuft nicht: hub session revive {name} startet sie im neuen Ordner",
  "cli.session.effort_whom": "an wen: hub session effort <Sitzung> <low|medium|high|xhigh|max|default>",

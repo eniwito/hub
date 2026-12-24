@@ -1685,6 +1685,7 @@
  "cli.service.was_on": "المركز يعمل أصلًا: {url}",
  "cli.session.bad_name": "اسم الجلسة \"{name}\" غير صالح: أحرف لاتينية وأرقام وواصلة، حتى 40 حرفًا، ولا يبدأ بواصلة",
  "cli.session.compact_whom": "إلى من: hub session compact <session>",
+ "cli.session.cwd_dropped": "أُزيل منفّذوها المنتظرون في الطابور مع النقل ({names}): اطلبهم مجددًا بعد الإحياء",
  "cli.session.cwd_missing": "لا يوجد مجلد {path}: انقله أولًا، ثم hub session cwd",
  "cli.session.cwd_stopped": "الجلسة {name} لا تعمل: الأمر hub session revive {name} يشغّلها في المجلد الجديد",
  "cli.session.effort_whom": "إلى من: hub session effort <session> <low|medium|high|xhigh|max|default>",

@@ -1624,6 +1624,7 @@
  "cli.service.was_on": "le hub tourne déjà : {url}",
  "cli.session.bad_name": "nom de session incorrect « {name} » : lettres latines, chiffres, tiret, 40 caractères maximum, ne commençant pas par un tiret",
  "cli.session.compact_whom": "à qui : hub session compact <session>",
+ "cli.session.cwd_dropped": "ses exécutants en file d'attente sont retirés avec le déplacement ({names}) : redemandez-les après la relance",
  "cli.session.cwd_missing": "aucun dossier {path} : déplacez-le d'abord, puis hub session cwd",
  "cli.session.cwd_stopped": "{name} n'est pas en cours d'exécution : hub session revive {name} la lance dans le nouveau dossier",
  "cli.session.effort_whom": "à qui : hub session effort <session> <low|medium|high|xhigh|max|default>",

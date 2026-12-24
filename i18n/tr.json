@@ -1621,6 +1621,7 @@
  "cli.service.was_on": "hub zaten çalışıyor: {url}",
  "cli.session.bad_name": "geçersiz oturum adı \"{name}\": Latin harfleri, rakamlar, tire, en fazla 40 karakter, tireyle başlamaz",
  "cli.session.compact_whom": "kime: hub session compact <oturum>",
+ "cli.session.cwd_dropped": "sıradaki yürütücüleri taşımayla birlikte kaldırıldı ({names}): yeniden canlandırmadan sonra onları tekrar isteyin",
  "cli.session.cwd_missing": "{path} klasörü yok: önce taşıyın, sonra hub session cwd",
  "cli.session.cwd_stopped": "{name} çalışmıyor: hub session revive {name} onu yeni klasörde başlatır",
  "cli.session.effort_whom": "kime: hub session effort <oturum> <low|medium|high|xhigh|max|default>",

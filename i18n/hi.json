@@ -1621,6 +1621,7 @@
  "cli.service.was_on": "हब पहले से चल रहा है: {url}",
  "cli.session.bad_name": "सत्र का नाम \"{name}\" अमान्य है: लैटिन अक्षर, अंक, हाइफ़न, अधिकतम 40 वर्ण, हाइफ़न से शुरू नहीं होना चाहिए",
  "cli.session.compact_whom": "किसे: hub session compact <सत्र>",
+ "cli.session.cwd_dropped": "स्थानांतरण के साथ इसके कतार में लगे निष्पादक हटा दिए गए ({names}): पुनर्जीवित करने के बाद उन्हें फिर से माँगें",
  "cli.session.cwd_missing": "फ़ोल्डर {path} नहीं है: पहले उसे ले जाएँ, फिर hub session cwd",
  "cli.session.cwd_stopped": "{name} नहीं चल रहा है: hub session revive {name} इसे नए फ़ोल्डर में शुरू करेगा",
  "cli.session.effort_whom": "किसे: hub session effort <सत्र> <low|medium|high|xhigh|max|default>",
