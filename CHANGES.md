@@ -98,6 +98,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   now makes a third less of it. A tab in the background draws nothing until you look at it again (its title, its badge and
   the notifications go on), pictures of the chats you left no longer keep those chats in memory. If the system unloads the
   tab, the page opens at the same message you were reading, also hours later. Reload the page; no setting is needed
+- In Safari and on an iPhone, moving between chats no longer fills the memory. The browser kept a picture of the screen for
+  every dissolve from one chat to another: 24 moves took about 400 MB, now 85. The new chat fades in with an ordinary
+  animation there; other browsers are as before. Reload the page; no setting is needed
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing

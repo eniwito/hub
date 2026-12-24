@@ -2,6 +2,7 @@
 redraw makes is garbage until the browser collects it: a tab of a big hub left open for a day held a gigabyte of it. So a
 redraw makes nothing nobody sees, and what the page keeps does not grow with the hub's size."""
 import base64
+import json
 import os
 import unittest
 
@@ -226,6 +227,30 @@ class PageMemory(PageInChrome):
                   {"eval": "import('/static/js/state.js').then((m) => m.render()), 1"}, {"until": "window.__told === 'idle'"}, {"eval": self.HIDE % "true"})
         self.ev("turn.started", "a", marker=None, prompt_head="x")
         self.assertTrue(self.page({"until": "window.__told === 'busy'", "ms": 5000})[0]["until"])
+
+    def test_safari_takes_no_snapshots_for_the_dissolve_between_chats(self):
+        """WebKit keeps the snapshots of a finished view transition: every move between chats stayed in the page's memory."""
+        count = ("window.__vt = 0; { const f = document.startViewTransition; document.startViewTransition = function (...a) { window.__vt++; return f.apply(this, a); }; }"
+                 " window.__fades = 0; { const f = Element.prototype.animate; Element.prototype.animate = function (...a) { if (this.matches('main')) window.__fades++; return f.apply(this, a); }; }")
+        agent = "Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1' });"
+        self.chat("a", 1)
+        self.chat("b", 1)
+        for init, want in ((count, [2, 0]), (agent + count, [0, 2])):
+            got = self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": init}, {"wait": "a answer 0", "ms": 15000}, {"sleep": 500},
+                            {"eval": "(location.hash = '#/s/b', 1)"}, {"wait": "b answer 0", "ms": 8000}, {"sleep": 400}, {"eval": "(location.hash = '#/s/a', 1)"},
+                            {"wait": "a answer 0", "ms": 8000}, {"sleep": 400}, {"eval": "[window.__vt, window.__fades]"})
+            self.assertEqual(got[-1]["eval"], want)
+        # asked for less motion — neither; moves one right after another leave one fade; a wide window fades from the list's address too
+        still = "{ const m = window.matchMedia; window.matchMedia = (q) => (/reduced-motion/.test(q) ? { matches: true, addEventListener() {} } : m.call(window, q)); }"
+        go = "(async () => { for (const h of %s) { location.hash = h; await new Promise((r) => setTimeout(r, 30)); } window.__left = document.querySelector('main').getAnimations().length; })(), 1"
+        many = json.dumps(["#/s/b", "#/s/a", "#/s/b", "#/s/a"])
+        for init, want in ((agent + count + still, [0, 0, 0]), (agent + count, [0, 4, 1])):
+            got = self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": init}, {"wait": "a answer 0", "ms": 15000}, {"sleep": 500},
+                            {"eval": go % many}, {"until": "window.__left !== undefined", "ms": 8000}, {"eval": "[window.__vt, window.__fades, window.__left]"})
+            self.assertEqual(got[-1]["eval"], want)
+        got = self.page({"go": "about:blank"}, {"size": [1300, 800]}, {"go": f"http://127.0.0.1:{self.port}/#/sessions", "init": agent + count}, {"until": "!!document.querySelector('#list .srow')", "ms": 8000},
+                        {"sleep": 500}, {"eval": "(location.hash = '#/s/a', 1)"}, {"wait": "a answer 0", "ms": 8000}, {"eval": "window.__fades"})
+        self.assertEqual(got[-1]["eval"], 1)
 
 
 def load_tests(loader, standard, pattern):
