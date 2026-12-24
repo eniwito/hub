@@ -6,9 +6,10 @@
 // when the system has taken it, without the window's sessionStorage: there the place is in localStorage.
 import { OWN } from "./dom.js";
 import { on as inApp } from "./appcache.js";
-import { renderLive } from "./state.js";
+import { S, ownerScrolled, renderLive } from "./state.js";
+import { drawnWhile } from "./unseen.js";
 
-const KEY = "hub.scroll", KEEP_MS = 864e5, WAIT_MS = 10000, PAGES = 10, LEAVE = 60;
+const KEY = "hub.scroll", KEEP_MS = 864e5, WAIT_MS = 10000, BEHIND_MS = 120000, PAGES = 10, LEAVE = 60;
 const store = () => (inApp ? localStorage : sessionStorage);
 
 const rowsOf = (f) => [...f.querySelectorAll(`[data-key]${OWN}`)];
@@ -30,10 +31,25 @@ function saved() {
     return v && Date.now() - v.ts < KEEP_MS ? v : null;
   } catch { return null; }
 }
-// {name, gap, key, y, ts}, until — it waits for the feed: the snapshot arrives in parts
-export function savedPlace() {
+// {name, gap, key, y, ts}, until — it waits for the feed: the snapshot arrives in parts; at — since when (a scroll of the
+// reader's after it calls it off). now() — the place the page still waits for
+export function savedPlace(now) {
   const v = saved();
-  return v && { ...v, until: Date.now() + WAIT_MS, pages: 0 };
+  drawnWhile(() => stands(now()) && S.cur?.name === now().name);
+  // a tab opened or left in the background goes on looking for it, slowly (its timers are held back); seen again, it waits anew
+  document.addEventListener("visibilitychange", () => { const p = now(); if (p?.until && !document.hidden) p.until = Date.now() + WAIT_MS; });
+  return v && { ...v, at: 0, until: Date.now() + WAIT_MS, pages: 0 };
+}
+export const stands = (p) => !!p?.until && Date.now() < p.until + (document.hidden ? BEHIND_MS : 0);
+// so much came at once that the feed is put in anew without the rows being read: the same way back as after a reload. p —
+// the place the page is on its way to already
+export const lose = (p, name) => (p?.name === name && stands(p) && !ownerScrolled(p.at) ? p : { name, lost: true });
+// the row is taken by the redraw that puts the new feed in (f — the feed still on the page, null — nobody reads it above its
+// bottom): it waits for a scroll to settle, and the reader's place is where that scroll has led
+export function found(p, f) {
+  if (!p?.lost) return p;
+  const at = f && rowAt(f, true);
+  return at ? { name: p.name, gap: f.scrollHeight - f.scrollTop - f.clientHeight, ...at, live: true, at: Date.now(), until: Date.now() + WAIT_MS, pages: 0 } : null;
 }
 
 const notes = new Map();   // name -> {f, gap, away}: the last reading of that feed, in the order the feeds spoke
