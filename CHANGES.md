@@ -46,6 +46,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   title is taken from a longer prompt. Two such jobs of one session are two rows now: they were joined into one, which
   showed only the first job's check. Takes effect after `hub restart`; reload the page — thanks:
   @visualpharm (PR #250)
+- A long chat pauses less while sessions write in it, also when other programs keep the processor busy: in our measurement
+  1-3 noticeable pauses in 12 seconds, not 13-15. An update checks far fewer styles, updates that come together are drawn
+  once, and the messages of a long chat are prepared in small portions with your clicks and keys going in between. How the
+  page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
@@ -123,10 +127,6 @@ attaches to each session's next message only what it has not seen yet; the page 
 - The page no longer stutters on a hub with hundreds of sessions. Every event of a working fleet, about one a second, used
   to freeze an open tab for some 0.4 s, and a press or a letter typed in that time waited. Now an event takes a fifth of
   that and a tab nobody touches leaves the processor alone most of the time. Nothing looks different. Reload the page
-- A long chat pauses less while sessions write in it, also when other programs keep the processor busy: in our measurement
-  1-3 noticeable pauses in 12 seconds, not 13-15. On top of the fix above, an update checks far fewer styles, updates that
-  come together are drawn once, and the messages of a long chat are prepared in small portions with your clicks and keys
-  going in between. How the page looks is unchanged. Nothing to do: open pages take it with the update
 
 ## 2026-12-22
 - Sessions run on Claude Code 2.1.355: opus and sonnet are the 5.6 models. The model button under the input field and
