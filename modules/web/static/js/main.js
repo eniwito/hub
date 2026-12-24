@@ -1361,7 +1361,7 @@ function cardAt(f, name, stick) {
 const gapOf = {};  // session name -> distance to the bottom at the last scroll (the feed was recreated — restore the same place)
 let shownFeed = null;   // the session whose feed was last on the page (only "empty" redraws happened in between)
 let restore = savedPlace();   // the page loaded anew: a reader higher up returns to the same place, not to the bottom (readingplace.js)
-const rememberScroll = (f, name, gap) => notePlace(f, name, !!away[name], gap);
+const rememberScroll = (f, name, gap) => notePlace(f, name, !!away[name] && !newMark[name]?.hold, gap);   // held at the "New" line by the page: not a place the reader took
 // whether the feed is pinned to the bottom — kept on the node itself: it lives across redraws, and there is a single scroll listener on it
 function follow(f, pinned, name) {
   f.__pinned = pinned;

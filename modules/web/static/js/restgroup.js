@@ -26,7 +26,9 @@ export function restGroup(title, open, fill, redraw) {
     e.preventDefault();
     det.open = !det.open;
     foldedFor = det.open ? null : openFor;
+    const at = det.contains(document.activeElement);
     redraw();
+    if (at && !det.contains(document.activeElement)) det.querySelector(":scope > summary")?.focus({ preventScroll: true });   // the heading is a new node now
   });
   det.addEventListener("toggle", () => {   // opened by something else than a press
     const c = det.querySelector(":scope > summary .chev");

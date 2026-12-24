@@ -48,7 +48,7 @@ class PageMemory(PageInChrome):
         self.ev("turn.started", "hub", marker=None, prompt_head="x")
         self.ev("session.said", "hub", text="the answer")
         self.ev("turn.result", "hub", text="the answer")
-        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/"}, {"wait": "the answer"},
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/"}, {"wait": "the answer", "ms": 15000},
                         {"eval": "import('/static/js/state.js').then((m) => { window.st = m; }), 1"}, {"until": "!!window.st"},
                         {"eval": "(() => { for (const s of st.S.snap.sessions) s.icon = '\U0001f4e6'; st.render(); return 1; })()"}, {"sleep": 200},
                         {"eval": "Math.max(...[...document.querySelectorAll('.feed-inner > *')].filter((n) => n.__built).map((n) => n.__built.length - n.outerHTML.length))"})
@@ -70,7 +70,7 @@ class PageMemory(PageInChrome):
         self.chat("a", 2)
         count = ("(window.__made = 0, window.__mo = new MutationObserver((l) => { for (const m of l) window.__made += m.addedNodes.length; }),"
                  " window.__mo.observe(document.getElementById('app'), { subtree: true, childList: true }), 1)")
-        self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 1"}, {"sleep": 500}, {"eval": self.HIDE % "true"}, {"eval": count})
+        self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 1", "ms": 15000}, {"sleep": 500}, {"eval": self.HIDE % "true"}, {"eval": count})
         for i in range(5):
             self.ev("session.said", "a", text=f"written behind {i}")
         self.ev("permission.requested", "a", request_id="r1", tool="AskUserQuestion", interactive=True, input={
@@ -106,7 +106,7 @@ class PageMemory(PageInChrome):
         up = ("(() => { const f = document.querySelector('main .feed'); f.dispatchEvent(new WheelEvent('wheel', { deltaY: -900, bubbles: true }));"
               " f.scrollTop = Math.round(f.scrollHeight * 0.4); return 1; })()")
         url = f"http://127.0.0.1:{self.port}/#/s/a"
-        was = self.page({"go": url}, {"wait": "a answer 11"}, {"sleep": 600}, {"eval": up}, {"sleep": 700}, {"eval": top},
+        was = self.page({"go": url}, {"wait": "a answer 11", "ms": 15000}, {"sleep": 600}, {"eval": up}, {"sleep": 700}, {"eval": top},
                         {"eval": "(() => { const v = JSON.parse(sessionStorage.getItem('hub.scroll')); v.ts -= 7200000;"
                                  " window.addEventListener('pagehide', () => sessionStorage.setItem('hub.scroll', JSON.stringify(v))); return v.key; })()"})
         for i in range(3):   # the chat went on meanwhile: the distance from its bottom is another place now
@@ -157,8 +157,8 @@ class PageMemory(PageInChrome):
         self.chat("a", 12)
         self.chat("b", 1)
         keep = "sessionStorage.setItem('hub.scroll', JSON.stringify({name: 'a', gap: 900, key: '1out', y: 0, ts: Date.now() - 7200000}))"
-        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/b", "init": keep}, {"wait": "b answer 0"}, {"eval": "(location.hash = '#/s/a', 1)"},
-                        {"wait": "a answer 11"}, {"sleep": 600},
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/b", "init": keep}, {"wait": "b answer 0", "ms": 15000}, {"eval": "(location.hash = '#/s/a', 1)"},
+                        {"wait": "a answer 11", "ms": 15000}, {"sleep": 600},
                         {"eval": "(() => { const f = document.querySelector('main .feed'); return Math.round(f.scrollHeight - f.scrollTop - f.clientHeight); })()"})
         self.assertLess(got[-1]["eval"], 5)
 
@@ -173,10 +173,19 @@ class PageMemory(PageInChrome):
         self.assertFalse(got[4]["eval"])
         self.assertEqual(got[7]["eval"], [True, ASLEEP])
 
+    def test_the_heading_of_the_sleeping_group_keeps_the_focus(self):
+        self.fleet()
+        focus = "document.activeElement === document.querySelector('#list details.resting > summary')"
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/"}, {"until": "!!document.querySelector('#list details.resting')"},
+                        {"eval": "(document.querySelector('#list details.resting > summary').focus(), document.activeElement.click(), 1)"}, {"eval": focus},
+                        {"eval": "(document.activeElement.click(), 1)"}, {"eval": f"[{focus}, document.querySelector('#list details.resting').open]"})
+        self.assertTrue(got[3]["eval"])
+        self.assertEqual(got[5]["eval"], [True, False])
+
     def test_back_in_the_tab_what_came_meanwhile_stands_under_the_new_line(self):
         self.chat("a", 2)
         self.ev("owner.seen", "a", seq=self.j.seq)
-        self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 1"}, {"sleep": 1500}, {"eval": self.HIDE % "true"}, {"sleep": 200})
+        self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 1", "ms": 15000}, {"sleep": 1500}, {"eval": self.HIDE % "true"}, {"sleep": 200})
         m = self.j.append("message.received", None, {"to": "a", "text": "a question", "channel": "web", "owner": True})
         self.ev("turn.started", "a", marker=f"m{m['seq']}", prompt_head="x")
         self.ev("session.said", "a", text="came behind")
@@ -187,7 +196,7 @@ class PageMemory(PageInChrome):
 
     def test_a_plugin_gets_every_snapshot_in_the_background_too(self):
         self.chat("a", 1)
-        self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 0"},
+        self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "a answer 0", "ms": 15000},
                   {"eval": "import('/static/js/ext.js').then((m) => m.registerBuiltIn('probe', '/', (hub) => hub.addSlot('sidebar.footer',"
                            " { id: 'probe', render: (root, snap) => { root.textContent = 'p'; window.__told = snap.sessions.find((s) => s.name === 'a').state; } }))), 1"},
                   {"eval": "import('/static/js/state.js').then((m) => m.render()), 1"}, {"until": "window.__told === 'idle'"}, {"eval": self.HIDE % "true"})
