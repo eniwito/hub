@@ -51,6 +51,13 @@ attaches to each session's next message only what it has not seen yet; the page 
   1.6, `hub schedule list` 0.75 s instead of 1.5 (a state of 64 MB). A command no longer copies the whole state in memory
   to read the last event, and does not spend a third of a second on clearing it away after the answer. Nothing to turn
   on; the core itself takes it up with `hub restart`
+- Letters from other hubs reach the right session on a hub with hundreds of them. The liaison picks the addressee from
+  `hub bus sessions`, and the list had outgrown what Claude Code shows a model at once: it saw the first few names. The
+  list is now a short line per session and always fits, the hub session first; `hub bus sessions <words>` finds the
+  sessions by words of the letter, the best match first. The liaison searches by itself; nothing to turn on
+- Voice control is an experimental feature and is off by default now, while it is being improved: no item in the ☰ menu, no
+  microphone, nothing runs for it. If you use it, turn it on once in Settings → Plugins → "Voice control"; the choice is
+  kept. Needs `hub restart web` and a reload of the page
 - A long chat pauses less while sessions write in it, most of all on a phone and on a busy computer: with a processor as
   slow as a phone's, about 2 noticeable pauses in 12 seconds instead of 8. An update checks far fewer styles, updates that
   come together are drawn once, and the messages of a long chat are prepared in small portions with your clicks and keys

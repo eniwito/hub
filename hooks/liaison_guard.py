@@ -19,7 +19,7 @@ WHY = ("The liaison may run only hub bus, hub chats and hub gist commands — on
        "$, \\, * ? [ ~ or backticks outside single quotes (the text goes in single quotes): hub bus "
        "send/pass/done/note/decline, hub bus contact ls, hub chats pass/send/done, hub decided --card qN (its form a "
        "deputy answered), hub question withdraw qN ['why'] (its own stale card); who leads a topic or what a session "
-       "does — hub bus sessions (hub show is closed). Files, code, the network and executors are closed.")
+       "does — hub bus sessions <words> (hub show is closed). Files, code, the network and executors are closed.")
 
 
 def plain_hub(command, commands=COMMANDS):

@@ -1,6 +1,6 @@
 // Voice control of the page (spec d4041261): the person speaks, the hub opens, searches, scrolls and puts words into a
-// field, and a strip over the page shows every moment who is in control. On by default where the build has the ears
-// (GET /api/dive); the microphone is turned on only by the person's press.
+// field, and a strip over the page shows every moment who is in control. Experimental: off until turned on in
+// Settings → Plugins (default_off), and only in a build that has the ears (GET /api/dive); the microphone is turned on only by the person's press.
 //
 // What was heard goes: the first sound → everything freezes (and a send is cancelled); the live words → "stop"; the finished
 // phrase → the page's own phrases, then the parts attached (remarks with pictures), then the small model: it looks at the page
