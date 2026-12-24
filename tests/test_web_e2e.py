@@ -2368,7 +2368,9 @@ class PageInChrome(test_web.WebTest):
                     self.assertTrue(got[8]["eval"], f"{look} {width}: the button left its row's line")
                     self.assertTrue(got[10]["until"], got)
                     self.assertEqual(json.loads(got[11]["eval"]), [["/api/fyi/send", {"session": name}]])
-                    asked = [e for e in self.spooled() if e["type"] == "message.fyi_now"]
+                    # the button is off at the press, before its request goes: the event is waited for
+                    sent = self.spooled_until(lambda ev: any(e["type"] == "message.fyi_now" for e in ev))
+                    asked = [e for e in sent if e["type"] == "message.fyi_now"]
                     self.assertEqual([(e["entity"], e["data"]["channel"], e["data"]["owner"]) for e in asked],
                                      [(name, "web", True)])
         # handed in or stopped (the snapshot: asleep with the retired mark): the core does not wake it for this — no button
