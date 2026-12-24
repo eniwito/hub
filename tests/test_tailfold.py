@@ -11,6 +11,7 @@ from unittest import mock
 
 import platforms
 from core import journal, reducer, routes
+from modules.files.server import Files
 
 OWN = {"channel": "cli", "owner": True}
 
@@ -37,7 +38,10 @@ class TailFold(unittest.TestCase):
         return self.j.append("message.received", None, {"to": to, "text": text, "sender": "tiles", "channel": "cli"})
 
     def load(self, feeds=None):
-        """load_state, how many times it copied the whole state and how many times it read the state file."""
+        return self.counted(lambda: journal.load_state(self.dir, feeds=feeds))
+
+    def counted(self, read_it):
+        """What it gives, how many times it copied the whole state and how many times it read the state file."""
         copies, reads = [0], [0]
         copy_state, read_state_file = reducer.copy_state, journal.read_state_file
 
@@ -49,7 +53,7 @@ class TailFold(unittest.TestCase):
             reads[0] += 1
             return read_state_file(state_dir)
         with mock.patch.object(reducer, "copy_state", counted), mock.patch.object(journal, "read_state_file", read):
-            state = journal.load_state(self.dir, feeds=feeds)
+            state = read_it()
         return state, copies[0], reads[0]
 
     def before(self):
@@ -153,6 +157,36 @@ class TailFold(unittest.TestCase):
         self.assertEqual(reads[0], 2)
         self.assertTrue(want[routes.KEY]["rows"])
         self.assertEqual(got, want)
+
+    def test_the_state_at_a_place_of_the_journal(self):
+        first = self.message("tiles", "again")["seq"]
+        bad = self.message("maps", "bad")["seq"]
+        last = self.message("maps", "after")["seq"]
+        with open(self.path, "ab") as f:
+            f.write(b'{"seq":')   # hubd is writing the next line
+        with self.failing(reducer.Rejected("no")):
+            for seq, copies, reads in ((first, 0, 1), (bad, 2, 2), (last, 0, 1), (None, 0, 1)):
+                with self.subTest(seq=seq):
+                    events = [e for e in journal.read(self.path) if e["seq"] <= (seq or last)]
+                    want = by_copy(reducer.empty(), events)
+                    self.assertEqual(self.counted(lambda: journal.state_at(self.dir, seq)), (want, copies, reads))
+                    snap = journal.read_state_file(self.dir)   # read by the caller: again only for the refused one
+                    self.assertEqual(self.counted(lambda: journal.state_at(self.dir, seq, snap)), (want, copies, reads - 1))
+            self.assertIsNone(journal.state_at(self.dir, last + 1))
+            self.assertIs(journal.state_at(self.dir, 1), journal.AHEAD)
+
+    def test_the_files_page_reads_on_with_one_copy(self):
+        files = Files(state_dir=self.dir)
+        files.state()
+        for text, copies in (("again", 1), ("bad", 4), ("after", 1)):
+            before = files._state
+            kept = json.dumps(before)
+            ev = self.message("maps", text)
+            with self.subTest(text=text), self.failing(reducer.Rejected("no")):
+                got, n, _ = self.counted(files.state)
+                self.assertEqual(got, by_copy(json.loads(kept), [ev]))
+            self.assertEqual(n, copies)
+            self.assertEqual(json.dumps(before), kept)   # another request may be reading it
 
     def test_the_state_file_is_read_as_utf8(self):
         name = "".join(map(chr, (0x3B1, 0x3B2, 0x2028, 0x1F5FA)))
