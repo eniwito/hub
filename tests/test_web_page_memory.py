@@ -220,6 +220,28 @@ class PageMemory(PageInChrome):
         self.assertNotEqual(got[-3]["eval"][0], was[0])
         self.assertEqual(got[-1]["eval"][0], got[-3]["eval"][0], "the reader was pulled back to the place before the jump")
 
+    def test_a_step_of_the_search_calls_off_the_way_back(self):
+        # the place is in the past, a page of which is slow to come: the reader finds something meanwhile and stays there
+        keys = self.long_chat(520)
+        hold = ("{ sessionStorage.setItem('hub.scroll', JSON.stringify({gap: 90000, key: '%s', y: -5, name: 'a', ts: Date.now() - 7200000}));"
+                " const f = window.fetch; window.fetch = async (u, ...a) => { if (String(u).includes('/api/history?')) { window.__asked = true;"
+                " while (!window.__go) await new Promise((r) => setTimeout(r, 50)); } return f(u, ...a); }; }" % keys[-300])
+        self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "word 519", "ms": 40000})   # a cold page may take longer than the place waits
+        for word in ("word 519", "word 51", "word 45"):   # typed, it is in the window already; so is the one a step goes to; one to scroll to
+            with self.subTest(word):
+                seen = ("(() => { const m = document.querySelector('main .feed mark.fs-cur'), f = document.querySelector('main .feed').getBoundingClientRect();"
+                        " if (!m) return false; const r = m.getBoundingClientRect(); return r.top >= f.top && r.bottom <= f.bottom; })()")
+                got = self.page({"go": "about:blank"}, {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": hold}, {"until": "!!window.__asked", "ms": 20000},
+                                {"eval": "(import('/static/js/feedsearch.js').then((m) => { m.open('a');"
+                                         " const i = document.querySelector('.fsearch input'); i.value = '%s'; i.dispatchEvent(new Event('input', { bubbles: true })); }), 1)" % word},
+                                {"until": seen, "ms": 8000},
+                                {"eval": "(%s && document.querySelector('.fsearch input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })), 1)" % ("false" if word == "word 519" else "true")},
+                                {"sleep": 500}, {"until": seen}, {"eval": "(window.__go = true, 1)"},
+                                {"until": f"!!document.querySelector('main .feed [data-key=\"{keys[-300]}\"]')", "ms": 6000}, {"sleep": 700}, {"eval": seen})
+                self.assertTrue(got[2]["until"], "the page does not look for its place")
+                self.assertTrue(got[7]["until"], "the search has not come to its find")
+                self.assertTrue(got[-1]["eval"], "the reader was taken away from the find")
+
     def test_the_place_wins_over_the_line_of_the_new(self):
         self.chat("a", 12)
         self.ev("owner.seen", "a", seq=self.j.seq)
@@ -495,6 +517,19 @@ class PageMemory(PageInChrome):
         got = self.page({"until": "[...document.querySelectorAll('.feed .md a')].some((a) => a.textContent.includes('plan.md'))", "ms": 4000},
                         {"eval": "document.querySelector('.feed .md').outerHTML.slice(0, 900)"})
         self.assertTrue(got[0]["until"], got[1]["eval"])
+
+    def test_a_picture_that_is_still_not_there_leaves_no_broken_preview(self):
+        # the chat is opened again after more than a minute: the row is drawn before the answer, which says the same as before
+        self.chat("a", 1)
+        self.chat("b", 1)
+        self.ev("session.said", "a", text="it was in `/home/x/maps/gone.png`")
+        path = "(() => { const n = [...document.querySelectorAll('main .feed .md')].find((x) => x.textContent.includes('it was in')); return %s; })()"
+        text = {"until": path % "!!n && n.textContent.includes('gone.png') && !n.querySelector('.thumbs, .path-wait')", "ms": 6000}
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": self.CLOCK}, {"wait": "it was in", "ms": 15000}, text,
+                        {"eval": "(location.hash = '#/s/b', 1)"}, {"wait": "b answer 0", "ms": 8000}, {"eval": "(window.__shift = 61000, location.hash = '#/s/a', 1)"},
+                        {"wait": "it was in", "ms": 8000}, text, {"eval": path % "n?.outerHTML.slice(0, 600)"})
+        self.assertTrue(got[2]["until"], "the path is not plain text at first")
+        self.assertTrue(got[7]["until"], got[8]["eval"])
 
     def test_a_diagram_whose_library_did_not_load_is_drawn_later(self):
         lost = ("{ const d = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src'); Object.defineProperty(HTMLScriptElement.prototype, 'src',"

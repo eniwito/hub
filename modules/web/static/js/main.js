@@ -679,7 +679,9 @@ setupSearch({
   show: (name, it) => showRow(name, it),
   excerpt: showExcerpt, back: leaveExcerpt,
   inExcerpt: (name) => excerpt?.name === name,
-  moved: (name) => release(name),   // the feed is scrolled to the find — do not hold the "Last read" line
+  // the feed is at the find: the "Last read" line does not hold it, nor does the way back to a former place take it away (a
+  // place that is not taken yet, lost, is taken by the next redraw — where the find is)
+  moved: (name) => { release(name); if (!restore?.lost) restore = null; },
 });
 
 // "New" (as in messengers): a session with unread is opened at the border of the read — above the mark the last
