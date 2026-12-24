@@ -19,7 +19,7 @@ import time
 import uuid
 
 import platforms
-from core import admit, appwatch, askexpired, board, budget, busd, busstate, catalog, codexslot, configwatch, coretext, corewrite, cutout, delegations, engines, executors, forms, i18n, journal, limitresume, lock, mcplogin, \
+from core import admit, appwatch, askexpired, board, budget, busd, busgate, busstate, catalog, codexslot, configwatch, coretext, corewrite, cutout, delegations, engines, executors, forms, i18n, journal, limitresume, lock, mcplogin, \
     mcpwatch, minihub, modrun, modstate, modules, news, oldlayout, owner, parking, profcap, profiles, providers, redact, reducer, repocard, restart, specmode, spool, \
     statemark, system, taskrec, workspace, zones
 from core import archivepass, fyifree, keptcopies, keptfiles, machines, ownclaude, questions, routes, runjobs, sessionrows
@@ -2336,7 +2336,7 @@ class Hub:
         another hub held for its files goes to its reader once (core/busfilesfold.file_fact)."""
         rel = self.app_release()
         return {"pid": os.getpid(), "i18n": 1, "lead_tools": 2, "owner_layout": 1, "bus_verbatim": 1, "tools_self": 1, "task_about": 2, "ran_told": 1, "spoken": 1, "bus_files_once": 1,
-                "host": getattr(self.host, "kind", "stream"), "tool_suggest": int((getattr(self, "config", None) or {}).get("tool_suggest") is not False),
+                "host": getattr(self.host, "kind", "stream"), "tool_suggest": int((getattr(self, "config", None) or {}).get("tool_suggest") is not False), **busgate.started(getattr(self, "config", None)),   # bus_gate: hub.json bus.gate
                 **({"release": rel[0]} if rel else {}), **({"release_base": rel[1]} if rel and rel[1] != rel[0] else {})}
 
     def app_release(self):

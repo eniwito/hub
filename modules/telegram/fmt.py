@@ -157,9 +157,37 @@ def gist_split(md):
     return lines[k], rest
 
 
+class AsWritten(str):
+    """A text (or its HTML) that is shown as it is written: no Markdown is read in it and the bot puts no links into it."""
+
+    def __add__(self, more):
+        return AsWritten(str(self) + more)
+
+
+def as_written(text):
+    """The HTML of such a text."""
+    return AsWritten(html.escape(_blanks_cut(text), quote=False))
+
+
+def _blanks_cut(text):
+    """Only blanks are cut short, a screen of them would push its end out of sight: any line break is a plain one, empty
+    lines in a row are one, a long run of spaces is a space (the page: markdown.js asWritten)."""
+    text = re.sub(r"\r\n?|[\v\f\x85\u2028\u2029]", "\n", text.replace("\x00", ""))
+    return re.sub(r"\n(?:[^\S\n]*\n){2,}", "\n\n", re.sub(r"[^\S\n]{9,}", " ", text))
+
+
+def _parts_as_written(text):
+    """The parts of a long one; none of blanks alone: Telegram refuses it, and the buttons under it with it."""
+    cut = (text[i:i + LIMIT] for i in range(0, len(text), LIMIT))
+    return [as_written(p) for p in cut if p.strip()] or [AsWritten()]
+
+
 def to_messages(md, head="", fold=False):
     """Ready HTML messages. head — a heading line (already HTML) at the start of the first. fold — a long text is folded: the gist only
     in the first message, the rest in each one — entirely in its own blockquote."""
+    if isinstance(md, AsWritten):
+        parts = _parts_as_written(_blanks_cut(md).strip())
+        return [AsWritten(head + "\n" + parts[0] if head else parts[0]), *parts[1:]]
     split = gist_split(md) if fold else None
     top = split and (head + "\n" if head else "") + render_text(split[0])
     room = LIMIT - len(FOLDED.format(""))

@@ -328,6 +328,19 @@ Reasoning effort is `"effort"` in `hub.json` (`low`, `medium` by default, `high`
 `hub session effort <session> high`. The model is `"model"` in `hub.json`, for one session `hub session model <session>
 opus|sonnet|haiku` or a full model id.
 
+By default the liaison decides itself when a text to another hub needs your word. With `"bus": {"gate": "owner"}` in
+`hub.json` (then `hub restart`) the core decides; without the key or with `false` the gate is off, any other value turns it
+on. A text of the liaison or a session goes to another hub only when you
+pressed «Send» on the liaison's form and your client showed you the whole text in that option's description, as it is
+written, with no Markdown (one press, one message); when the text is, whole and alone, what you typed yourself, in the chat
+or in the card's own field (`hub bus send … --owner-words mN`; one message of yours sends it once); when a deputy who decides everything in their area answered «Send» through their hub
+while you are away with the deputies; or when it is one of the acknowledgements you listed in `"bus": {"gate_ack": [...]}`.
+Your word is for one hub: the form starts with «To: <contact>.», and so does your own message, unless it is the text alone,
+in answer to the liaison's question that starts so; otherwise (other words around the text, «Tell Marina: …», or the text
+alone typed to a session) the liaison asks you by a form. A contact you removed and another one you added under its name
+are two hubs: your word for the first does not hold for the second. A file goes only if the form named it when you were asked. The
+gate does not hold your own "Tell the hub", a card to your deputy, or words to the hub's own owners in remote mode.
+
 On Windows, schedule command jobs (`hub schedule add --command`) and the pre-checks of session jobs run in cmd.exe. With
 `"schedule": {"shell": "bash"}` in `hub.json` they run in Git Bash (the one `CLAUDE_CODE_GIT_BASH_PATH` names, or
 `bash.exe` in the `bin` folder next to `git`), with `hub` in `PATH`: write them as in Bash, with pipes, `$(...)` and single quotes. If
