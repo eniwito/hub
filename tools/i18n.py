@@ -52,7 +52,7 @@ DYNAMIC |= {f"web.dive.say_go_{k}" for k in ("back", "close", "home", "list", "d
 DYNAMIC |= {f"web.dive.{k}" for k in ("clarify", "nobody", "field_busy", "press_only", "again", "nothing_to_send", "sent", "send_not_line",
                                       "send_unknown_line", "to_schedule", "to_settings", "to_sessions")}   # main.js tell(), intents.js
 DYNAMIC |= {f"web.dive.why_{w}" for w in ("no_ears", "no_codex", "no_login", "no_wall", "limit", "failed", "network", "mic_denied", "mic_none", "https", "browser",
-                                          "other_tab", "quiet", "old")}
+                                          "other_tab", "quiet", "old", "disabled")}
 DYNAMIC |= {f"web.dive.{k}" for k in ("do_again", "do_here", "do_to_connect", "fix_browser", "fix_mic_denied", "fix_mic_none", "which_more")}   # why.js, words.js
 DYNAMIC |= {f"web.dive.shot_{k}" for k in ("asking", "asking_more", "chosen", "failed", "how", "lost", "none", "noted", "off", "on", "pick", "refused",
                                  "reloaded", "say", "sending", "started", "system", "system_more", "taken", "without")}   # remarks with pictures (shots.js)

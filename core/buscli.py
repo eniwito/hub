@@ -38,6 +38,7 @@ the liaison:
   hub bus decline <bN|mN> [--why "…"]
   hub bus done bN [--why "…"]            read, nothing to do («thank you», «got it»): closed, nothing goes out
   hub bus note <contact> "…" [--on bN]
+  hub bus sessions [<word>…]             whom a message may be passed to: all, or those with any of the words
   hub bus rule [ls [<contact>]] | add <contact|*> "<rule>" | rm <rN>   rules about hubs (the liaison's memory)
 """
 import base64
@@ -50,8 +51,8 @@ import sys
 import time
 
 import platforms
-from core import bus, busd, busfilesfold, busflow, busrelay, busstate, bussecretcli, catalog, coretext, i18n, journal, \
-    langdata, liaison
+from core import bus, busd, busfilesfold, busflow, busrelay, bussecretcli, bussessions, busstate, catalog, coretext, i18n, \
+    journal, langdata, liaison
 
 WAIT = 20   # seconds for the core's decision (keys are made, the card is checked)
 
@@ -480,13 +481,11 @@ class Cli:
             raise SystemExit(_usage())
         return self.decided("bus.note", {"contact": args[0], "text": " ".join(args[1:]), **({"on": on} if on else {})}, ())
 
-    def sessions(self):
-        """hub bus sessions: the live sessions of this hub the liaison may pass a message to — the name and what the
-        session does (not the liaison itself)."""
+    def sessions(self, words):
+        """hub bus sessions [<word>…]: the live sessions the liaison may pass a message to (core/bussessions.py)."""
         if self.outsider or self.me and not self.is_liaison():
             raise SystemExit(i18n.t("cli.bus.not_liaison", what="hub bus sessions"))
-        rows = busstate.liaison_sessions(self.current())
-        print("\n".join(f"{n} — {about or '-'}" for n, about in sorted(rows.items())) if rows else i18n.t("cli.bus.sessions_none"))
+        print(bussessions.text(self.current(), words))
         return 0
 
     def rule(self, args):
@@ -1181,8 +1180,8 @@ def main(argv, put, current, state_dir, me=None, outsider=None, rejected=None, n
             return liaison_cmds[cmd](rest)
         if cmd == "rule":
             return cli.rule(rest)
-        if cmd == "sessions" and not rest:
-            return cli.sessions()
+        if cmd == "sessions":
+            return cli.sessions(rest)
         if cmd == "request":
             return cli.request(rest)
         if cmd == "contacts" and rest[:1] in (["link"], ["unlink"]):
