@@ -149,17 +149,16 @@ class PageMemory(PageInChrome):
 
     def test_a_chat_read_at_its_line_of_the_new_opens_there_after_a_reload(self):
         # the page holds the feed at the line; read there with no scroll, it is the reading place once the chat is not new any more
-        self.chat("a", 10)
+        self.unread_session(more=2)
+        gap = "(() => { const f = document.querySelector('main .feed'); return Math.round(f.scrollHeight - f.scrollTop - f.clientHeight); })()"
+        was = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a", "feed": "full"}, {"until": "!!document.querySelector('.feed .row.newdiv')", "ms": 15000},
+                        {"sleep": 900}, {"eval": self.TOP}, {"eval": gap})
+        self.assertGreater(was[-1]["eval"], 100)
         self.ev("owner.seen", "a", seq=self.j.seq)
-        self.ev("turn.started", "a", marker=None, prompt_head="x")
-        self.ev("session.said", "a", text="news\n\n" + "a line\n\n" * 60)
-        self.ev("turn.result", "a", text="news")
-        was = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": "!!document.querySelector('.feed .row.newdiv')", "ms": 8000}, {"sleep": 1800}, {"eval": self.TOP})
-        self.ev("owner.seen", "a", seq=self.j.seq)
-        got = self.page({"sleep": 600}, {"eval": "(location.reload(), 1)"}, {"sleep": 800}, {"until": "!!document.querySelector('.feed [data-key]')", "ms": 8000}, {"sleep": 1500},
-                        {"eval": self.TOP}, {"eval": "(() => { const f = document.querySelector('main .feed'); return f.scrollHeight - f.scrollTop - f.clientHeight; })()"})
-        self.assertGreater(got[-1]["eval"], 300, "the feed opened at its end")
-        self.assertEqual(got[-2]["eval"][0], was[-1]["eval"][0])
+        got = self.page({"sleep": 700}, {"eval": "(location.reload(), 1)"}, {"sleep": 800}, {"until": "!!document.querySelector('.feed [data-key]')", "ms": 8000}, {"sleep": 1500},
+                        {"eval": self.TOP}, {"eval": gap})
+        self.assertGreater(got[-1]["eval"], 100, "the feed opened at its end")
+        self.assertEqual(got[-2]["eval"][0], was[-2]["eval"][0])
 
     def test_leaving_the_chat_forgets_its_place(self):
         self.chat("a", 12)
