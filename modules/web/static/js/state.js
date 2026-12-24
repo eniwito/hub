@@ -1,5 +1,6 @@
 // Shared page state and re-rendering. All modules read and change it here, not in their own copies.
 import { t } from "./i18n.js";
+import { unseen } from "./unseen.js";
 export const S = {
   snap: null,          // core snapshot from /api/stream
   checkFailed: "",  // the last hub check failed (setup.js): the key of its note on ☰, its card in "About the hub"
@@ -283,7 +284,7 @@ document.addEventListener("pointerup", released, true);
 document.addEventListener("pointercancel", released, true);
 addEventListener("blur", released);
 export function renderLive() {
-  if (!S.snap) return;
+  if (!S.snap || unseen(renderLive)) return;
   if (pressing()) {
     pressHeld = true;
     clearTimeout(pressTimer);

@@ -1,10 +1,11 @@
 // The session list on the left: working ones on top, sleeping and failed ones in a collapsed group; search with ⌘K.
+import { restGroup } from "./restgroup.js";
 import { $, el, icon, elapsed, ago, avatarNode, dayTime, lookSig, placeNodes, chevron } from "./dom.js";
 import { S, isRunner, resting, crewOf, crewNote, hubLabel, sessionLabel, sessionName, sessionOf } from "./state.js";
 import { askRemove, confirmDlg, go } from "./dialogs.js";
 import { account, post } from "./api.js";
 import { listReady } from "./skeleton.js";
-import { bare, isolate, locale, t, CLOSED } from "./i18n.js";
+import { bare, isolate, locale, t } from "./i18n.js";
 import { navList } from "./navlist.js";
 import { modelTitle } from "./modelpicker.js";
 import { hubsDue, hubsGroup } from "./hubs.js";
@@ -13,6 +14,7 @@ import { clearSessionQuery, ordered, searchHeld, sessionQuery, slotNodes, subgro
 import { claim, mergeInto, placeOf, putBack, stand } from "./reconcile.js";
 import { starCard } from "./starcard.js";
 import { onWaits, waitsShown } from "./tabs.js";
+import { skipped } from "./unseen.js";
 import { isOpen, setOpen, foldDefault } from "./fold.js";
 import { matcher, setKeyboards } from "./names.js";
 import { layout, explicitGroup, hasGroup, addGroup, resetLayout, renaming, renameField, keepingEditor, startRenaming,
@@ -765,6 +767,7 @@ function sessionRow(s, forks = [], under = null, queued = []) {
 // by the tab that streams (tabs.js), so the title stays live in every tab
 let tabWaits = null;   // null: the first snapshot syncs the app badge even at 0 (a reload keeps the OS badge)
 onWaits(() => tabSignal());
+skipped(() => tabSignal());   // a tab in the background: its list is not drawn, its title and notifications go on
 function tabSignal() {
   if (!S.snap) return;
   const items = waitingItems(), n = waitsShown(items.length), name = hubLabel();
@@ -956,26 +959,20 @@ function buildList() {
     nodes.push(group(g, rank(arrange(g.id, rows, lay)), forks, total[g.id] || 0));
   }
   if (rested.length && !smart()) {
-    const det = el("details", "resting");
-    det.open = wasOpen;
-    // the same look as group headings (all collapsible headers are the same size)
-    const sum = el("summary", "sgroup-h");
-    sum.append(chevron(wasOpen), el("span", "gt", t("web.sidebar.group_resting")), countBadge(rested.length));
-    det.addEventListener("toggle", () => { const c = det.querySelector(":scope > summary .chev"); c.textContent = det.open ? "▾" : CLOSED; if (det.open) c.dataset.down = "1"; else delete c.dataset.down; });   // not sum: the heading may have been replaced in place (reconcile.js)
-    det.append(sum);
-    // sleeping rows aren't draggable, but they have a row menu; their executors are under them, as in groups (a
-    // sleeping hub executor brings its own here), and "Remove all" also takes the sleeping ones among them (first) —
-    // otherwise they would surface as rows after the parent is removed
-    const ul2 = el("ul");
-    rowsInto(ul2, rank(rested), forks, "m");
-    // the names are in the markup and read at the press: the button stays the same node across snapshots (reconcile.js)
-    const all2 = el("button", "btn quiet danger rest-all");
-    all2.type = "button";
-    all2.dataset.names = JSON.stringify(restKids.filter(resting).concat(rested).map((s) => s.name));
-    all2.append(icon("close"), document.createTextNode(t("web.sidebar.remove_all")));
-    all2.addEventListener("click", () => askRemove(JSON.parse(all2.dataset.names)));
-    det.append(ul2, all2);
-    nodes.push(det);
+    nodes.push(restGroup([el("span", "gt", t("web.sidebar.group_resting")), countBadge(rested.length)], wasOpen, () => {
+      // sleeping rows aren't draggable, but they have a row menu; their executors are under them, as in groups (a
+      // sleeping hub executor brings its own here), and "Remove all" also takes the sleeping ones among them (first) —
+      // otherwise they would surface as rows after the parent is removed
+      const ul2 = el("ul");
+      rowsInto(ul2, rank(rested), forks, "m");
+      // the names are in the markup and read at the press: the button stays the same node across snapshots (reconcile.js)
+      const all2 = el("button", "btn quiet danger rest-all");
+      all2.type = "button";
+      all2.dataset.names = JSON.stringify(restKids.filter(resting).concat(rested).map((s) => s.name));
+      all2.append(icon("close"), document.createTextNode(t("web.sidebar.remove_all")));
+      all2.addEventListener("click", () => askRemove(JSON.parse(all2.dataset.names)));
+      return [ul2, all2];
+    }, renderList));
   }
   // the linked hubs (the hub bus): once there is one (hubs.js); folds like a group, the choice is remembered (fold.js)
   const hubs = q ? null : hubsGroup(isOpen("a:hubs"), (open) => { setOpen("a:hubs", open); renderList(); },

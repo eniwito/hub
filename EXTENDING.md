@@ -1148,7 +1148,8 @@ export default function register(hub) {
 }
 ```
 
-`render` is called on every core snapshot with the same `root`, so the element's state is not lost.
+`render` is called on every core snapshot with the same `root`, so the element's state is not lost. A tab in the
+background is not drawn: `render` comes once, with the newest snapshot, when the tab is seen again.
 
 **View controls in the page toolbar (1.31).** When `hub.capabilities.viewToolbar === 1`, a view may provide
 `toolbar(root, snap)`. The host mounts this root in the shared topbar only while the view is open. The root

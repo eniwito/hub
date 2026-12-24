@@ -581,7 +581,12 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
   }
   const HANDS = ["pointerdown", "wheel", "touchmove", "keydown"];
   // only while it can be seen: another tab, a minimised window — nothing is heard, back here it goes on
-  const seen = () => mic.hear(document.visibilityState === "visible" || attached.some((p) => p.seen?.()));
+  // (the page is drawn though its tab is behind while the little window over the other programs shows it: unseen.js)
+  const seen = () => {
+    const away = attached.some((p) => p.seen?.());
+    document.documentElement.toggleAttribute("data-hub-watched", away);
+    mic.hear(document.visibilityState === "visible" || away);
+  };
   function awake() { clearTimeout(idle); idle = setTimeout(() => turn(false, "quiet"), IDLE); }
 
   const leave = () => turn(false);   // the tab closes or loads anew: the microphone and the conversation go with it
@@ -600,6 +605,7 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     removeEventListener("keydown", esc, true);
     for (const k of HANDS) removeEventListener(k, hand, { capture: true });
     document.removeEventListener("visibilitychange", seen);
+    document.documentElement.removeAttribute("data-hub-watched");
     cloud.off();
   }
   function shut() { clearTimeout(leaving); if (on) turn(false); else cloud.off(); }
