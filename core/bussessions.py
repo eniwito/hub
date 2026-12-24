@@ -5,7 +5,9 @@ into what Claude Code gives a model at once: a longer output of a command goes t
 liaison reads no files, so it chose from the first few names. With words — the sessions that have any of them in the name
 or in what the session does, the best match first, the lines in full, and the hub session."""
 import math
+import os
 import re
+import unicodedata
 
 from core import busstate, i18n
 
@@ -16,19 +18,18 @@ NAMES = 40       # the narrowest line tried before lines are left out
 
 
 def rows(st):
-    """[(name, what it does, in full and in one line, is it the hub session)], the hub session first."""
+    """[(name, what it does, in full and on one line, is it the hub session)], the hub session first."""
     out = []
     for name in busstate.liaison_sessions(st):   # who may be chosen is decided there
         sess = st["sessions"][name]
-        hub = sess.get("kind") == "hub"
-        about = " ".join((sess.get("about") or "").split())
-        out.append((name, " · ".join(filter(None, ("hub session" if hub else "", about))) or "-", hub))
+        out.append((name, " ".join((sess.get("about") or "").split()), sess.get("kind") == "hub"))
     return sorted(out, key=lambda r: (not r[2], r[0]))
 
 
-def _line(name, about, width):
+def _line(row, width):
     """A line cut to width; the name is never cut."""
-    line = f"{name} — {about}"
+    name, about, hub = row
+    line = f"{name} — " + (" · ".join(filter(None, ("hub session" if hub else "", about))) or "-")
     if width is None or len(line) <= width:
         return line
     return line[:width - 1].rstrip() + "…" if width > len(name) + 5 else name   # no room for a word: no «…» on the name
@@ -42,7 +43,7 @@ def fitted(found, widths):
     """The lines at the first of the widths at which all of them fit into LIMIT; at none — as many as fit, and how many
     more there are."""
     for width in widths:
-        lines = [_line(name, about, width) for name, about, _ in found]
+        lines = [_line(row, width) for row in found]
         if sum(map(_size, lines)) <= LIMIT:
             return "\n".join(lines)
     size, kept = 0, []
@@ -55,37 +56,57 @@ def fitted(found, widths):
 
 
 def _tokens(text):
-    return re.findall(r"[^\W_]+", text.lower())
+    """The words of a text. A vowel sign of an Indic script is part of its word, though not a letter to `re`."""
+    text = unicodedata.normalize("NFC", text.lower())
+    return re.sub(r"[\W_]", lambda m: m[0] if unicodedata.category(m[0])[0] == "M" else " ", text).split()
+
+
+def _dense(word):
+    return word >= "\u2e80"   # Chinese, Japanese, Korean: no spaces between words, or the endings are glued on
+
+
+def _sought(typed):
+    """The words to look for, each once. A run of a dense script — by its pairs of letters: a whole phrase of a letter
+    stands in no other text as it is."""
+    words = []
+    for word in _tokens(typed):
+        words += [word[i:i + 2] for i in range(len(word) - 1)] if _dense(word) and len(word) > 2 else [word]
+    return list(dict.fromkeys(words))
+
+
+def _same_word(a, b):
+    """The same word with other endings: «invoicing» and «invoices», but not «contact» and «contract»."""
+    common = len(os.path.commonprefix((a, b)))
+    return common >= 4 and common >= 0.7 * min(len(a), len(b)) and abs(len(a) - len(b)) <= 5
 
 
 def _strength(word, tokens):
     """How well a word is found among those of a text: whole or as a beginning — 1, with another ending — less, in the
-    middle of a word — the least. A short word only whole and light («a», «of» are everywhere); in a script without
-    spaces — anywhere."""
-    if word >= "\u2e80":   # Chinese, Japanese, Korean
+    middle of a word — the least. A short word only whole and light («a», «of» are everywhere), and one of four or five
+    letters lighter than a long one («with», «from»): the matter of a letter is in its long words."""
+    if _dense(word):
         return 1.0 if any(word in t for t in tokens) else 0.0
     if len(word) < 4:
         return 0.25 if word in tokens else 0.0
+    weight = min(1.0, (len(word) - 1) / 6)
     if any(t.startswith(word) for t in tokens):
-        return 1.0
-    stem = word if len(word) == 4 else word[:-1] if len(word) == 5 else word[:-2]
-    if any(t.startswith(stem) for t in tokens):
-        return 0.6
-    return 0.3 if any(word in t for t in tokens) else 0.0
+        return weight
+    if any(_same_word(word, t) for t in tokens):
+        return 0.6 * weight
+    return 0.3 * weight if any(word in t for t in tokens) else 0.0
 
 
 def search(found, words):
-    """The rows with any of the words, the best first: a session named exactly so, then by the words found — a rare one
-    weighs more than one half of the sessions have, one in the name more than the same in the text."""
-    typed = " ".join(words).lower()
-    words = list(dict.fromkeys(_tokens(typed)))
+    """The rows with any of the words, the best first: by the words found — a rare one weighs more than one half of the
+    sessions have, one in the name more than the same in the text. A name typed alone — that session first."""
+    typed = " ".join(words).lower().strip()
     score = [0.0] * len(found)
     texts = [(_tokens(name), _tokens(about)) for name, about, _ in found]
-    for word in words:
+    for word in _sought(typed):
         hits = [2 * _strength(word, name) + _strength(word, about) for name, about in texts]
         rarity = math.log(1 + len(found) / max(1, sum(map(bool, hits))))
         score = [s + h * rarity for s, h in zip(score, hits)]
-    ranked = [(row[0].lower() in typed.split(), s, row) for row, s in zip(found, score) if s]
+    ranked = [(row[0].lower() == typed, s, row) for row, s in zip(found, score) if s]
     ranked.sort(key=lambda r: r[:2], reverse=True)   # stable: equal ones stay as they were, the hub session first
     return [row for _, _, row in ranked]
 
@@ -100,9 +121,11 @@ def text(st, words=()):
         return fitted(everyone, narrow)
     found = search(everyone, words)
     hub = next((row for row in everyone if row[2]), None)
-    if found:   # the hub session is always there: whom to choose when none of them fits
-        rest = [] if hub is None or hub in found else [_line(*hub[:2], LINE)]
-        return "\n".join([fitted(found, (None, *narrow)), *rest])
+    if found:
+        out = fitted(found, (None, *narrow))
+        if hub and not any(line == hub[0] or line.startswith(f"{hub[0]} — ") for line in out.splitlines()):
+            out += "\n" + _line(hub, LINE)   # always there: whom to choose when none of them fits
+        return out
     said = " ".join(words)[:200]
     return i18n.t("cli.bus.sessions_no_match_hub", words=said, hub=hub[0]) if hub else \
         i18n.t("cli.bus.sessions_no_match", words=said)
