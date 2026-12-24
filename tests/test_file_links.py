@@ -4,12 +4,14 @@ disk in the «Files» folders is a link; a domain is a link to a site; anything 
 import tests  # noqa: F401 — do not see the machine's settings (~/.config/hub-core), see tests/__init__.py
 import http.client
 import json
+import ntpath
 import os
 import shutil
 import subprocess
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 from modules.files import paths
 from modules.web.server import Web
@@ -127,6 +129,29 @@ class Api(unittest.TestCase):
         self.assertEqual(code, 403)
         code, out = self.post({"items": [{"path": "x.md"}] * 600})
         self.assertEqual((code, len(out["items"])), (200, 500))   # no more than 500 at a time
+
+
+class DeviceNames(unittest.TestCase):
+    def test_a_file_named_as_a_windows_device_does_not_break_the_search_in_its_folder(self):
+        # os.path.relpath of C:\\work\\nul on Windows: the path is the device \\\\.\\nul, on another "mount" than C:
+        def relpath(path, start):
+            if os.path.basename(path) == "nul":
+                return windows("\\\\.\\nul", "C:\\work")
+            return real(path, start)
+
+        real, windows = os.path.relpath, ntpath.relpath   # taken before the patch: on Windows they are one
+        with self.assertRaises(ValueError):
+            windows("\\\\.\\nul", "C:\\work")
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, "docs"))
+            for name in ("nul", "docs/plan.md"):
+                open(os.path.join(root, name), "w").close()
+            walk = [(root, ["docs"], ["nul"]), (os.path.join(root, "docs"), [], ["plan.md"])]
+            with mock.patch.object(paths, "_top", return_value=None), mock.patch.object(paths, "_listed", {}), \
+                    mock.patch.object(paths.os.path, "relpath", relpath), \
+                    mock.patch.object(paths.os, "walk", lambda top: iter(walk)):
+                self.assertEqual(paths.search("plan.md", root), os.path.join(root, "docs", "plan.md"))
+                self.assertIsNone(paths.search("nul", root))
 
 
 if __name__ == "__main__":

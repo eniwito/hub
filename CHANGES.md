@@ -6,6 +6,7 @@ The "### For sessions" subsection under a date is what changed for the sessions 
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
 ## 2026-12-24
+- "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
 - Voice control: "undo" said in several words ("put it back as it was") takes back every step of the last request. Said word
   by word, its first word alone was taken for "go back": the page returned, and a switch turned on by the request stayed
   on. A request of a word or two ("next", "close it", "back") waits for the end of the phrase: the first words of "next on
@@ -46,6 +47,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   title is taken from a longer prompt. Two such jobs of one session are two rows now: they were joined into one, which
   showed only the first job's check. Takes effect after `hub restart`; reload the page — thanks:
   @visualpharm (PR #250)
+- Every `hub` command takes about half the processor time on a hub with a long history: `hub status` 0.8 s instead of
+  1.6, `hub schedule list` 0.75 s instead of 1.5 (a state of 64 MB). A command no longer copies the whole state in memory
+  to read the last event, and does not spend a third of a second on clearing it away after the answer. Nothing to turn
+  on; the core itself takes it up with `hub restart`
 - A long chat pauses less while sessions write in it, also when other programs keep the processor busy: in our measurement
   1-3 noticeable pauses in 12 seconds, not 13-15. An update checks far fewer styles, updates that come together are drawn
   once, and the messages of a long chat are prepared in small portions with your clicks and keys going in between. How the

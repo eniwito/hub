@@ -18,6 +18,9 @@ import threading
 SMALL = 500   # records: under it a whole pass costs less than a list is worth
 KEEP = 3      # states whose lists are kept: hubd folds two (the live one and the spare), a page's reader one and the core's
 
+# the states of a message (machines.MESSAGE) a delivery may still move; a tuple - a module may write a state of any shape
+UNSETTLED = ("queued", "typing", "aside")
+
 _kept = ()    # ((the sessions dictionary itself, its size, its last name, the names), …), the newest first
 _lock = threading.Lock()
 
@@ -81,6 +84,12 @@ def pumped(st, states):
     free or busy or gives it the mark (a state moves by the session's own events; the mark — by a grant, tools._grant),
     and each branch reads the state again."""
     return [(n, s) for n, s in listed(st) if s["state"] in states or "mcp_live" in s]
+
+
+def pending(st):
+    """[messages] still on their way (UNSETTLED), in the state's order: what a pass over the messages on every event may act
+    on. Nearly all of the thousands kept are delivered; picked out here at once, they cost such a loop half its time."""
+    return [m for m in st["messages"].values() if m["state"] in UNSETTLED]
 
 
 def forget(st):
