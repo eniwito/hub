@@ -18,6 +18,10 @@ SHOTS = os.environ.get("HUB_TEST_SHOTS")
 SITE = "<title>shop-page</title><body style='margin:0;background:rgb(192,48,32)'><h1>Shop</h1>"
 LINE = "document.querySelector('.dive-first').textContent + '|' + document.querySelector('.dive-more').textContent"
 SMALL = "documentPictureInPicture.window.document"
+# the tab behind another one, as the page is told of it
+HIDE = ("Object.defineProperty(document, 'hidden', { configurable: true, get: () => %s });"
+        " Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (document.hidden ? 'hidden' : 'visible') });"
+        " document.dispatchEvent(new Event('visibilitychange', { bubbles: true })), 1")
 LITTLE = LINE.replace("document.", SMALL + ".")
 # the parts of the mode as the page puts them together, the ears a stub (tests/test_dive_e2e.py); P — the part of remarks
 PART = "ears: () => ({ start"
@@ -177,6 +181,30 @@ class Shots(D.Dive):
                         {"mclick": ".dive-press"}, line("No. 1 has no picture|Say “snap”", LITTLE), said("Snap"), line("Snapped, 1 in all|The label is small", LITTLE))
         self.assertIn("live", [g.get("eval") for g in got])
         self.assertIn(["ended", False, True], [g.get("eval") for g in got])
+
+    def test_the_page_behind_is_drawn_while_the_small_window_is_seen_and_not_after(self):
+        # a tab in the background draws nothing (js/unseen.js); under the small window the voice goes on and works on the page
+        shown = "document.body.innerText.includes(%s)"
+        watched = "document.documentElement.hasAttribute('data-hub-watched')"
+        self.page(*self.picked(), {"eval": HIDE % "true"})
+        urllib.request.urlopen(f"http://127.0.0.1:{self.cdp}/json/close/{self.site}", timeout=10).close()   # the steps go to the hub's tab alone
+        self.ev("session.said", "design", text="written under the small window")
+        got = self.page({"until": shown % "'written under the small window'", "ms": 6000}, {"eval": watched},
+                        js("D.runner.start([D.acts.open('billing')])"),
+                        {"until": "location.hash === '#/s/billing' && !!document.querySelector('#main form.composer')", "ms": 8000},
+                        {"eval": f"[document.hidden, D.on, P.seen(), {SMALL}.querySelector('.dive-first').textContent !== '']"},
+                        {"eval": "(documentPictureInPicture.window.close(), 1)"}, {"until": "!P.seen()"}, {"sleep": 300}, {"eval": watched})
+        self.assertTrue(got[0]["until"], "the page behind the small window is not drawn")
+        self.assertTrue(got[1]["eval"])
+        self.assertTrue(got[3]["until"], "a step of the voice did not reach the page")
+        self.assertEqual(got[4]["eval"], [True, True, True, True])
+        self.assertFalse(got[-1]["eval"])
+        self.ev("session.said", "billing", text="written with nobody looking")
+        got = self.page({"sleep": 1500}, {"eval": shown % "'written with nobody looking'"}, {"eval": HIDE % "false"},
+                        {"until": shown % "'written with nobody looking'", "ms": 6000}, {"eval": LINE}, {"eval": "D.on"})
+        self.assertFalse(got[1]["eval"])
+        self.assertTrue(got[3]["until"])
+        self.assertTrue(got[-1]["eval"], "the voice went off with the tab")
 
     def test_the_window_that_was_captured_is_gone(self):
         self.page(*self.picked())
