@@ -460,6 +460,7 @@ export function linkFileUrls(root, cwd, session = null) {
 // tool output is plain text: absolute paths in it (`The file /Users/…/dock.js has been updated`) become links
 const ABS = new RegExp(String.raw`(^|[\s"'\x60(=])((?:~|\/(?:Users|private|tmp|opt|var|etc|home|data|Volumes))(?:\/${SPACED}(?=\/))*(?:\/[\w.@+-]+)+)`, "g");
 export function linkAbsPaths(node, session = null) {
+  unsure = 0;
   const nodes = [...node.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE);
   const matches = nodes.map((t) => [...t.nodeValue.matchAll(ABS)].map((m) => ({ m, path: m[2].replace(/[.,:;]+$/, "") })));
   const short = shortNames(matches.flat().map((x) => x.path));   // short-name collisions are checked within this block
@@ -480,6 +481,7 @@ export function linkAbsPaths(node, session = null) {
     }
     if (parts.length) t.replaceWith(...parts, document.createTextNode(s.slice(last)));
   });
+  if (unsure) again(node, unsure);
   return node;
 }
 

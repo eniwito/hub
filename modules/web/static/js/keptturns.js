@@ -28,7 +28,7 @@ const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const alike = (was, now, shown) => was.length === now.length && now.every((x, i) => x === was[i] || same(shown(x), shown(was[i])));
 let world = { parts: [], who: [], hubs: [] }, turns = new Map(), loose = false;
 function worldNow() {
-  const parts = [S.cur?.name, S.compact, S.brief, S.shortPaths, lookSig(), new Date().toDateString(), filesOrigin(), themeParam()];
+  const parts = [S.cur?.name, S.compact, S.brief, S.shortPaths, lookSig(), new Date().toDateString(), new Date().getTimezoneOffset(), filesOrigin(), themeParam()];
   for (const k of Object.keys(S.snap)) if (!ASIDE.has(k)) parts.push(k, S.snap[k]);
   return { parts, who: S.snap.sessions || [], hubs: S.snap.bus?.contacts || [] };
 }
@@ -85,6 +85,8 @@ const onItsWay = (it) => { const m = it.kind === "in" && it.id != null && msgOf(
 // built, before the outcome: a build of the same markup is thrown away for the row on the page, and the outcome with it
 const tries = new Map();   // node → {every, due, off: redraws it has been off the page}
 export const again = (node, every) => {   // of two for one node the sooner
+  if (!S.snap) return;   // not the hub's page: "Files" draws its documents with the same code and has no turns
+  if (tries.size > 500) for (const n of tries.keys()) if (!n.isConnected) tries.delete(n);
   const had = tries.get(node);
   tries.set(node, { every: Math.min(every, had?.every ?? every), due: Math.min(Date.now() + every, had?.due ?? Infinity), off: 0 });
 };
@@ -109,14 +111,16 @@ export function byTurns(list, begins, running, make) {
   for (const x of list) if (!parts.length || begins(x)) parts.push([x]); else parts.at(-1).push(x);
   turns = new Map();
   late = old0;
+  let above = 0;   // rows of the turns before: a first turn that draws nothing leaves the next one the first
   return parts.flatMap((part, i) => {
-    const first = !i, last = i === parts.length - 1, key = `${part[0].kind}:${part[0].seq}`, before = first ? null : parts[i - 1].at(-1).kind, facts = [before, ...factsOf(part)];
+    const first = !above, last = i === parts.length - 1, key = `${part[0].kind}:${part[0].seq}`, before = i ? parts[i - 1].at(-1).kind : null, facts = [before, ...factsOf(part)];
     const old = keep && live ? was.get(key) : null;
     if (old && !old.loose && old.first === first && old.last === last && (!last || old.running === running)
         && same(old.facts, facts) && old.nodes.every((n) => n.parentNode === live && !due.has(n))
-        && !(files.length && names(part, files))) { turns.set(key, old); keptOf(old.made); return old.nodes; }
+        && !(files.length && names(part, files))) { turns.set(key, old); keptOf(old.made); above += old.nodes.length; return old.nodes; }
     loose = old0 || entries(part).some(onItsWay);   // built ahead of what has come since: once more, by the redraw that is to follow
     const n = made(), nodes = make(part, first, last, before);
+    above += nodes.length;
     turns.set(key, { made: madeSince(n), facts, first, last, running, nodes: [...nodes], loose });
     return nodes;
   });

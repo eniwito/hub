@@ -1257,7 +1257,7 @@ function stepsRow(mid, live) {
   b.append(g, el("span", null, stepsLabel(mid, live)));
   b.addEventListener("click", () => { S.openSteps.has(key) ? S.openSteps.delete(key) : S.openSteps.add(key); renderPane(); });
   wrap.append(b);
-  if (open) { const inner = el("div", "steps-body"); inner.append(...detailed(mid)); wrap.append(inner); }
+  if (open) { const inner = el("div", "steps-body"); inner.append(...detailed(mid, true)); wrap.append(inner); }
   return wrap;
 }
 
