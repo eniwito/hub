@@ -2376,6 +2376,7 @@
  "core.busgate.other_hub": "gate: {ref} がこの本文を送れるのは {to} 宛てで、{name} 宛てではない。オーナーの言葉は1つのハブにだけ有効 — 「To: {name}.」で始まる新しいフォームを出せ",
  "core.busgate.unseen": "gate: オーナーのカードに表示されるのは本文の {most} 文字まで（複合絵文字内の1文字は8文字分）で、隠し文字は表示されない（ここでは：{chars}）。オーナーに見えない本文は他のハブへ送られない：短くするか、隠し文字を除け",
  "core.busgate.used": "gate: カード {ref} ではすでにメッセージを送った。1回の「Send」で送れるのは1通だけ — この本文で新しいフォームを出せ",
+ "core.busgate.used_words": "gate: オーナーのメッセージ {ref} でこのテキストはもう送信済み。1つのメッセージで送れるのは1回だけ — このテキストで新しいフォームを出して",
  "core.bussecret.bad": "--secret: {what}",
  "core.bussecret.card_as": "そこではこのハブの名前が付きます：「…-{name}」（この名前が使用済みの場合は番号付き）",
  "core.bussecret.card_ask": "{who} がハブ {name} にシークレット {item} を渡します:",

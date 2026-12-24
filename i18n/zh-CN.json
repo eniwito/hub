@@ -2376,6 +2376,7 @@
  "core.busgate.other_hub": "gate: {ref} 允许此文本发往 {to}，而不是 {name}：所有者的同意只针对一个 Hub——请提出以“To: {name}.”开头的新表单",
  "core.busgate.unseen": "gate: 所有者的卡片最多显示信件的 {most} 个字符（组合 emoji 中的每个字符占 8 个），且不显示隐藏字符（此处：{chars}），所有者看不到的文本不会发往其他 Hub：请缩短文本，或删除隐藏字符",
  "core.busgate.used": "gate: 卡片 {ref} 已发送过一条消息：一次“Send”只发一条消息——请用此文本提出新表单",
+ "core.busgate.used_words": "gate: 所有者的消息 {ref} 已经发送过这段文本，所有者的一条消息只能发送一次——要再发，需用包含这段文本的新表单",
  "core.bussecret.bad": "--secret: {what}",
  "core.bussecret.card_as": "在那里它将命名为 {name}（若名称已被占用则加编号）",
  "core.bussecret.card_ask": "{who} 将密钥 {item} 交给 Hub {name}：",

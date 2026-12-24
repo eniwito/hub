@@ -2376,6 +2376,7 @@
  "core.busgate.other_hub": "gate: {ref}는 이 텍스트를 {name}이 아니라 {to}로 보내도록 허락해. 소유자의 말은 허브 하나에만 유효해 — «To: {name}.»로 시작하는 새 폼을 내",
  "core.busgate.unseen": "gate: 소유자의 카드는 편지의 문자를 {most}자까지 보여주고(복합 이모지 안의 문자 하나는 8자를 차지해) 숨은 문자는 보여주지 않아(여기: {chars}). 소유자가 볼 수 없는 텍스트는 다른 허브로 가지 않아: 줄이거나 숨은 문자를 빼",
  "core.busgate.used": "gate: 카드 {ref}로 이미 메시지를 보냈어. «Send» 한 번에 메시지 하나만 가 — 이 텍스트로 새 폼을 내",
+ "core.busgate.used_words": "gate: 소유자의 메시지 {ref}로 이 텍스트는 이미 보냈어. 메시지 하나로는 한 번만 보낼 수 있어 — 이 텍스트로 새 폼을 만들어",
  "core.bussecret.bad": "--secret: {what}",
  "core.bussecret.card_as": "거기서는 이 허브 이름을 따서 «…-{name}»(으)로 표시됩니다(이미 사용 중인 이름이면 번호가 붙습니다)",
  "core.bussecret.card_ask": "{who} 님이 허브 {name}에 비밀 {item}을(를) 전달합니다:",

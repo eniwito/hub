@@ -2415,6 +2415,7 @@
  "core.busgate.other_hub": "gate: {ref} deja ir este texto a {to}, no a {name}: la palabra del titular vale para un solo hub; haz un formulario nuevo que empiece por «To: {name}.»",
  "core.busgate.unseen": "gate: la tarjeta del titular muestra {most} caracteres de la carta (uno dentro de un emoji compuesto ocupa 8) y ningún carácter oculto (aquí: {chars}), y un texto que no ve no va a otro hub: acórtalo o quita los ocultos",
  "core.busgate.used": "gate: la tarjeta {ref} ya envió un mensaje: un «Send» envía un solo mensaje; haz un formulario nuevo con este texto",
+ "core.busgate.used_words": "gate: el mensaje {ref} del titular ya envió este texto, y cada mensaje del titular solo puede enviarlo una vez; hace falta un nuevo formulario con este texto",
  "core.bussecret.bad": "--secret: {what}",
  "core.bussecret.card_as": "allí tendrá el nombre de este hub: «…-{name}» (con un número, si ese nombre ya existe)",
  "core.bussecret.card_ask": "{who} entrega al hub {name} el secreto {item}:",

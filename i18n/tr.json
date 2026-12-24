@@ -2399,6 +2399,7 @@
  "core.busgate.other_hub": "gate: {ref} bu metnin {name} yerine {to} hub'ına gitmesine izin veriyor: sahibin onayı tek bir hub içindir — «To: {name}.» ile başlayan yeni bir form aç",
  "core.busgate.unseen": "gate: sahibin kartı mektubun en fazla {most} karakterini gösterir (bileşik emojideki her biri 8 karakter sayılır) ve gizli karakter göstermez (burada: {chars}); sahibin görmediği metin başka bir hub'a gitmez: metni kısalt ya da gizli karakterleri çıkar",
  "core.busgate.used": "gate: {ref} kartı zaten bir mesaj gönderdi: bir «Send» bir mesaj gönderir — bu metinle yeni bir form aç",
+ "core.busgate.used_words": "gate: sahibin {ref} mesajı bu metni zaten gönderdi ve sahibin bir mesajı onu yalnızca bir kez gönderir — bu metin için yeni bir form gerekir",
  "core.bussecret.bad": "--secret: {what}",
  "core.bussecret.card_as": "orada bu hub'ın adını taşıyacak: «…-{name}» (bu ad alınmışsa sonuna bir sayı eklenir)",
  "core.bussecret.card_ask": "{who}, {name} hub'ına {item} gizli bilgisini veriyor:",

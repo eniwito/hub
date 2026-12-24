@@ -2399,6 +2399,7 @@
  "core.busgate.other_hub": "gate: {ref} gibt diesen Text für {to} frei, nicht für {name}: Das Wort des Inhabers gilt für einen Hub – ein neues Formular, das mit «To: {name}.» beginnt",
  "core.busgate.unseen": "gate: Die Karte des Inhabers zeigt {most} Zeichen des Briefs (eines in einem zusammengesetzten Emoji zählt 8) und keine unsichtbaren Zeichen (hier: {chars}); ein Text, den der Inhaber nicht sieht, geht an keinen anderen Hub: Kürze ihn oder entferne die unsichtbaren Zeichen",
  "core.busgate.used": "gate: Die Karte {ref} hat bereits eine Nachricht gesendet: Ein «Send» sendet genau eine Nachricht – ein neues Formular mit diesem Text",
+ "core.busgate.used_words": "gate: Die Nachricht {ref} des Inhabers hat diesen Text bereits gesendet, und eine Nachricht des Inhabers sendet ihn nur einmal – nötig ist ein neues Formular mit diesem Text",
  "core.bussecret.bad": "--secret: {what}",
  "core.bussecret.card_as": "dort wird es nach diesem Hub benannt: „…-{name}“ (mit einer Nummer, falls der Name schon vergeben ist)",
  "core.bussecret.card_ask": "{who} übergibt dem Hub {name} das Secret {item}:",

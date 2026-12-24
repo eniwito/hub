@@ -2407,6 +2407,7 @@
  "core.busgate.other_hub": "gate: {ref} autorise ce texte vers {to}, pas vers {name} : l'accord du propriétaire vaut pour un seul hub — un nouveau formulaire qui commence par «To: {name}.»",
  "core.busgate.unseen": "gate: la carte du propriétaire affiche {most} caractères de la lettre (un caractère d'un emoji composé en compte 8) et aucun caractère caché (ici : {chars}), et un texte qu'il ne voit pas ne part pas vers un autre hub : raccourcis-le ou retire les caractères cachés",
  "core.busgate.used": "gate: la carte {ref} a déjà envoyé un message : un «Send» envoie un seul message — un nouveau formulaire avec ce texte",
+ "core.busgate.used_words": "gate: le message {ref} du propriétaire a déjà envoyé ce texte, et un message du propriétaire ne l'envoie qu'une fois — il faut une nouvelle demande avec ce texte",
  "core.bussecret.bad": "--secret: {what}",
  "core.bussecret.card_as": "là-bas, il portera le nom de ce hub : « …-{name} » (avec un numéro si ce nom est déjà pris)",
  "core.bussecret.card_ask": "{who} transmet au hub {name} le secret {item} :",
