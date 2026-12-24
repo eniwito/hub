@@ -55,6 +55,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   `hub bus sessions`, and the list had outgrown what Claude Code shows a model at once: it saw the first few names. The
   list is now a short line per session and always fits, the hub session first; `hub bus sessions <words>` finds the
   sessions by words of the letter, the best match first. The liaison searches by itself; nothing to turn on
+- Voice control is an experimental feature and is off by default now, while it is being improved: no item in the ☰ menu, no
+  microphone, nothing runs for it. If you use it, turn it on once in Settings → Plugins → "Voice control"; the choice is
+  kept. Needs `hub restart web` and a reload of the page
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing

@@ -1,5 +1,6 @@
 """Voice control of the page (spec d4041261; the bundled plugin "dive"): the page's way to its ears, the slot "listen"
-(modules/voice/listen.py of a build's embed). A build without them answers {ok: false, why: "no_ears"}.
+(modules/voice/listen.py of a build's embed). A build without them answers {ok: false, why: "no_ears"}; while the plugin
+is off, as it is by default, nothing starts: why "off".
 
 - GET /api/dive — can it start on this machine: {ok} or {ok: false, why: code};
 - POST /api/dive/start {sdp, names?} — the browser's WebRTC offer → {run, sdp} (the sound goes to OpenAI from the browser), 409
@@ -38,8 +39,16 @@ def _ears():
     return listen
 
 
+def _off(web):
+    """The plugin is off (it is until turned on in Settings → Plugins): no sound is taken and no Codex is started, also
+    for a page that was open when it was turned off."""
+    return bool((web.ext_config().get("dive") or {"disabled": True}).get("disabled"))
+
+
 def status(web, handler=None):
     ears = _ears()
+    if ears and _off(web):
+        return {"ok": False, "why": "off"}
     return ears.status(web.state_dir) if ears else {"ok": False, "why": "no_ears"}
 
 
@@ -89,6 +98,8 @@ def act(web, path, body):
         ears.stop(run)
         return 200, {"ok": True}
     if path == "/api/dive/start":
+        if _off(web):
+            return 409, {"error": "off", "why": "off"}
         return _start(web, ears, body)
     if path == "/api/dive/tool":
         return _tool(ears, run, body)
