@@ -565,6 +565,7 @@
  "cli.bus.owner_only": "{what} はオーナー専用です: セッション外のターミナルで実行してください（セッションやハブがオーナーの代わりに行うことはできません）",
  "cli.bus.pair_checked": "ペアコード {code} · 確認済み",
  "cli.bus.pair_unchecked": "ペアコード {code} · 未確認（hub bus contact verify {name} までエージェントには非公開）",
+ "cli.bus.pass_critic": "拒否しました: {name} はクリティックです。下書きのレビューのみを行い、メッセージは受け取りません。別のセッションを選んでください",
  "cli.bus.passed": "渡しました: {inbox} → {to}",
  "cli.bus.person": "人: {name}",
  "cli.bus.person_kinds": "人: {name}（経路: {kinds}）",

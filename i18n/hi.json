@@ -566,6 +566,7 @@
  "cli.bus.owner_only": "{what} उपयोगकर्ता का निर्णय है: इसे सत्रों के बाहर टर्मिनल में चलाएँ (सत्र या हब उपयोगकर्ता की जगह यह नहीं कर सकते)",
  "cli.bus.pair_checked": "जोड़ी कोड {code} · जाँचा गया",
  "cli.bus.pair_unchecked": "जोड़ी कोड {code} · नहीं जाँचा गया (hub bus contact verify {name} तक एजेंटों के लिए बंद)",
+ "cli.bus.pass_critic": "अस्वीकृत: {name} एक आलोचक है, यह केवल ड्राफ़्ट की समीक्षा करता है और इसे संदेश नहीं मिलते। कोई दूसरा सत्र चुनें",
  "cli.bus.passed": "सौंपा गया: {inbox} → {to}",
  "cli.bus.person": "व्यक्ति: {name}",
  "cli.bus.person_kinds": "व्यक्ति: {name} (रास्ते: {kinds})",

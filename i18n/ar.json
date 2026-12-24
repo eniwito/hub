@@ -570,6 +570,7 @@
  "cli.bus.owner_only": "{what} قرار المالك: نفّذه في طرفية خارج الجلسات (لا يمكن لجلسة أو للمركز فعله نيابةً عن المالك)",
  "cli.bus.pair_checked": "رمز الاقتران {code} · تم التحقق",
  "cli.bus.pair_unchecked": "رمز الاقتران {code} · لم يُتحقق منه (مغلق أمام الوكلاء حتى hub bus contact verify {name})",
+ "cli.bus.pass_critic": "مرفوض: {name} ناقد، يراجع المسودات فقط ولا يتلقى رسائل. اختر جلسة أخرى",
  "cli.bus.passed": "مُرِّر: {inbox} → {to}",
  "cli.bus.person": "الشخص: {name}",
  "cli.bus.person_kinds": "الشخص: {name} (الطرق: {kinds})",

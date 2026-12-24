@@ -617,6 +617,7 @@
  "cli.bus.off": "the bus is off: nothing is received or sent; the keys and the contacts are kept",
  "cli.bus.on": "the bus is on. This hub: {label}\n  fingerprint {fp}\n  check code {check}\nNothing goes out until you accept a contact. The card for other owners: hub bus card",
  "cli.bus.owner_only": "{what} is the owner's word: run it in a terminal outside sessions (a session or the hub cannot do it for the owner)",
+ "cli.bus.pass_critic": "refused: {name} is a critic, it only reviews drafts and gets no messages. Choose another session",
  "cli.bus.passed": "passed: {inbox} → {to}",
  "cli.bus.person": "person: {name}",
  "cli.bus.person_kinds": "person: {name} (paths: {kinds})",

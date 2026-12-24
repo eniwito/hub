@@ -566,6 +566,7 @@
  "cli.bus.owner_only": "{what} sahibin kararıdır: oturumların dışında bir terminalde çalıştırın (bir oturum veya hub bunu sahip adına yapamaz)",
  "cli.bus.pair_checked": "eşleşme kodu {code} · kontrol edildi",
  "cli.bus.pair_unchecked": "eşleşme kodu {code} · kontrol edilmedi (hub bus contact verify {name} yapılana kadar ajanlara kapalı)",
+ "cli.bus.pass_critic": "reddedildi: {name} bir eleştirmen; yalnızca taslakları inceler, mesaj almaz. Başka bir oturum seçin",
  "cli.bus.passed": "iletildi: {inbox} → {to}",
  "cli.bus.person": "kişi: {name}",
  "cli.bus.person_kinds": "kişi: {name} (yollar: {kinds})",

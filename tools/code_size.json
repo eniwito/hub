@@ -138,7 +138,6 @@
   "core/chain.py::scheduled": [19, 16],
   "core/chats.py::_adapter": [31, 65],
   "core/chats.py::_request": [35, 56],
-  "core/chatscli.py::main": [17, 31],
   "core/chatscli.py::status": [16, 15],
   "core/clihelp.py::Help.__init__": [33, 64],
   "core/clihelp.py::Help.advice": [31, 23],

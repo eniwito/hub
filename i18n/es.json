@@ -566,6 +566,7 @@
  "cli.bus.owner_only": "{what} lo decide el titular: ejecútalo en una terminal fuera de las sesiones (ni una sesión ni el hub pueden hacerlo en su lugar)",
  "cli.bus.pair_checked": "código de par {code} · comprobado",
  "cli.bus.pair_unchecked": "código de par {code} · sin comprobar (cerrado a los agentes hasta hub bus contact verify {name})",
+ "cli.bus.pass_critic": "rechazado: {name} es un crítico, solo revisa borradores y no recibe mensajes. Elija otra sesión",
  "cli.bus.passed": "pasado: {inbox} → {to}",
  "cli.bus.person": "persona: {name}",
  "cli.bus.person_kinds": "persona: {name} (vías: {kinds})",

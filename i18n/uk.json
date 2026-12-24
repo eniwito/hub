@@ -568,6 +568,7 @@
  "cli.bus.owner_only": "{what} — рішення власника: виконайте це в терміналі поза сесіями (сесія чи хаб не можуть зробити це за власника)",
  "cli.bus.pair_checked": "код пари {code} · звірено",
  "cli.bus.pair_unchecked": "код пари {code} · не звірено (закрито для агентів до hub bus contact verify {name})",
+ "cli.bus.pass_critic": "відмовлено: {name} — критик, він лише перевіряє чернетки й не отримує повідомлень. Виберіть іншу сесію",
  "cli.bus.passed": "передано: {inbox} → {to}",
  "cli.bus.person": "людина: {name}",
  "cli.bus.person_kinds": "людина: {name} (шляхи: {kinds})",

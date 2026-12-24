@@ -566,6 +566,7 @@
  "cli.bus.owner_only": "{what} relève du propriétaire : lancez-le dans un terminal hors des sessions (une session ou le hub ne peut pas le faire à sa place)",
  "cli.bus.pair_checked": "code de paire {code} · vérifié",
  "cli.bus.pair_unchecked": "code de paire {code} · non vérifié (fermé aux agents jusqu'à hub bus contact verify {name})",
+ "cli.bus.pass_critic": "refusé : {name} est un critique, il ne fait que relire les brouillons et ne reçoit aucun message. Choisissez une autre session",
  "cli.bus.passed": "transmis : {inbox} → {to}",
  "cli.bus.person": "personne : {name}",
  "cli.bus.person_kinds": "personne : {name} (voies : {kinds})",
