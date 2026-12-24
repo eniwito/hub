@@ -71,6 +71,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   slow as a phone's, about 2 noticeable pauses in 12 seconds instead of 8. An update checks far fewer styles, updates that
   come together are drawn once, and the messages of a long chat are prepared in small portions with your clicks and keys
   going in between. How the page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
+- Claude accounts, `hub accounts prefer reset`: the pool moves to an account whose week resets within a day also for a small
+  rest of it (over 5% up to the switch threshold, not 15%), and an account picked by hand is held no longer than until its
+  own week resets; the same command said again lets go of it at once. Needs `hub restart`
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
