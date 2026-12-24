@@ -253,13 +253,15 @@ let inputAt = -1e9, handDownAt = -1e9, resizedAt = -1e9;   // handDownAt: a pres
 for (const kind of ["wheel", "touchstart", "touchmove", "pointerdown", "pointerup", "pointercancel", "keydown"])
   document.addEventListener(kind, (e) => { inputAt = performance.now(); if (e.type === "pointerdown") handDownAt = inputAt; else if (/^pointer(up|cancel)$/.test(e.type)) handDownAt = -1e9; }, { capture: true, passive: true });
 for (const kind of ["resize", "orientationchange"]) addEventListener(kind, () => { resizedAt = performance.now(); });
-export const layoutMoved = () => performance.now() - resizedAt < 400 && performance.now() - handDownAt > 10000 && performance.now() - inputAt > 500;
+const noHand = () => performance.now() - handDownAt > 10000 && performance.now() - inputAt > 500;
+export const layoutMoved = () => performance.now() - resizedAt < 400 && noHand();
 document.addEventListener("scroll", (e) => {
   const t = e.target;
   if (!t.classList?.contains("feed")) return;
   // the page's own scroll, also one the browser put right by a pixel or two before its event came: a redraw goes in parts
-  // (inParts), and a layout between them (a font that has arrived) moves the text above. A hand on the page is never this
-  if (t.__set === t.scrollTop || (t.__set != null && Math.abs(t.__set - t.scrollTop) <= 4 && performance.now() - inputAt > 500)) { t.__set = null; return; }
+  // (inParts), and a layout between them (a font that has arrived) moves the text above. A hand on the page (a scrollbar held,
+  // a flick that still runs) is never this
+  if (t.__set === t.scrollTop || (t.__set != null && Math.abs(t.__set - t.scrollTop) <= 4 && noHand() && !scrolling())) { t.__set = null; return; }
   if (layoutMoved()) { t.__moved = performance.now(); return; }   // the layout's: not "the owner took the scroll" (main.js follow reads the mark)
   t.__own = true;   // the feed's own scroll listener (main.js follow) will sort it out: the owner took the scroll
   scrolledAt = Date.now();
