@@ -64,10 +64,11 @@ test("talk that is a little like a name opens nothing by itself", () => {
 test("only somebody's words retold are taken for a talk nearby by the page itself", () => {
   const quick = make("en"), ru = make("ru");
   for (const text of ["He said: \"Open the settings\"", "Then she asked to open billing", "I was told open maps", "I heard him say open maps yesterday"]) assert.equal(quick.retold(text), true, text);
-  for (const text of ["What is mum doing?", "What did she say?", "Why?", "Open maps", "Ask billing what he said about the refunds", "Open the one where he said it is done", "Mum, I will call you back", "I said open maps"]) assert.equal(quick.retold(text), false, text);
+  for (const text of ["What is mum doing?", "What did she say?", "Why?", "Open maps", "Ask billing what he said about the refunds", "Open the one where he said it is done", "Mum, I will call you back", "I said open maps", "Hey hub, she asked to open billing"]) assert.equal(quick.retold(text), false, text);
   // said once more with "I said" before it, a request is the same request
   assert.deepEqual([quick.read("I said open maps", world("en")), quick.read("Open maps", world("en"))].map(told), ["open maps", "open maps"]);
-  const again = book("ru")["web.dive.say_polite"].split("|").slice(-5);
+  const again = book("ru")["web.dive.say_repeat"].split("|");
+  assert.equal(quick.read("Find what I said", world("en")).words, 3);
   for (const words of again) assert.equal(ru.retold(`${words} ${book("ru")["web.dive.say_open"].split("|")[0]} maps`), false, words);
 });
 test("it and more are about the session last spoken of, and about nothing when that was long ago", () => {

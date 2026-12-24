@@ -151,7 +151,7 @@ class Loop(D.Dive):
         self.assertFalse(got[-1]["eval"][1], got[-1]["eval"])
 
     def test_an_answer_waits_for_what_the_newer_phrase_turns_out_to_be(self):
-        for said, line in (("-", "maps is not done.|I took that as not for me Do it"), ("The schedule is empty.", "The schedule is empty.|"), (None, "maps is not done.|ChatGPT didn't answer")):   # a talk nearby; a question of its own
+        for said, line in (("-", "maps is not done.|I took that as not for me Do it"), ("The schedule is empty.", "The schedule is empty.|"), (None, "maps is not done.|ChatGPT didn't answer More details")):   # a talk nearby; a question of its own
             with self.subTest(said):
                 got = self.page(*self.start(), *about("is maps done with the north"), js("window.old = asked.at(-1)[0]"), js("phrase('yes yes what is in the schedule')"),
                                 js("D.hear.answer({ no: old, text: 'maps is not done.' })"), {"sleep": 200}, {"eval": LINE}, js(f"answer({json.dumps(said)})" if said else "D.hear.answer({ no: asked.at(-1)[0], text: '', why: 'failed' })"), {"sleep": 200}, {"eval": LINE})

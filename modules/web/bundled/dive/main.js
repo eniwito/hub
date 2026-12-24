@@ -87,7 +87,8 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     },
     changed(st) {
       clearTimeout(cold);
-      if (st.mode === "frozen") cold = setTimeout(() => runner.thaw(), HOLD);
+      // what was said against it may be with the model: then it waits for the answer
+      if (st.mode === "frozen") cold = setTimeout(function go() { if (weighed()) cold = setTimeout(go, HOLD); else runner.thaw(); }, HOLD);
       if (["done", "stopped"].includes(st.mode)) turnOf = Date.now();
       for (const e of ends.filter((x) => st.no > x.no || (st.no === x.no && ["done", "stopped", "idle"].includes(st.mode)))) { ends.splice(ends.indexOf(e), 1); e.ok(st); }
       if (!on) return;
@@ -139,7 +140,10 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
       const thinking = at && { mode: "thinking", word: t("web.dive.thinking"), sign: "dots", line: looking(at.doing), more: "", act: true };
       const now = (own?.act && own) || (!note && own?.stay && own) || thinking || (made() && hearing) || note || own || (sounded() && hearing) || quiet;
       if (!missed || now.act || now === hearing) return now;
-      return now === quiet ? { ...quiet, mode: "answer", stay: true, ...missed } : { ...now, more: missed.line, press: missed.press, label: missed.label };
+      if (now === quiet) return { ...quiet, mode: "answer", stay: true, ...missed };
+      // the names to choose from and the press of an answer stay
+      if (now.press && !now.label) return now;
+      return now.mode === "ask" || !missed.press ? { ...now, more: [missed.line, now.more].filter(Boolean).join(". ") } : { ...now, more: missed.line, press: missed.press, label: missed.label };
     };
     const now = view();
     cloud.show(now);
@@ -148,13 +152,16 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
   }
   // the words have been said and are being made out: the finished text is still to come
   const made = () => !doubt && !!voiced && settledAt > 0;
-  const sounded = () => !doubt && !talking && sound >= VOICE && begun.some((b) => b.to);
+  const unsaid = () => begun.filter((b) => b.to && !b.told && b.ms >= VOICE);   // sounds like a voice whose text has not come
+  const sounded = () => !doubt && !talking && unsaid().length > 0;
+  // a phrase said while a plan was going on is still with the model
+  const weighed = () => [...asked.values()].some((a) => !a.ahead && a.held && a.held === runner.state().no);
   // nobody works on anything and the plate has nothing of its own to say
   const idling = () => !runner.busy() && !question && ![...asked.values()].some((a) => !a.ahead);
   // an answer has been on the plate for its time: it does not come back with the next line
   function read() {
     if (note?.mode === "answer") note = null;
-    if (idling()) runner.rest();
+    if (idling() && runner.state().mode === "done") runner.rest();   // a stopped one may be gone on with
   }
   // nothing was done for what was said: the plate says so, and why
   function miss(line, e = null, press = null, label = "") {
@@ -164,7 +171,7 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     if (e) book.close(e, press ? "not_mine" : "unheard");
     draw();
   }
-  let missing = 0, sound = 0;
+  let missing = 0, torn = false;   // torn — the live words of the phrase being said have lost their beginning
   const seenIt = () => { clearTimeout(missing); missed = null; };
   // it was taken for people talking to each other; one press does it after all
   function notMine(text, e, rule) {
@@ -248,7 +255,7 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     if (now) stop();
     if (runner.state().mode !== "stopped") say({ line: t("web.dive.stopped") }); else draw();
   }
-  const hushed = () => { clearTimeout(still); voiced = ""; settledAt = 0; };
+  const hushed = () => { clearTimeout(still); voiced = ""; settledAt = 0; torn = false; };
   let still = 0;
 
   // nobody waits for the model about this phrase, about any phrase up to this one
@@ -259,27 +266,30 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
   const recent = () => (Date.now() - spoke < FRESH ? focus : "");   // what "it" and "more" are about
 
   // --- hearing
-  function speech(start) {
+  // ms — how long the sound was, without the silence it was ended by
+  function speech(start, ms = Date.now() - soundFrom) {
     clearTimeout(silent);
     if (start) {
       if (doubt && !talking && Date.now() - Math.max(stoppedAt, quiet) > TAIL) doubt = "";   // the text it waited for never came
-      talking = true; soundFrom = Date.now(); sound = 0; starts += 1; heard = "";
+      talking = true; soundFrom = Date.now(); starts += 1; heard = "";
       begun.push({ from: Date.now(), to: 0 });
       soon.next(); runner.freeze(); for (const p of attached) p.speech?.(true);
       return;
     }
-    talking = false; quiet = Date.now(); sound = quiet - soundFrom; book.sound(false);
-    if (begun.length) begun.at(-1).to = Date.now();
+    talking = false; quiet = Date.now(); book.sound(false);
+    if (begun.length) Object.assign(begun.at(-1), { to: Date.now(), ms, typed: typed > soundFrom });
     for (const p of attached) p.speech?.(false);
     // a sound with no words in it: a cough, a door, a chair. It takes nothing away from what was asked before it
     silent = setTimeout(wordless, SILENT);
     draw();
   }
   function wordless() {
-    thaw();
-    if (voiced || !begun.some((b) => b.to) || doubt || typed > soundFrom || sound < VOICE) return draw();
-    begun = begun.filter((b) => !b.to);
-    if (book.nothing(sound) < DEAF) return miss(t("web.dive.not_heard"));
+    if (!weighed()) thaw();
+    if (voiced) return draw();
+    const all = unsaid().filter((b) => !b.typed);   // the keys under the fingers are no words
+    for (const b of begun) if (b.to) b.told = true;   // their text may still come: when they began is remembered (came)
+    if (!all.length || doubt) return draw();
+    if (book.nothing(all.at(-1).ms) < DEAF) return miss(t("web.dive.not_heard"));
     miss(t("web.dive.deaf"), null, async () => { seenIt(); await turn(false); turn(true); }, t("web.dive.do_again"));
   }
   function live(text) {
@@ -296,7 +306,9 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     if (!on || !plain(text)) return;
     if (doubt) return hushed();
     if (words.kind(text) === "send") { hushed(); return tell("again"); }   // words go to a session by the finished text only
-    final(text, "live_words"); stood = { text, at: Date.now() };
+    if (torn) { hushed(); return miss(t("web.dive.not_heard")); }
+    const was = runner.state().no;
+    final(text, "live_words"); stood = { text, at: Date.now(), key: request(text)?.key, was, no };
   }
   // a request the page reads by itself: { do, key, … } or null
   function request(text) {
@@ -315,11 +327,22 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
   }
   function final(text, rule = "") {
     clearTimeout(silent);
-    const voice = !!plain(voiced) || (sound >= VOICE && quiet > 0);   // not a knock nobody meant
-    heard = ""; hushed();
-    if (stood && Date.now() - stood.at < 15_000 && plain(text) && (same(stood.text, text) || plain(stood.text).startsWith(plain(text)))) { stood = null; came(); return thaw(); }
-    stood = null;
-    if (!plain(text)) { came(); soon.final(""); thaw(); return doubt || !voice ? draw() : (book.nothing(sound), miss(t("web.dive.not_heard"))); }
+    const ms = unsaid().at(-1)?.ms || 0, words_ = plain(voiced);   // no words and no such sound — a knock nobody meant
+    const near = (a, b) => same(a, b) || plain(a).startsWith(plain(b)) || plain(b).startsWith(plain(a));
+    // the text of the words that were taken for the phrase already, not of others said since
+    const old = stood && Date.now() - stood.at < 15_000 && plain(text) && (!words_ || (!near(text, voiced) && near(text, stood.text))) ? stood : null;
+    heard = "";
+    if (old) {
+      stood = null;
+      if (same(old.text, text) || plain(old.text).startsWith(plain(text)) || (old.key && request(text)?.key === old.key)) { came(); return thaw(); }
+      // it says something else: what was done by the live words is taken back
+      forget(old.no);
+      if (runner.state().no > old.was) { if (runner.busy()) runner.stop(); runner.undo(); }
+    } else stood = null;
+    const over = words_.replaceAll(" ", "").length > plain(text).replaceAll(" ", "").length + 6;   // some of them are of the next phrase
+    if (!old || !words_) { hushed(); torn = over; }
+    if (begun.some((b) => b.to)) silent = setTimeout(wordless, SILENT);
+    if (!plain(text)) { came(); soon.final(""); thaw(); return doubt || !(words_ || ms) ? draw() : (book.nothing(ms), miss(t("web.dive.not_heard"))); }
     const entry = book.text(text, rule);
     seenIt();
     hear(text, entry);
@@ -475,6 +498,7 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
       if (question?.glued) return own.yes();
       if (runner.busy()) return thaw();   // the words are still on their way into the field
       if (question) return draw();
+      if (mic.noisy?.()) return tell("send_press");   // a "wait" said in this noise may not be heard in time
       if (talking || begun.length || asked.size) return tell("again");   // somebody speaks again: whose words these are is not known
       if (hands > saidFrom) return tell("page_changed");
       if (!draft || S.drafts[draft.name] !== draft.text || S.cur?.name !== draft.name) return tell("nothing_to_send");
@@ -529,13 +553,14 @@ export function createDive(hub, { ears = createEars, parts = [attachSend], chang
     if (a.acted) before = [...before, { text: a.text, about: focus ? [focus] : [] }].slice(-3);
     // a question of the strip stands until something else is asked for
     if (kind === "ignore" || (kind !== "answer" && told) || (question && kind === "clarify")) {
+      if (told) book.close(a.entry, "done");
       if (kind !== "ignore" || told) return draw();
       thaw(); if (held) late();
       if (a.mine) return done({ say: "clarify" }, a.text);
       return notMine(a.text, a.entry, "model");
     }
     held = null; forget(a.no - 1);
-    if (kind !== "answer") return a.led && kind === "done" ? draw() : done(kind === "repeat" ? { repeat: true } : { say: "clarify" }, a.rest || a.text);
+    if (kind !== "answer") return a.led && kind === "done" ? (book.close(a.entry, "done"), draw()) : done(kind === "repeat" ? { repeat: true } : { say: "clarify" }, a.rest || a.text);
     if (a.told) return draw();
     thaw();
     answer(a, text);

@@ -118,6 +118,7 @@ export function createEars(on) {
       try { return await connect(c); } catch { return c.gone ? "off" : "failed"; }
     },
     quiet: () => (now?.sound?.state === "running" ? performance.now() - sounded : 0),   // ms the person has been silent
+    noisy: () => !!now?.gate?.noisy(),
     until: () => until,   // the sound up to this moment has been looked through
     ask: (no, text, ctx, kind) => post("/api/dive/ask", { run: now?.run || "", no, text, ctx, kind }),
     // what came of a call of the model; nobody waits for the answer about a phrase any more

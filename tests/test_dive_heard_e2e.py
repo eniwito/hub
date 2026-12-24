@@ -63,6 +63,38 @@ class Heard(D.Dive):
         self.assertTrue(all(g["until"] for g in got if "until" in g), got)
         self.assertEqual(lines(got)[0][2], "#/s/design")
 
+    def test_the_finished_text_after_the_live_words_were_taken_for_it(self):
+        live = "(D.hear.speech(true), D.hear.live('{}'))"
+        at = "[location.hash, asked.length]"
+        got = self.page(*self.start(), js(live.format("Open billing")), {"until": "location.hash === '#/s/billing'", "ms": 6000}, {"sleep": 500},
+                        js("D.hear.final('Open maps.')"), {"until": "location.hash === '#/s/maps'", "ms": 4000}, js("D.undo()"), {"sleep": 500}, {"eval": at},   # heard otherwise: the first one was taken back
+                        # the same words once more are a request of their own
+                        *self.start(), js(live.format("Open billing")), {"until": "location.hash === '#/s/billing'", "ms": 6000}, js("(location.hash = '#/s/design')"), {"sleep": 700},
+                        js("D.hear.live('Open billing')"), js("D.hear.final('Open billing.')"), {"until": "location.hash === '#/s/billing'", "ms": 4000},
+                        # the end of a phrase whose beginning went with the text before it is not a request
+                        *self.start(), js("(D.hear.speech(true), D.hear.live('Open maps'), D.hear.live(' tell design to'), D.hear.final('Open maps.'), D.hear.live(' open billing'))"),
+                        {"until": f"({LINE}).includes(\"Didn't catch that\")", "ms": 6000}, {"eval": at})
+        self.assertTrue(all(g["until"] for g in got if "until" in g), got)
+        self.assertEqual(lines(got), [["#/s/design", 0], ["#/s/maps", 0]])
+
+    def test_a_plan_waits_while_what_was_said_against_it_is_weighed(self):
+        slow = js("(window.hits = 0, D.runner.start([{ id: 'open', name: 'maps', run: () => new Promise((r) => setTimeout(r, 300)), check: () => true }, { id: 'open', name: 'billing', run() { hits += 1; }, check: () => hits > 0 }]))")
+        got = self.page(*self.start(), slow, js("phrase('I meant the other one leave this alone')"), {"sleep": 3000}, {"eval": "[hits, D.runner.state().mode]"},
+                        *self.start(), slow, js("D.hear.speech(true)"), {"until": "hits === 1", "ms": 4000})   # a voice that goes on and on holds it for a moment only
+        self.assertEqual(lines(got), [[0, "frozen"]])
+        self.assertTrue(got[-1]["until"])
+
+    def test_what_stands_on_the_plate_keeps_its_presses(self):
+        noise = [js("D.hear.speech(true)"), {"sleep": 600}, js("(D.hear.speech(false), D.hear.final(''))")]
+        got = self.page(*self.start(), js("D.ask('For whom?', 'Say a name or press it: ' + D.named('billing'), null, (n) => { window.picked = n; })"), *noise, {"eval": f"[{LINE}]"}, {"mclick": ".dive-more .dive-name"}, {"eval": "[window.picked]"},
+                        # the keys under the person's fingers are no words
+                        *self.start(), js("D.hear.speech(true)"), {"sleep": 600}, js("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))"), js("D.hear.speech(false)"), {"sleep": 3300}, {"eval": f"[{LINE}]"})
+        self.assertEqual(lines(got), [["For whom?|Didn't catch that, say it again. Say a name or press it: billing"], ["billing"], ["Listening|"]])
+
+    def test_go_on_works_after_an_answer_was_read(self):
+        got = self.page(*self.start(), js("D.runner.start([D.acts.open('billing')])"), js("D.stop()"), js("D.say({ line: 'The north is cut' })"), {"sleep": 5600}, js("phrase('go on')"), {"until": "location.hash === '#/s/billing'", "ms": 4000})
+        self.assertTrue(got[-1]["until"])
+
     def test_a_silent_model_is_told_of_with_a_way_to_ask_again(self):
         got = self.page(*self.start(), js("phrase('make it nicer here somehow')"), {"eval": f"[{MODE}]"}, line("ChatGPT didn't answer|Do it", 14_500), {"mclick": ".dive-press"}, {"until": "asked.length === 2", "ms": 2000})
         self.assertEqual(lines(got), [["thinking"]])
