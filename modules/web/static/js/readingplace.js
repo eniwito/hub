@@ -1,0 +1,66 @@
+// Where the reader is in a chat above its bottom, kept for a page that loads anew: the hub was updated, or the system took the
+// tab out of memory while it was in the background — hours later as well. The place is a row of the feed and where it stood
+// in the window: the chat has grown meanwhile, and a distance from its bottom would lead to another place. A row that is no
+// longer among the loaded ones is looked for in the past. It goes to the storage (synchronous, slow in a phone's WebView)
+// not on every scroll event but once in a while, and at once when the page is left. The phone app may make its window anew
+// when the system has taken it, without the window's sessionStorage: there the place is in localStorage.
+import { OWN } from "./dom.js";
+import { on as inApp } from "./appcache.js";
+
+const KEY = "hub.scroll", KEEP_MS = 864e5, WAIT_MS = 10000, PAGES = 10;
+const store = () => (inApp ? localStorage : sessionStorage);
+
+const rowsOf = (f) => [...f.querySelectorAll(`[data-key]${OWN}`)];
+// the row at the top of the feed window and its offset: after a redraw the same row stays at the same place (everything above it may have changed)
+export function rowAt(f) {
+  const top = f.getBoundingClientRect().top;
+  for (const n of rowsOf(f)) {
+    const r = n.getBoundingClientRect();
+    if (r.bottom > top) return { key: n.dataset.key, y: r.top - top };
+  }
+  return null;
+}
+
+function saved() {
+  try {
+    const v = JSON.parse(store().getItem(KEY) || "null");
+    return v && Date.now() - v.ts < KEEP_MS ? v : null;
+  } catch { return null; }
+}
+// {name, gap, key, y, ts}, until — it waits for the feed: the snapshot arrives in parts
+export function savedPlace() {
+  const v = saved();
+  return v && { ...v, until: Date.now() + WAIT_MS, pages: 0 };
+}
+
+const notes = new Map();   // name -> {f, gap, away}: the last reading of that feed, in the order the feeds spoke
+let timer = 0;
+function flush() {
+  clearTimeout(timer); timer = 0;
+  const all = [...notes];
+  notes.clear();
+  try {
+    for (const [name, { f, gap, away }] of all) {
+      if (away && gap > 4) store().setItem(KEY, JSON.stringify({ name, gap: Math.round(gap), ts: Date.now(), ...(f.isConnected ? rowAt(f) : null) }));
+      else if (saved()?.name === name) store().removeItem(KEY);
+    }
+  } catch { /* storage is unavailable — no restoring */ }
+}
+addEventListener("pagehide", flush);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+export function notePlace(f, name, away, gap = f.scrollHeight - f.scrollTop - f.clientHeight) {
+  notes.delete(name);   // the latest speaks last
+  notes.set(name, { f, gap, away });
+  if (!timer) timer = setTimeout(flush, 250);
+}
+
+// the scroll that puts the reader back, -1 — not yet: the feed is still too short, or the row is in the past, a page of which
+// more() asks for (false — there is none, null — one is on its way)
+export function placeTop(f, back, more) {
+  const n = back.key && rowsOf(f).find((x) => x.dataset.key === back.key);
+  if (n) return Math.max(0, f.scrollTop + n.getBoundingClientRect().top - f.getBoundingClientRect().top - back.y);
+  const asked = back.key && back.pages < PAGES && more();
+  if (asked === null) return -1;
+  if (asked) { back.pages++; back.until = Date.now() + WAIT_MS; return -1; }
+  return f.scrollHeight - f.clientHeight - back.gap;
+}
