@@ -27,7 +27,7 @@ LOCAL_BACKOFF = (10, 30, 90)   # the built-in model: only "busy with another rec
 LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "local.py")
 # the cloud row (modules/voice/chatgpt.py, spec d2140189): the team flavor only — the open one has no such file
 CLOUD = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "bin", "hub-part")
-CLOUD_CODES = ("cloud_login", "cloud_limit", "cloud_failed")
+CLOUD_CODES = ("cloud_login", "cloud_limit", "cloud_failed", "cloud_blocked")
 CLOUD_WAIT = 30
 TIMEOUT = 300
 # we name the ffmpeg input format instead of guessing: audio from outside could turn out to be a playlist or a network stream
@@ -42,12 +42,13 @@ class VoiceError(RuntimeError):
     partial = ""   # what the command managed to transcribe before the failure ({"partial": …} in its output) — show it to the owner
     kind = ""      # reason code: format, ffmpeg_start, ffmpeg_timeout, ffmpeg_failed, engine_start, engine_timeout, engine_failed,
     # engine_output; the built-in model also model_missing, engine_busy (local.CODES); the cloud row cloud_login,
-    # cloud_limit, cloud_failed (CLOUD_CODES); "" — other
+    # cloud_limit, cloud_failed, cloud_blocked (CLOUD_CODES); "" — other
+    status = None  # the HTTP status the cloud row refused with, for the log
 
 
-def _fail(text, kind):
+def _fail(text, kind, status=None):
     err = VoiceError(text)
-    err.kind = kind
+    err.kind, err.status = kind, status
     return err
 
 
@@ -245,7 +246,7 @@ def transcribe(audio, cfg, suffix=".ogg", cancel=None, deadline=None, state=None
                 if who != "cloud":
                     raise
                 rest = plan[i + 1:]
-                _cloud_refused(state, e.kind, bool(rest))
+                _cloud_refused(state, e.kind, bool(rest), e.status)
                 if not rest:
                     raise
 
@@ -264,9 +265,9 @@ def _recognize(argv, wav, who, cancel, deadline):
         raise _fail(f"recognition: {e}", "engine_output" if isinstance(e, ValueError) else
                     "engine_timeout" if isinstance(e, subprocess.TimeoutExpired) else "engine_start") from None
     if out.returncode and who != "cmd":   # the built-in recognizers name their failure: {"error": code}
-        code = _local_error(stdout)
+        code, status = _local_error(stdout)
         if code:
-            raise _fail(f"built-in {'cloud' if who == 'cloud' else 'model'}: {code}", code)
+            raise _fail(f"built-in {'cloud' if who == 'cloud' else 'model'}: {code}", code, status)
     if out.returncode:
         lines = [x for x in out.stderr.decode("utf-8", "replace").splitlines() if x.strip()]
         err = _fail(f"recognition rc={out.returncode}: {lines[-1] if lines else ''}".strip(), "engine_failed")
@@ -281,26 +282,28 @@ def _recognize(argv, wav, who, cancel, deadline):
     return str(text).strip()
 
 
-def _cloud_refused(state, why, fallback):
+def _cloud_refused(state, why, fallback, status=None):
     """The cloud row refused: noted for the row (modules/voice/chatgpt.LAST) with the local model that takes over."""
     from modules.voice import chatgpt, local
     state = _state(state)
     by = (local.read_record(state) or {}).get("name") if fallback else None
     chatgpt.note_failure(state, why, by if isinstance(by, str) else None)
-    print(f"voice: the cloud refused ({why}){' — the local model recognizes it' if fallback else ''}",
+    print(f"voice: the cloud refused ({why}{f', HTTP {status}' if status else ''}){' — the local model recognizes it' if fallback else ''}",
           file=sys.stderr, flush=True)
 
 
 def _local_error(stdout):
+    """(code, HTTP status or None) a built-in recognizer named its failure with; (None, None) — it named none."""
     from modules.voice import local
     for line in reversed(stdout.splitlines()):
         if line.lstrip().startswith("{"):
             try:
-                got = json.loads(line).get("error")
+                got = json.loads(line)
+                code, status = got.get("error"), got.get("status")
             except (ValueError, AttributeError):
-                return None
-            return got if got in local.CODES + CLOUD_CODES else None
-    return None
+                return None, None
+            return (code, status if type(status) is int else None) if code in local.CODES + CLOUD_CODES else (None, None)
+    return None, None
 
 
 def transcribe_file(path, cfg, remove=False, state=None):

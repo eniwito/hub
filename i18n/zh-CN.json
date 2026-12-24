@@ -8394,6 +8394,7 @@
  "web.srv.voice_path_bad": "该录音不在 Hub 的附件中",
  "web.srv.voice_session_gap": "该分块与 Hub 已收到的内容不连续。请从响应中给出的大小处继续上传",
  "web.srv.voice_session_none": "此录音上传未打开（已完成或已过期）。请重新开始上传录音",
+ "web.srv.voice_why_cloud_blocked": "ChatGPT 拒绝了当前网络：可尝试使用 VPN 或代理",
  "web.srv.voice_why_cloud_failed": "ChatGPT 未响应（网络或服务问题）",
  "web.srv.voice_why_cloud_limit": "ChatGPT：Codex 登录的额度已用完",
  "web.srv.voice_why_cloud_login": "ChatGPT：Hub 没有 Codex 登录或登录已失效",

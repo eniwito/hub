@@ -777,5 +777,45 @@ class Pins(unittest.TestCase):
         self.assertEqual(data["models"]["ru"]["sha256"], data["list"]["gigaam-v3-e2e-rnnt"]["sha256"])
 
 
+
+class CloudRefusal(unittest.TestCase):
+    """How a refusal of the cloud row is taken, on either tree: its code and HTTP status from the recognizer's output,
+    its words on the page, in Telegram and in the setup step."""
+
+    def refused(self, line):
+        d = tempfile.mkdtemp(prefix="voice-refusal-")
+        self.addCleanup(platforms.current.rmtree, d)
+        wav, path = os.path.join(d, "voice.wav"), os.path.join(d, "cloud.py")
+        with open(wav, "wb") as f:
+            f.write(b"RIFF")
+        with open(path, "w") as f:
+            f.write(f"import sys\nprint({json.dumps(line)!r})\nsys.exit(3)\n")
+        with self.assertRaises(voice.VoiceError) as e:
+            voice._recognize([sys.executable, path], wav, "cloud", None, None)
+        return e.exception
+
+    def test_a_refusal_carries_its_code_and_its_http_status(self):
+        for line, want in (({"error": "cloud_blocked", "status": 403}, ("cloud_blocked", 403)),
+                           ({"error": "cloud_login"}, ("cloud_login", None)),   # the row's code of an earlier release
+                           ({"error": "cloud_login", "status": "401 x"}, ("cloud_login", None)),
+                           ({"error": "else", "status": 500}, ("engine_failed", None))):
+            with self.subTest(line=line):
+                got = self.refused(line)
+                self.assertEqual((got.kind, got.status), want)
+
+    def test_every_refusal_has_its_words_wherever_the_reason_is_shown(self):
+        from core import i18n
+        from modules.setup import job
+        from modules.telegram import bot
+        from modules.web import server
+        for where, words in (("page", server.Web.VOICE_WHY), ("telegram", bot.VOICE_WHY), ("setup", job.CLOUD_WHY)):
+            for code in voice.CLOUD_CODES:
+                with self.subTest(where=where, code=code):
+                    self.assertIn(code, words)
+                    self.assertNotEqual(i18n.tr("en", words[code]), words[code])
+        self.assertIn("VPN", i18n.tr("en", server.Web.VOICE_WHY["cloud_blocked"]))
+        self.assertNotIn("Codex", i18n.tr("en", server.Web.VOICE_WHY["cloud_blocked"]))
+
+
 if __name__ == "__main__":
     unittest.main()

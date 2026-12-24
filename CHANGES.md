@@ -71,6 +71,11 @@ attaches to each session's next message only what it has not seen yet; the page 
   slow as a phone's, about 2 noticeable pauses in 12 seconds instead of 8. An update checks far fewer styles, updates that
   come together are drawn once, and the messages of a long chat are prepared in small portions with your clicks and keys
   going in between. How the page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
+- Speech recognized by ChatGPT (where the build has that row): a network the service refuses is named as such, "ChatGPT
+  refused this network: a VPN or a proxy may help". It read as a lost Codex sign-in, and signing in again did not help. A
+  long recording is given more time for its answer: 25 s for 5 minutes of sound, 55 s for 15, no more than 2 minutes; it
+  was 10 s for any length. The hub's log has the HTTP status of a refusal. Needs `hub restart web telegram` — thanks:
+  @Eugenius-S (PR #270)
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing

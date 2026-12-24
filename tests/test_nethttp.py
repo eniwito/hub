@@ -6,6 +6,7 @@ import http.server
 import os
 import socket
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -13,7 +14,7 @@ from core import net, nethttp
 from tests.fakes.proxy import alert_proxy, proxied
 
 
-def serve(test, code=200, body=b"hello", headers=()):
+def serve(test, code=200, body=b"hello", headers=(), delay=0):
     """An HTTP server on 127.0.0.1 that answers every request alike: (its address, [(method, path, headers, body)])."""
     got = []
 
@@ -21,6 +22,7 @@ def serve(test, code=200, body=b"hello", headers=()):
         def answer(self):
             n = int(self.headers.get("Content-Length") or 0)
             got.append((self.command, self.path, dict(self.headers), self.rfile.read(n) if n else b""))
+            time.sleep(delay)
             self.send_response(code)
             for k, v in headers:
                 self.send_header(k, v)
@@ -110,6 +112,28 @@ class Request(unittest.TestCase):
         threading.Thread(target=run, daemon=True).start()
         with self.assertRaisesRegex(OSError, r"^BadStatusLine$"):
             nethttp.request("GET", f"http://127.0.0.1:{srv.getsockname()[1]}/", timeout=5)
+
+
+class AnswerWait(unittest.TestCase):
+    """answer — the wait for what follows the connection, apart from the connection's own timeout."""
+
+    def test_a_slow_answer_is_waited_for_by_answer_not_by_timeout(self):
+        url, _ = serve(self, delay=1)
+        with self.assertRaises(OSError):
+            nethttp.request("GET", url, timeout=0.3)
+        self.assertEqual(nethttp.request("GET", url, timeout=0.3, answer=20)[2], b"hello")
+        with self.assertRaises(OSError):
+            nethttp.request("GET", url, timeout=20, answer=0.3)
+
+    def test_the_connection_keeps_its_own_time(self):
+        asked = []
+
+        def refuse(address, timeout=None, *a, **kw):
+            asked.append(timeout)
+            raise TimeoutError("timed out")
+        with mock.patch("socket.create_connection", refuse), self.assertRaises(OSError):
+            nethttp.request("GET", "http://127.0.0.1:9/", timeout=7, answer=90)
+        self.assertEqual(asked, [7])
 
 
 class PlainHttp(unittest.TestCase):
