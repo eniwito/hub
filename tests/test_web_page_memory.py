@@ -186,11 +186,27 @@ class PageMemory(PageInChrome):
               " f.scrollTop = Math.round(f.scrollHeight * 0.4); return 1; })()")
         was = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "word 59", "ms": 15000}, {"sleep": 600}, {"eval": up}, {"sleep": 700}, {"eval": self.TOP}, {"eval": cut})[-2]["eval"]
         self.words(450, "meanwhile")
-        got = self.page({"sleep": 700}, {"eval": self.TOP}, {"eval": "(window.__cut = false, 1)"}, {"until": "document.querySelector('main .feed').textContent.includes('meanwhile 449')", "ms": 8000},
-                        {"until": f"{self.TOP}[0] === '{was[0]}'", "ms": 8000}, {"sleep": 700}, {"eval": self.TOP})
+        # it comes in the middle of a flick: the place is where the flick has led
+        flick = ("(() => { const f = document.querySelector('main .feed'); let i = 0; window.__cut = false;"
+                 f" const t = setInterval(() => {{ f.scrollTop -= 4; if (++i > 20) {{ clearInterval(t); window.__was = {self.TOP}; }} }}, 50); return 1; }})()")
+        got = self.page({"sleep": 700}, {"eval": self.TOP}, {"eval": flick}, {"until": "!!window.__was", "ms": 4000}, {"eval": "window.__was"},
+                        {"until": "document.querySelector('main .feed').textContent.includes('meanwhile 449')", "ms": 8000},
+                        {"until": f"{self.TOP}[0] === window.__was[0]", "ms": 8000}, {"sleep": 700}, {"eval": self.TOP})
         self.assertEqual(got[1]["eval"], was)
+        was = got[4]["eval"]
         self.assertEqual(got[-1]["eval"][0], was[0])
         self.assertLessEqual(abs(got[-1]["eval"][1] - was[1]), 1)
+        # and it lets go at once when the reader goes to an answer on the way there
+        self.page({"eval": "import('/static/js/state.js').then((m) => { window.st = m; }), window.__cut = true, 1"}, {"until": "!!window.st"})
+        self.words(400, "again")
+        said = self.j.append("session.said", "a", {"text": "an answer in the middle"})["seq"]
+        self.words(120, "again")
+        late = "(() => { const f = window.fetch; window.fetch = async (u, ...a) => { if (String(u).includes('/api/history')) await new Promise((r) => setTimeout(r, 900)); return f(u, ...a); }; window.__cut = false; return 1; })()"
+        got = self.page({"sleep": 700}, {"eval": late}, {"until": "document.querySelector('main .feed').textContent.includes('again 119')", "ms": 8000},
+                        {"eval": f"(st.S.jumpAnswer({{ id: 'x' }}, {said}), 1)"}, {"sleep": 400}, {"eval": self.TOP}, {"sleep": 3500}, {"eval": self.TOP})
+        self.assertTrue(got[2]["until"], got)
+        self.assertNotEqual(got[-3]["eval"][0], was[0])
+        self.assertEqual(got[-1]["eval"][0], got[-3]["eval"][0], "the reader was pulled back up")
 
     def test_the_place_wins_over_the_line_of_the_new(self):
         self.chat("a", 12)

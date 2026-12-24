@@ -17,7 +17,7 @@ import { settingsView, settingsListScreen, settingsBackTo, narrowScreen, setting
 import { hubView, busNews } from "./hubs.js";
 import { fadeIn, keepsSnapshots } from "./panefade.js";
 import { jumpDown } from "./jumpdown.js";
-import { notePlace, placeLost, placeTop, rowAt, savedPlace, stands } from "./readingplace.js";
+import { found, lose, notePlace, placeTop, rowAt, savedPlace, stands } from "./readingplace.js";
 import { lending, sameMedia, takeMedia, wholeMarkup } from "./lent.js";
 import { ahead, collect, hasRows } from "./ahead.js";
 import { endHold, newest, stillHeld } from "./newhold.js";
@@ -725,7 +725,7 @@ function askTop(f) {
   return at >= f.scrollHeight - f.clientHeight ? { top: f.scrollHeight, end: true } : { top: at, end: false };
 }
 // the owner took the scroll themselves (wheel, finger, bar, keys) — the mark is not held any more, the feed behaves as usual
-const release = (name) => { const m = newMark[name]; if (m) m.hold = false; };
+const release = (name) => { const m = newMark[name]; if (m) m.hold = false; if (restore?.name === name && !restore.lost) restore = null; };
 // the feed goes to the end and stays with it (the button, typing in the input): the mark is not held
 function stickToEnd(f, name) {
   away[name] = false;
@@ -1323,7 +1323,7 @@ const away = {};   // session name -> scrolled up
 S.reading = (name) => !!away[name] && S.cur?.name === name;   // timeline.js: while reading higher up, rows are not discarded
 // the start of the live feed has gone — what was loaded earlier no longer joins up with it; a running text search
 // continues from the new top (its page limit stays as it was)
-S.trimmed = (name) => { if (excerpt?.name !== name) restore = placeLost(restore, name); const sk = older[name]?.seek; delete older[name]; if (sk) olderAt(name).seek = sk; searchTrimmed(name); };
+S.trimmed = (name, lost) => { if (lost && excerpt?.name !== name) restore = lose(restore, name); const sk = older[name]?.seek; delete older[name]; if (sk) olderAt(name).seek = sk; searchTrimmed(name); };
 // A browser without CSS scroll anchoring (Safari): when a row above the reader changes its height later than the redraw that
 // set the place — a picture or a video loaded (the media of a row is moved on every event, and over a network a moved
 // media is fetched again), a long message folded, a card came or went — the text being read ran away by that height, on
@@ -1496,7 +1496,7 @@ function renderMain0() {
   if (main.dataset.for !== s.name && resume == null) openUnread(s);   // not on returning to the former place: the line does not carry off one who read higher up
   else if (main.dataset.for === s.name) midNews(s);
   if (resume == null && (!old || main.dataset.for !== s.name)) away[s.name] = false;   // a session was opened — from the bottom
-  if (restore && (ownerScrolled(restore.at) || restore.name !== s.name)) restore = null;   // scrolled by themselves after the reload — the place is theirs now, do not restore
+  if ((restore = found(restore, old && main.dataset.for === s.name && away[s.name] ? old : null)) && (ownerScrolled(restore.at) || restore.name !== s.name)) restore = null;   // scrolled by themselves after the reload — the place is theirs now, do not restore
   const back = restore && restore.name === s.name && stands(restore) ? restore : null;   // return to the place after a reload
   if (restore && restore.name === s.name && !back) { restore = null; if (!old) away[s.name] = false; }   // the height did not arrive in time — as usual, from the bottom
   if (back) away[s.name] = true;
