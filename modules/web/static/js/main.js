@@ -1634,7 +1634,7 @@ function swap(fn, changed) {
   // (a "back" that has just moved the screen away: the list comes in the same step, there is nothing to dissolve)
   if (!changed || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches
       || document.documentElement.classList.contains("sb")) return fn();
-  if (keepsSnapshots) return fadeIn(fn);
+  if (keepsSnapshots) return fadeIn(fn, narrow.matches);
   const root = document.documentElement, screen = $("app").dataset.view;
   root.classList.add("vt-pane");
   const t = document.startViewTransition(() => {

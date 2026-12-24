@@ -4,12 +4,14 @@
 // ordinary animation of the same length instead.
 export const keepsSnapshots = /AppleWebKit\//.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent);
 
-// fn() puts the new pane in; a phone moving between the list and a page has nothing to dissolve (main was not on the screen)
-export function fadeIn(fn) {
+// fn() puts the new pane in; a phone (narrow) moving between the list and a page has nothing to dissolve: main was not on the
+// screen. A move that comes before the last fade is over takes its place
+let last = null;
+export function fadeIn(fn, narrow) {
   const app = document.getElementById("app"), screen = app.dataset.view;
+  last?.cancel();
   fn();
-  if (app.dataset.view !== screen) return;
-  const style = getComputedStyle(document.documentElement);
-  document.querySelector("main")?.animate([{ opacity: 0.3 }, { opacity: 1 }],
-    { duration: parseFloat(style.getPropertyValue("--dur-pane")) || 140, easing: "ease-out" });
+  if (narrow && app.dataset.view !== screen) return;
+  const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-pane")) || 140;
+  last = document.querySelector("main")?.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: ms, easing: "ease-out" });
 }
