@@ -153,7 +153,8 @@ class FeedRedraw(PageInChrome):
           m.takeMedia([row], new Map(), false);
           window.__row = [...row.children].map((b) => [...b.children].map((x) => x.tagName + ' ' + (x.alt ?? 'marker')).join());
         }), 1"""
-        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/"}, {"eval": go}, {"until": "!!window.__row"}, {"eval": "window.__row"})
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/"}, {"until": "!!document.documentElement.dataset.snap"},
+                        {"eval": go}, {"until": "!!window.__row"}, {"eval": "window.__row"})
         self.assertEqual(got[-1]["eval"], ["IMG here"])
 
 
