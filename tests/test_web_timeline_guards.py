@@ -78,32 +78,26 @@ assert.deepEqual(got.map(it=>it.text),['old-1','old-2','old-3','new-4','new-5','
 assert.deepEqual(got.map(it=>it.k),[39.25,39.5,39.75,40,41,42]);assert.equal(m.loaded('sample'),true);
 ''')
 
-    def test_a_step_carried_from_an_earlier_run_is_not_running(self):
-        # nobody will ever update a row of the earlier run that the new feed does not have
+    def test_a_change_above_the_rows_held_is_not_put_on_top_of_them(self):
+        # the page opened the chat with its newest rows; a step above them ends: as the first row of the feed it would hide
+        # the rows in between ("Show earlier" asks for what is before the first one)
         self.js(r'''
-S.reading=()=>true;
-const step=(seq,k)=>({seq,k,kind:'tool',status:'running',ts:1});
-await (async()=>{const p=m.sync('sample');await answer(0,data(1,{items:[step(1,1),step(4,4)]}));await p;})();
-S.snap={...S.snap,epoch:'two',timeline_rev:{sample:1},timelines:{}};m.adopt(S.snap);
-const p=m.sync('sample');await settle();await answer(1,data(1,{items:[step(4,40)]}));await p;
-assert.deepEqual(S.snap.timelines.sample.map(it=>it.status),['stopped','running']);   // the new run's own step runs
+const row=(k,text='t'+k)=>({seq:k,k,kind:'out',text});
+const first=m.sync('sample');await answer(0,data(1,{items:[row(5),row(6)]}));await first;
+S.snap.timeline_rev.sample=2;const p=m.sync('sample');await settle();
+await answer(1,data(2,{full:false,items:[row(2),row(5,'edited'),row(7)]}));await p;
+assert.deepEqual(S.snap.timelines.sample.map(it=>it.text),['edited','t6','t7']);
 ''')
 
-    def test_a_whole_feed_of_the_same_run_keeps_the_rows_being_read_and_leaves_no_hole(self):
+    def test_a_feed_that_outran_the_page_replaces_it_and_the_earlier_rows_loaded(self):
         self.js(r'''
-const row=(k,extra={})=>({seq:k,k,kind:'out',text:'t'+k,...extra});
-const step=(k,status)=>row(k,{kind:'tool',status});
-let trimmed=0;S.trimmed=()=>{trimmed++;};
-const get=async(rev,items)=>{S.snap.timeline_rev.sample=rev;const n=calls.length,p=m.sync('sample');await settle();await answer(n,data(rev,{items}));await p;return S.snap.timelines.sample;};
-await get(1,[step(1,'running'),row(2),step(3,'running'),row(4)]);
-// read above the bottom: the rows over the new first one stay, under their own numbers; the feed's rows are the truth
-S.reading=()=>true;
-let got=await get(2,[step(3,'done'),row(4),row(5)]);
-assert.deepEqual(got.map(it=>[it.k,it.status]),[[1,'stopped'],[2,undefined],[3,'done'],[4,undefined],[5,undefined]]);
-assert.equal(trimmed,0);
-// nothing in common with the new feed: what was between is unknown, so the old rows go, and the earlier ones loaded over them
-got=await get(3,[row(9),row(10)]);
-assert.deepEqual(got.map(it=>it.k),[9,10]);assert.equal(trimmed,1);
+const row=(k)=>({seq:k,k,kind:'out',text:'t'+k});const tops=[];
+S.trimmed=(name)=>{tops.push(S.snap.timelines[name][0].k);};S.reading=()=>true;
+const get=async(rev,items)=>{S.snap.timeline_rev.sample=rev;const n=calls.length,p=m.sync('sample');await settle();await answer(n,data(rev,{items}));await p;};
+await get(1,[]);await get(2,[row(1),row(2)]);
+assert.deepEqual(tops,[]);                          // a feed that had no rows: what was loaded above it still joins up
+await get(3,[row(9),row(10)]);
+assert.deepEqual(S.snap.timelines.sample.map(it=>it.k),[9,10]);assert.deepEqual(tops,[9]);   // told once the new feed is in
 ''')
 
     def test_a_session_with_no_conversation_id_is_not_carried(self):

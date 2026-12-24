@@ -40,10 +40,6 @@ attaches to each session's next message only what it has not seen yet; the page 
   first one still has nothing to start from
 - Test browsers left behind by a killed test run or a demo recording are found and stopped, also when the run had a
   temporary folder of its own
-- A step that has ended no longer stays "running" in a session's feed. When the page was away while a session went on for
-  more than 150 rows (a sleeping laptop, a background tab), it never heard how the steps above them ended, and the line at
-  the bottom could say "Step Bash runs for 1 h 35 min" over a finished step until the page was reloaded. Now the page gets
-  the whole live feed in such a case, and the rows you are reading stay where they are. Needs `hub restart web`
 - Voice control: "Send again" on dictated words that were not delivered answers no card that has opened since, like the
   first send. Needs `hub restart web` and a reload of the page
 - A scheduled job whose prompt has no words (a dash, for a job that only its check wakes) is titled by its id on the
@@ -75,6 +71,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   slow as a phone's, about 2 noticeable pauses in 12 seconds instead of 8. An update checks far fewer styles, updates that
   come together are drawn once, and the messages of a long chat are prepared in small portions with your clicks and keys
   going in between. How the page looks is unchanged. Reload the page; no setting is needed — thanks: @Eugenius-S (PR #268)
+- A chat you come back to has no hole in its feed. When a session went on for more than 150 rows while you were in another
+  chat, or the laptop slept, the page got only the newest of them: the rows in between were missing, and a step that had
+  ended there could stay "running", until the page was reloaded. Needs `hub restart web` — thanks:
+  @Eugenius-S (PR #272)
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing

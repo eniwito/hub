@@ -120,8 +120,9 @@ class RemovedSessionTimeline(unittest.TestCase):
 
 
 class ChangeOutsideTheWindow(unittest.TestCase):
-    """The page asks for what changed after its revision; a change it cannot get as a few rows brings the feed whole. A
-    step that ended 150 rows later never reached the page: it showed "running" for an hour and a half."""
+    """The page asks for what changed after its revision and gets it wherever in the live feed it is. It used to be looked
+    for in the newest 150 rows only: back in a chat that went on for more, the page had a hole in the middle of the feed,
+    and a step that ended above them showed "running" for an hour and a half."""
 
     def setUp(self):
         self.r, self.seq = views.Reader(), 0
@@ -140,7 +141,8 @@ class ChangeOutsideTheWindow(unittest.TestCase):
                 self.sync()
 
     def sync(self):
-        """What the page does with an answer: a whole feed replaces its rows, a part is merged by k."""
+        """What the page does with an answer: a whole feed replaces its rows, a part is merged by k. It is read above its
+        bottom here, so its older rows stay (timeline.js merge)."""
         got = self.r.timeline("a", self.since, self.epoch)
         self.fulls += got["full"]
         self.page = {**({} if got["full"] else self.page), **{it["k"]: it for it in got["items"]}}
@@ -160,36 +162,42 @@ class ChangeOutsideTheWindow(unittest.TestCase):
         self.assertEqual(self.running(), ["t1"])         # it is still running, and the page knows
         self.assertEqual(self.fulls, 1)                  # an open chat takes rows, not the feed whole on every event
         self.feed("turn.tool_result", id="t1", text="done")
-        self.assertTrue(self.sync()["full"])
+        got = self.sync()
+        self.assertEqual((got["full"], [it["id"] for it in got["items"]]), (False, ["t1"]))   # that row, not the feed anew
         self.assertEqual(self.running(), [])
         self.assertIn("done", [it["status"] for it in self.page.values() if it["kind"] == "tool"])
-        self.said(5, sync=True)
-        self.assertEqual(self.fulls, 2)                  # once, not from now on
 
-    def test_a_step_that_fell_out_of_the_feed_stops_running_on_the_page(self):
-        self.start()
-        self.sync()
-        self.said(views.TIMELINE_LIMIT + 5, sync=True)
-        self.assertEqual((self.running(), self.fulls), (["t1"], 1))
-        self.feed("turn.tool_result", id="t1", text="done")
-        self.assertTrue(self.sync()["full"])
-        self.assertEqual(self.running(), [])
-        self.said(5, sync=True)
-        self.assertEqual(self.fulls, 2)
-
-    def test_a_step_that_ended_and_then_fell_out_while_the_page_was_away(self):
+    def test_more_new_rows_than_the_live_feed_holds_bring_it_anew(self):
+        # what lies between the rows the page has and the oldest live one is not here, the end of the step neither
         self.start()
         self.sync()
         self.feed("turn.tool_result", id="t1", text="done")
         self.said(views.TIMELINE_LIMIT + 5)
         self.assertTrue(self.sync()["full"])
-        self.assertEqual(self.running(), [])
+        self.assertEqual((self.running(), len(self.page)), ([], views.SNAPSHOT_TAIL))
+        self.said(3)
+        self.assertFalse(self.sync()["full"])            # once, not from now on
+
+    def test_one_row_in_common_is_enough_to_go_on(self):
+        self.said(1)
+        self.sync()
+        self.said(views.TIMELINE_LIMIT - 1)
+        got = self.sync()
+        self.assertEqual((got["full"], len(got["items"])), (False, views.TIMELINE_LIMIT - 1))
+
+    def test_a_feed_that_moved_to_another_name_does_not_empty_the_page(self):
+        # a busy session renamed: its feed goes to the new name at once, the page still shows the old one
+        self.said(views.TIMELINE_LIMIT + 5)
+        self.sync()
+        self.r.timelines["b"] = self.r.timelines.pop("a")
+        self.r.touch("a")
+        self.assertEqual((self.sync()["full"], len(self.page)), (False, views.SNAPSHOT_TAIL))
 
     def test_more_new_rows_than_the_window_leave_no_hole(self):
         self.said(3)
         self.sync()
         self.said(200)
-        self.assertTrue(self.sync()["full"])
+        self.assertFalse(self.sync()["full"])
         ks = sorted(self.page)
         self.assertEqual(ks, list(range(ks[0], ks[0] + len(ks))))
         self.assertGreaterEqual(len(ks), 200)
@@ -201,14 +209,13 @@ class ChangeOutsideTheWindow(unittest.TestCase):
         got = self.sync()
         self.assertEqual((got["full"], len(got["items"])), (False, 20))
 
-    def test_a_service_row_the_page_never_gets_does_not_bring_the_feed_whole(self):
+    def test_a_service_row_is_not_given(self):
         self.said(200)
         self.sync()
-        line = self.r.timelines["a"]
-        quiet = next(it for it in line if it["kind"] == "sys")
+        quiet = next(it for it in self.r.timelines["a"] if it["kind"] == "sys")
         with mock.patch.object(views, "quiet_line", lambda it: it is quiet):
             self.r.touch("a", quiet)
-            self.assertFalse(self.sync()["full"])
+            self.assertEqual(self.sync()["items"], [])
 
 
 class ToolsStopWithProcess(unittest.TestCase):
