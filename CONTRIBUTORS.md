@@ -7,7 +7,7 @@ changes thank it):
 
 - [@visualpharm](https://github.com/visualpharm): 218 pull requests, 6 reports and ideas
 - [@kalimullin](https://github.com/kalimullin): 173 pull requests, 6 reports and ideas
-- [@Eugenius-S](https://github.com/Eugenius-S): 106 pull requests, 1 report or idea
+- [@Eugenius-S](https://github.com/Eugenius-S): 107 pull requests, 1 report or idea
 - [@ManyLattice](https://github.com/ManyLattice): 64 pull requests, 5 reports and ideas
 - [@eniwito](https://github.com/eniwito): 57 pull requests, 1 report or idea
 - [@Serjiios](https://github.com/Serjiios): 45 pull requests, 5 reports and ideas
