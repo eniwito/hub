@@ -91,6 +91,18 @@ class Heard(D.Dive):
                         *self.start(), js("D.hear.speech(true)"), {"sleep": 600}, js("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))"), js("D.hear.speech(false)"), {"sleep": 3300}, {"eval": f"[{LINE}]"})
         self.assertEqual(lines(got), [["For whom?|Didn't catch that, say it again. Say a name or press it: billing"], ["billing"], ["Listening|"]])
 
+    def test_what_is_over_does_not_come_back(self):
+        live = "(D.hear.speech(true), D.hear.live('{}'))"
+        got = self.page(*self.start(), js("D.runner.start([D.acts.open('billing')])"), js("D.stop()"), js("D.say({ line: 'The north is cut' })"), {"sleep": 5600}, js("D.redraw()"), {"eval": f"[{LINE}]"},
+                        # done by its live words, and its text comes when the next phrase has begun with the same word
+                        *self.start(), js(live.format("Open billing")), {"until": "location.hash === '#/s/billing'", "ms": 6000}, js("(location.hash = '#/s/design')"), {"sleep": 700}, js("D.hear.live('Open')"), js("D.hear.final('Open billing.')"),
+                        {"sleep": 2600}, {"eval": "[location.hash]"},
+                        # a question asked meanwhile is not against the plan
+                        *self.start(), js("(window.hits = 0, D.runner.start([{ id: 'open', name: 'maps', run: () => new Promise((r) => setTimeout(r, 300)), check: () => true }, { id: 'open', name: 'billing', run() { hits += 1; }, check: () => hits > 0 }]))"),
+                        js("phrase('what is there in the schedule for tomorrow')"), {"until": "hits === 1", "ms": 4000})
+        self.assertEqual(lines(got), [["Listening|"], ["#/s/design"]])
+        self.assertTrue(got[-1]["until"])
+
     def test_go_on_works_after_an_answer_was_read(self):
         got = self.page(*self.start(), js("D.runner.start([D.acts.open('billing')])"), js("D.stop()"), js("D.say({ line: 'The north is cut' })"), {"sleep": 5600}, js("phrase('go on')"), {"until": "location.hash === '#/s/billing'", "ms": 4000})
         self.assertTrue(got[-1]["until"])

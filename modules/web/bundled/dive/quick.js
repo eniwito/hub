@@ -50,10 +50,11 @@ export function createQuick(t, sounds) {
     return !!verb && cut(text, verb).split(" ").every((w) => !w || words.kind.includes(w));
   }
   // `hey` — the hub called by its name, before a request only: after "open" it is the session of that name
-  // `repeat` — "I said open maps": before a request only, "find what I said" is about the words
+  // `repeat` — "I said open maps", "go back, I said"; at the end of a search or a question they are its own words
+  const last = (text) => (head(text, words.find) || words.what.includes(text.split(" ")[0]) ? words.polite : [...words.repeat, ...words.polite]);
   function polite(text, hey = []) {
     for (;;) {
-      const f = head(text, hey) || head(text, words.repeat) || head(text, words.polite), g = words.polite.find((x) => text.endsWith(" " + x));
+      const f = head(text, hey) || head(text, words.repeat) || head(text, words.polite), g = last(text).find((x) => text.endsWith(" " + x));
       const left = g && text.slice(0, -g.length).trim();
       // a verb alone is no request: "press now" is about the tab "Now"
       if (f && f !== text) text = cut(text, f); else if (g && !verbOnly(left)) text = left; else return text;

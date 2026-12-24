@@ -66,7 +66,7 @@ test("only somebody's words retold are taken for a talk nearby by the page itsel
   for (const text of ["He said: \"Open the settings\"", "Then she asked to open billing", "I was told open maps", "I heard him say open maps yesterday"]) assert.equal(quick.retold(text), true, text);
   for (const text of ["What is mum doing?", "What did she say?", "Why?", "Open maps", "Ask billing what he said about the refunds", "Open the one where he said it is done", "Mum, I will call you back", "I said open maps", "Hey hub, she asked to open billing"]) assert.equal(quick.retold(text), false, text);
   // said once more with "I said" before it, a request is the same request
-  assert.deepEqual([quick.read("I said open maps", world("en")), quick.read("Open maps", world("en"))].map(told), ["open maps", "open maps"]);
+  assert.deepEqual(["I said open maps", "Open maps", "Go back I said"].map((x) => told(quick.read(x, world("en")))), ["open maps", "open maps", "back"]);
   const again = book("ru")["web.dive.say_repeat"].split("|");
   assert.equal(quick.read("Find what I said", world("en")).words, 3);
   for (const words of again) assert.equal(ru.retold(`${words} ${book("ru")["web.dive.say_open"].split("|")[0]} maps`), false, words);
