@@ -3204,11 +3204,12 @@ def view(st):
 
 def liaison_sessions(st):
     """{name: what it does} of the live sessions the liaison may pass a message to (the core's state is not given to it
-    whole): never the liaison itself and not an executor of someone's task."""
+    whole): never the liaison itself, not a critic (core/critic.py: it only reviews drafts) and not an executor of
+    someone's task."""
     return {n: ("hub session · " if s.get("kind") == "hub" else "") + (s.get("about") or "")[:200]
             for n, s in sorted((st.get("sessions") or {}).items())
             if s.get("state") not in ("removed", "closed", "failed") and not s.get("liaison")
-            and s.get("role") != "executor"}
+            and s.get("role") != "executor" and not s.get("critic")}
 
 
 def knock_notice(bus, fp, now):

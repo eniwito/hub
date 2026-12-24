@@ -109,7 +109,7 @@ class Loop(D.Dive):
         evals = [g["eval"] for g in got if "eval" in g and g["eval"] not in (1, True)][-3:]
         self.assertEqual(evals[0], "At work: maps. Nobody is waiting for you.|")
         self.assertTrue(evals[1].startswith("Within the last hour: maps: Cuts the tiles of the south."), evals[1])
-        self.assertEqual(evals[2][0], 0)
+        self.assertEqual(evals[2][0], 1)   # a question the page has no answer to is still for the hub: the microphone is on to speak to it
 
     def test_the_limits_left_are_told_window_by_window(self):
         soon = time.time() + 3600
@@ -127,7 +127,7 @@ class Loop(D.Dive):
         for i in range(60):
             self.ev("session.said", "design", text=f"Line {i} of the plan.")
         top = "Math.round(document.querySelector('#main .feed').scrollTop)"
-        got = self.page(*self.start(), {"sleep": 400}, {"eval": top}, js("phrase('a page higher if you can')"), *calls(["scroll", {"where": "up"}]), {"eval": top}, js("phrase('what if a little lower')"),
+        got = self.page(*self.start(), {"sleep": 400}, {"eval": top}, js("phrase('a page higher if you can')"), *calls(["scroll", {"where": "up"}]), {"eval": top}, js("phrase('somewhat lower if you can')"),
                         *calls(["scroll", {"where": "aside"}], n=2), {"eval": "told.at(-1)[1]"})
         at = [g["eval"] for g in got if isinstance(g.get("eval"), (int, str)) and g["eval"] is not True and g["eval"] != 1]
         self.assertTrue(0 < at[1] < at[0], at)
@@ -151,7 +151,7 @@ class Loop(D.Dive):
         self.assertFalse(got[-1]["eval"][1], got[-1]["eval"])
 
     def test_an_answer_waits_for_what_the_newer_phrase_turns_out_to_be(self):
-        for said, line in (("-", "maps is not done.|More details"), ("The schedule is empty.", "The schedule is empty.|"), (None, "maps is not done.|More details")):   # a talk nearby; a question of its own
+        for said, line in (("-", "maps is not done.|I took that as not for me Do it"), ("The schedule is empty.", "The schedule is empty.|"), (None, "maps is not done.|ChatGPT didn't answer More details")):   # a talk nearby; a question of its own
             with self.subTest(said):
                 got = self.page(*self.start(), *about("is maps done with the north"), js("window.old = asked.at(-1)[0]"), js("phrase('yes yes what is in the schedule')"),
                                 js("D.hear.answer({ no: old, text: 'maps is not done.' })"), {"sleep": 200}, {"eval": LINE}, js(f"answer({json.dumps(said)})" if said else "D.hear.answer({ no: asked.at(-1)[0], text: '', why: 'failed' })"), {"sleep": 200}, {"eval": LINE})

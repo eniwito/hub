@@ -12,15 +12,25 @@ is off, as it is by default, nothing starts or goes on: why "disabled".
 - POST /api/dive/tool {run, id, text, ok} — what came of a call. The page read it from the hub's own pages, masked
   already; it leaves for OpenAI, so the mask of keys goes over it once more;
 - POST /api/dive/drop {run, no} — nobody waits for the answer about this phrase any more;
-- POST /api/dive/stop {run}.
+- POST /api/dive/stop {run};
+- POST /api/dive/log {k, n, len, wait, ms, how, rule} — a line for the hub's log (stderr, logs/hub-up.log): what became of a
+  phrase. Numbers and the codes of HOW and RULES only: what was said, a name or a sound has no way into it.
 Nothing here writes to the journal, sends a message or answers a card."""
 import json
+import sys
 from urllib.parse import parse_qs, urlsplit
 
 from core import cutout, redact
 
-PATHS = ("/api/dive/start", "/api/dive/ask", "/api/dive/tool", "/api/dive/drop", "/api/dive/stop")
+PATHS = ("/api/dive/start", "/api/dive/ask", "/api/dive/tool", "/api/dive/drop", "/api/dive/stop", "/api/dive/log")
 SDP_MAX, TEXT_MAX, NAMES_MAX, RESULT_MAX = 64_000, 2000, 120, 16_000
+
+# how a phrase ended, as the plate showed it, and by which rule of the page (modules/web/bundled/dive/book.js, main.js)
+HOW = {"answer", "ask", "stopped", "done", "unheard", "not_mine", "lost", "newer", "off", "no_text"}
+RULES = {"live", "live_words", "stop", "after_stop", "off", "send", "undo", "resume", "yes", "no", "remarks", "retold", "model", "insisted",
+         "nothing_shown", "ask", "more", "info", "which", "open", "press", "find", "theirs", "back", "close", "home", "list", "down", "up",
+         "end", "top", "next", "prev", "lost_slow", "lost_failed", "lost_limit", "lost_no_login", "lost_over"}
+OFF = {"asked", "quiet", "network", "failed", "limit", "no_login", "mic_none", "mic_denied", "other_tab", "old", "browser", "https", "no_codex", "no_wall", "no_ears", "disabled"}
 
 
 def carried(slot):
@@ -93,7 +103,34 @@ def _ask(ears, run, body):
         return 409, {"error": e.code, "why": e.code}
 
 
+def line(body):
+    """The line of the log, or "": whatever is not a number or a known code is left out, so no word gets in."""
+    def num(k, most=600_000):
+        v = body.get(k)
+        return min(max(v, 0), most) if isinstance(v, int) and not isinstance(v, bool) else 0
+
+    def code(k, known):
+        v = body.get(k)
+        return v if isinstance(v, str) and v in known else "other"
+    k = body.get("k")
+    if k == "on":
+        return "on"
+    if k == "off":
+        return f"off ({code('how', OFF)})"
+    if k == "sound":
+        return f"a sound of {num('ms')} ms, no words came of it"
+    if k != "phrase":
+        return ""
+    return (f"phrase {num('n')}: {num('len')} characters, text {num('wait')} ms after the voice, "
+            f"{code('how', HOW)} by {code('rule', RULES)} in {num('ms')} ms")
+
+
 def act(web, path, body):
+    if path == "/api/dive/log":
+        said = line(body)
+        if said:
+            print(f"voice control: {said}", file=sys.stderr, flush=True)
+        return 200, {"ok": bool(said)}
     ears = _ears()
     if not ears:
         return 409, {"error": "no_ears", "why": "no_ears"}

@@ -2,10 +2,11 @@
 first 2 KB of it and passed letters to the wrong session."""
 import tests  # noqa: F401 — keeps the machine's settings out
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 
-from core import buscli, liaison
+from core import buscli, chatscli, liaison
 
 THRESHOLD = 30_000   # bytes, not characters: past it Claude Code saves a command's output to a file and shows 2 KB of it
 
@@ -171,6 +172,39 @@ class ByWords(unittest.TestCase):
     def test_another_session_has_no_part_in_it(self):
         with self.assertRaises(SystemExit):
             run(state(3), "maps", me="billing")
+
+
+class Critics(unittest.TestCase):
+    """The critics of the core (core/critic.py) sleep by hundreds next to the sessions; they get no letters."""
+    ROWS = {"critic-maps": {"state": "asleep", "critic": True, "about": "reviews the tiles"},
+            "maps": {"state": "asleep", "about": "the tiles"},
+            # by the core's mark, not by the name: a session of the owner's from before the critics took it
+            "critic-notes": {"state": "idle", "about": "notes on the tiles"}}
+
+    def test_they_are_not_offered_an_ordinary_sleeping_session_is(self):
+        for words in ((), ("tiles",)):
+            self.assertEqual(sorted(names(run({"sessions": self.ROWS}, *words))), ["critic-notes", "maps"])
+
+    def passed(self, main, to):
+        puts, out = [], io.StringIO()
+        with redirect_stdout(out):
+            code = main(["pass", "b1", to], lambda *a, **k: puts.append(a[0]))   # None: the core has not answered yet
+        return code, out.getvalue(), puts
+
+    def bus(self, argv, put):
+        return buscli.main(argv, put, lambda: {"sessions": self.ROWS, "bus": {}}, tempfile.gettempdir(), me=liaison.NAME,
+                           rejected={})
+
+    def chats(self, argv, put):
+        return chatscli.main(argv, put, lambda: {"sessions": self.ROWS}, {})
+
+    def test_a_letter_or_a_chat_message_is_not_passed_to_one(self):
+        for main, asked in ((self.bus, "bus.pass_requested"), (self.chats, "chat.pass_requested")):
+            code, out, puts = self.passed(main, "critic-maps")
+            self.assertEqual((code, puts), (1, []))
+            self.assertIn("critic-maps is a critic", out)
+            for name in ("maps", "critic-notes", "nobody"):   # nobody — the core's own refusal
+                self.assertEqual(self.passed(main, name)[2], [asked])
 
 
 if __name__ == "__main__":

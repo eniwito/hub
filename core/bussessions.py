@@ -26,6 +26,12 @@ def rows(st):
     return sorted(out, key=lambda r: (not r[2], r[0]))
 
 
+def refusal(st, name):
+    """Why a command does not ask the core to pass a message to this session, or None: a critic is asleep like the
+    others, but it reads and answers nothing. Not a rule of the fold: a journal folds as it was lived."""
+    return i18n.t("cli.bus.pass_critic", name=name) if ((st.get("sessions") or {}).get(name) or {}).get("critic") else None
+
+
 def _line(row, width):
     """A line cut to width; the name is never cut."""
     name, about, hub = row

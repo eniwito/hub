@@ -51,10 +51,19 @@ attaches to each session's next message only what it has not seen yet; the page 
   1.6, `hub schedule list` 0.75 s instead of 1.5 (a state of 64 MB). A command no longer copies the whole state in memory
   to read the last event, and does not spend a third of a second on clearing it away after the answer. Nothing to turn
   on; the core itself takes it up with `hub restart`
+- Voice control: a command is no longer met with silence. The plate went on saying "Listening" when a phrase had been taken
+  for talk nearby, when its text did not come, or when music or somebody's voice in the room held the request back. Now
+  whatever is said while the microphone is on is for the hub, with no "hub" and no name of a session in it, unless it is
+  plainly said to somebody else; then the plate says "I took that as not for me" with a button "Do it". Words not made
+  out, no answer from ChatGPT and a microphone whose words do not come through are told of too. A cough or a chair no
+  longer cancels a request under way, and noise no longer holds it for longer than two seconds. Sending, answering cards
+  and deleting are as they were. For each phrase the hub's log (`hub-up.log`) has a line: its length, how long it took,
+  how it ended and why; never a word of it, a name or a sound. Needs `hub restart web` and a reload of the page
 - Letters from other hubs reach the right session on a hub with hundreds of them. The liaison picks the addressee from
   `hub bus sessions`, and the list had outgrown what Claude Code shows a model at once: it saw the first few names. The
   list is now a short line per session and always fits, the hub session first; `hub bus sessions <words>` finds the
-  sessions by words of the letter, the best match first. The liaison searches by itself; nothing to turn on
+  sessions by words of the letter, the best match first. The critics, which sleep by hundreds next to the sessions, are
+  not in it, and a letter is not passed to one. The liaison searches by itself; nothing to turn on
 - Voice control is an experimental feature and is off by default now, while it is being improved: no item in the ☰ menu, no
   microphone, nothing runs for it. If you use it, turn it on once in Settings → Plugins → "Voice control"; the choice is
   kept. Needs `hub restart web` and a reload of the page
