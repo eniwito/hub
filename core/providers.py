@@ -327,6 +327,9 @@ def norm(event):
         return ("empty",)
     kind, d = event
     blocked = tuple(sorted((n, _secs(t)) for n, t in (d.get("blocked") or {}).items()))
+    if kind == "account.switched" and d.get("to") == d.get("from") and not any(
+            d.get(k) for k in ("restart", "free", "refresh", "fresh")):
+        return ("empty",)   # the built-in lets go of a choice by hand; the same answer of a module is not written (profiles.events)
     if kind == "account.switched":
         return ("switch", d.get("to"), bool(d.get("restart")), bool(d.get("free")), bool(d.get("refresh")), blocked)
     if kind == "account.exhausted":

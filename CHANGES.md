@@ -78,6 +78,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   long recording is given more time for its answer: 25 s for 5 minutes of sound, 55 s for 15, no more than 2 minutes; it
   was 10 s for any length. The hub's log has the HTTP status of a refusal. Needs `hub restart web telegram` — thanks:
   @Eugenius-S (PR #270)
+- Claude accounts, `hub accounts prefer reset`: the pool moves to an account whose week resets within a day also for a small
+  rest of it (over 5% up to the switch threshold, not 15%), and an account picked by hand is held no longer than until its
+  own week resets; the same command said again lets go of it at once. Needs `hub restart`
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
