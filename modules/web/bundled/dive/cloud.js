@@ -26,7 +26,7 @@ const mute = () => drawing("dive-mic", "0 0 20 20", [["rect", { x: 7, y: 2, widt
   ["path", { d: "M4 9.5a6 6 0 0 0 12 0M10 15.5V18M3 3l14 14" }]]);
 
 // doc — another window's document (the small window over other programs): the plate alone, as large as that window
-export function createCloud({ el, t, onStop, onClose, onName, doc = null }) {
+export function createCloud({ el, t, onStop, onClose, onName, onRead = () => {}, doc = null }) {
   const root = el("div", "dive"), cloud = el("div", "dive-cloud"), line = el("div", "dive-line");
   const pointer = arrow(), light = el("div", "dive-light");
   const sign = el("button", "dive-sign"), first = el("span", "dive-first"), more = el("small", "dive-more");
@@ -85,6 +85,7 @@ export function createCloud({ el, t, onStop, onClose, onName, doc = null }) {
     if (over) { fade = setTimeout(away, 1000); return; }
     put(first, t("web.dive.listening")); put(more, "");
     last = "";   // the same answer once more is a new one
+    onRead();
     settle();
   }
 
@@ -184,6 +185,7 @@ export function createCloud({ el, t, onStop, onClose, onName, doc = null }) {
     // how loud it is now, as the ears measure it (the root mean square of the sound: a voice is some 0.02…0.2)
     level(rms) { loud = Math.min(1, Math.sqrt(Math.max(0, rms - 0.008) / 0.12)); },
     owns: (node) => cloud.contains(node),
+    held: () => over,   // the mouse is on the plate: what it says stays
     on() {
       place();
       if (doc) return;

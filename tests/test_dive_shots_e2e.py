@@ -132,11 +132,10 @@ class Shots(D.Dive):
         self.assertEqual(got[-1]["eval"], "#/s/design")
 
     def test_a_remark_in_the_words_of_a_question_reaches_the_model(self):
-        # people nearby ask each other such things, so with no list begun it is theirs
+        # with a list begun and without one: the microphone is on to speak to the hub
         got = self.page(*self.at(), said("Is it me or the header is too dark"), {"eval": "asked.length"}, said("Remark: the button is small"), {"sleep": 300}, said("Is it me or the header is too dark"),
                         {"eval": "asked.map((x) => x[1]).join()"})
-        self.assertEqual([g["eval"] for g in got if "eval" in g][-1], "Is it me or the header is too dark")
-        self.assertIn(0, [g["eval"] for g in got if "eval" in g])
+        self.assertEqual([g["eval"] for g in got if "eval" in g][-1], ",".join(["Is it me or the header is too dark"] * 2))
 
     def test_taking_back_a_snap_that_took_nothing_keeps_the_remark(self):
         got = self.page(*self.at(), said("Remark: the label is small"), {"sleep": 500}, said("Snap"), {"sleep": 500}, said("undo"), {"sleep": 200}, said("That's all for design"),

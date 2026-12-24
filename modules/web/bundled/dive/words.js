@@ -56,7 +56,7 @@ export function which(t, names, lang = globalThis.document?.documentElement.lang
   return t("web.dive.which", { names: list });
 }
 // what was heard is shown only here: it was not understood
-export const unheard = (t, text) => ({ line: t("web.dive.unheard", { text }), more: t("web.dive.unheard_more") });
+export const unheard = (t, text) => ({ line: t("web.dive.unheard", { text }), more: t("web.dive.unheard_more"), how: "unheard" });
 
 // "text ·name· text" → ["text ", { name }, " text"]
 export const parts = (line) => line.split(NAME).map((x, i) => (i % 2 ? { name: x } : x)).filter((x) => x !== "");

@@ -61,15 +61,14 @@ test("talk that is a little like a name opens nothing by itself", () => {
   const quick = make("en"), items = ["billing", "tiles-dev", "maps", "design", "search", "docs", "reports"].map((n) => ({ id: n, names: [n] }));
   for (const text of ["show me the details", "show me the results"]) assert.equal(quick.sole(text, items), "", text);
 });
-test("questions people ask each other do not reach the model; those with something of the hub do", () => {
-  const quick = make("en"), { places } = world("en");
-  for (const text of ["What is mum doing?", "Who is cooking tonight", "How is Helen?", "What did she say?", "Why is the car in the yard"]) assert.equal(quick.foreign(text, places), true, text);
-  for (const text of ["Which session mended the relay?", "What is on the screen?", "Is billing done with the refunds?", "Open maps", "Ask billing what it does", "How fast is this working?"]) assert.equal(quick.foreign(text, places), false, text);
-  for (const text of ["He said: \"Open the settings\"", "Then she asked to open billing", "I was told open maps", "I heard him say open maps yesterday"]) assert.equal(quick.foreign(text, places, "maps"), true, text);
-  assert.equal(quick.foreign("Ask billing what he said about the refunds", places), false);
-  assert.equal(quick.foreign("What did she say?", places, "maps"), false);   // right after the hub has spoken of maps
-  assert.deepEqual([quick.foreign("Why?", places), quick.foreign("Why?", places, "maps"), quick.foreign("Hey hub, what is going on?", places)], [true, false, false]);
-  assert.equal(make("ar").foreign("\u0645\u0627 \u0647\u064a \u0627\u0644\u0645\u0647\u0627\u0645 \u0627\u0644\u0645\u0641\u062a\u0648\u062d\u0629", places), false);   // "what are the open tasks", the article in one word with it
+test("only somebody's words retold are taken for a talk nearby by the page itself", () => {
+  const quick = make("en"), ru = make("ru");
+  for (const text of ["He said: \"Open the settings\"", "Then she asked to open billing", "I was told open maps", "I heard him say open maps yesterday"]) assert.equal(quick.retold(text), true, text);
+  for (const text of ["What is mum doing?", "What did she say?", "Why?", "Open maps", "Ask billing what he said about the refunds", "Open the one where he said it is done", "Mum, I will call you back", "I said open maps"]) assert.equal(quick.retold(text), false, text);
+  // said once more with "I said" before it, a request is the same request
+  assert.deepEqual([quick.read("I said open maps", world("en")), quick.read("Open maps", world("en"))].map(told), ["open maps", "open maps"]);
+  const again = book("ru")["web.dive.say_polite"].split("|").slice(-5);
+  for (const words of again) assert.equal(ru.retold(`${words} ${book("ru")["web.dive.say_open"].split("|")[0]} maps`), false, words);
 });
 test("it and more are about the session last spoken of, and about nothing when that was long ago", () => {
   const quick = make("en"), here = world("en");
@@ -90,7 +89,6 @@ test("find with a task after it is not a search for all those words", () => {
   for (const text of ["Find the session that mended the relay and open it", "Find who did the tiles", "Search for billing and open it"]) assert.equal(quick.read(text, here), null, text);
   for (const text of ["Find everything about tiles", "Find open questions", "Find the release note", "Search for the maps that"]) assert.equal(quick.read(text, here)?.do, "find", text);
   for (const [lang, text] of [["de", "Suche die Rechnung"], ["fr", "Cherche la facture"], ["es", "Busca la factura"]]) assert.equal(make(lang).read(text, { places: [], controls: [] })?.do, "find", text);
-  for (const text of ["Who broke maps yesterday", "Who is maps waiting for"]) assert.equal(quick.foreign(text, here.places), false, text);
   assert.equal(quick.about("Which session mended the relay?", here.places), "");
 });
 test("a question of other words that names one session goes with its data; a request for it does not", () => {

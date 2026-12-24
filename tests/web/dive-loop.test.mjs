@@ -76,8 +76,11 @@ test("steps go one after another; what could not be read or done is said so", as
 test("a phrase said to people stays theirs, whatever the next call says", async () => {
   const { loop, log, phrase } = bench(), a = phrase();
   await loop.call(a, call("open", { id: "maps", to: "people" })); await loop.call(a, call("open", { id: "maps" }));
-  const b = phrase(); await loop.call(b, { id: "x", tool: "open", args: { id: "maps" } });
-  assert.ok(log.length === 3 && log.every((x) => x.includes("no It is not said to the hub")), log.join("\n"));
+  assert.ok(log.length === 2 && log.every((x) => x.includes("no It is not said to the hub")), log.join("\n"));
+  // the microphone is turned on to speak to the hub: a call that says nothing of whom is for it, and so is a phrase the person has confirmed
+  const b = phrase(), c = phrase({ mine: true });
+  await loop.call(b, { id: "x", tool: "open", args: { id: "maps" } }); await loop.call(c, call("open", { id: "maps", to: "people" }));
+  assert.deepEqual([b.to, c.to, log.slice(2).filter((x) => x.includes("not said to the hub"))], ["hub", "hub", []]);
 });
 
 test("an answer shows as it is written, also by the live words; a mark and an act do not", async () => {

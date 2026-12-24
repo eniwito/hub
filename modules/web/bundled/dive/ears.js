@@ -2,9 +2,8 @@
 // answer, modules/web/diveweb.py), and what comes back through the hub: words as they are said, the finished phrase, what
 // the small model wants done for it. The first sound is found here, on the sound itself: the words come two seconds later.
 import { post } from "/static/js/api.js";
+import { createGate } from "./gate.js";
 
-const QUIET = 700;     // ms without sound: the person stopped speaking
-const LOUD = 0.012;    // the least level taken for speech, over a floor that follows the room
 const TICK = 30;       // ms between looks at the level
 const LOST = 10_000;   // ms without the hub's server: the microphone goes off
 
@@ -43,11 +42,11 @@ export function createEars(on) {
     wake(); sound.onstatechange = wake;   // a call or another device took the sound away: it comes back by itself
     const look = sound.createAnalyser(), buf = new Float32Array(look.fftSize = 1024);
     sound.createMediaStreamSource(c.stream).connect(look);
-    let floor = 0.004, loud = 0, last = 0;
+    c.gate = createGate(on.speech);
     c.timer = setInterval(() => {
       // a sound that does not run is not silence: nothing has been looked through, so nothing is sent (send.js)
       if (sound.state !== "running" || !c.stream.getAudioTracks()[0]?.enabled) {
-        if (c.speaking) { c.speaking = false; on.speech(false); }
+        c.gate.end();
         return;
       }
       look.getFloatTimeDomainData(buf);
@@ -56,14 +55,7 @@ export function createEars(on) {
       const level = Math.sqrt(sum / buf.length), at = performance.now();
       until = at;
       on.level?.(level);
-      if (level > Math.max(LOUD, floor * 3)) {
-        last = sounded = at;
-        if (!c.speaking && ++loud >= 2) { c.speaking = true; on.speech(true); }
-      } else {
-        loud = 0;
-        if (!c.speaking) floor = floor * 0.98 + level * 0.02;
-        if (c.speaking && at - last > QUIET) { c.speaking = false; on.speech(false); }
-      }
+      if (c.gate.take(level, at)) sounded = at;
     }, TICK);
   }
 
@@ -116,7 +108,7 @@ export function createEars(on) {
       if (!window.isSecureContext) return "https";   // a page over plain http has no microphone at all
       if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) return "browser";
       close(now);
-      const c = now = { stream: null, pc: null, sound: null, timer: 0, run: "", speaking: false, gone: false };
+      const c = now = { stream: null, pc: null, sound: null, timer: 0, run: "", gate: null, gone: false };
       let stream;
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
       catch (e) { return e?.name === "NotAllowedError" ? "mic_denied" : "mic_none"; }
@@ -132,7 +124,9 @@ export function createEars(on) {
     tell: (id, text, ok) => { if (now?.run) post("/api/dive/tool", { run: now.run, id, text, ok }); },
     drop: (no) => { if (now?.run) post("/api/dive/drop", { run: now.run, no }); },
     // the strip cannot be seen: nothing is heard
-    hear(yes) { const track = now?.stream?.getAudioTracks()[0]; if (track) track.enabled = yes; if (!yes && now?.speaking) { now.speaking = false; on.speech(false); } },
+    hear(yes) { const track = now?.stream?.getAudioTracks()[0]; if (track) track.enabled = yes; if (!yes) now?.gate?.end(); },
+    // a line for the hub's log: numbers and codes, never a word (book.js); the page may be on its way out
+    log: (line) => { fetch("/api/dive/log", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Hub": "1" }, body: JSON.stringify(line) }).catch(() => {}); },
     stop() { close(now); },
   };
 }

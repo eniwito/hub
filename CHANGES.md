@@ -51,6 +51,14 @@ attaches to each session's next message only what it has not seen yet; the page 
   1.6, `hub schedule list` 0.75 s instead of 1.5 (a state of 64 MB). A command no longer copies the whole state in memory
   to read the last event, and does not spend a third of a second on clearing it away after the answer. Nothing to turn
   on; the core itself takes it up with `hub restart`
+- Voice control: a command is no longer met with silence. The plate went on saying "Listening" when a phrase had been taken
+  for talk nearby, when its text did not come, or when music or somebody's voice in the room held the request back. Now
+  whatever is said while the microphone is on is for the hub, with no "hub" and no name of a session in it, unless it is
+  plainly said to somebody else; then the plate says "I took that as not for me" with a button "Do it". Words not made
+  out, no answer from ChatGPT and a microphone whose words do not come through are told of too. A cough or a chair no
+  longer cancels a request under way, and noise no longer holds it for longer than two seconds. Sending, answering cards
+  and deleting are as they were. For each phrase the hub's log (`hub-up.log`) has a line: its length, how long it took,
+  how it ended and why; never a word of it, a name or a sound. Needs `hub restart web` and a reload of the page
 
 ## 2026-12-23
 - Voice control of the page. Turn it on in the ☰ menu, "Voice control": a small plate appears over the page, moving nothing
