@@ -1,7 +1,8 @@
 """What the guards of one kind of session share (liaison_guard, spec_guard, critic_guard; hosts/common.write_hook_settings
-puts them on the tool calls): the call read from Claude Code and the answer to it. No objection — silence and exit 0, an
-objection — a deny with its reason; no answer of the guard's own (an exception, LIMIT s gone) — exit 2 with a word on
-stderr, a refusal for Claude Code too. Stdlib only: a guard imports it before the hub's code."""
+puts them on the tool calls): the call read from Claude Code and the answer to it. No objection — exit 0 and silence (a
+critic's guard: an allow), an objection — a deny with its reason; no answer of the guard's own (an exception, LIMIT s
+gone) — exit 2 with a word on stderr, a refusal for Claude Code too. Stdlib only: a guard imports it before the hub's
+code."""
 import json
 import os
 import sys
@@ -27,8 +28,9 @@ def arm():
     late.start()
 
 
-def give(reason):
-    """Answers one call: reason(tool, tool_input, hook) -> None or the refusal's text."""
+def give(reason, allow=False):
+    """Answers one call: reason(tool, tool_input, hook) -> None or the refusal's text. allow — no objection is said aloud:
+    a session with no permission of its own (the critic) is refused by Claude Code when its guard is silent."""
     hook = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     tool, tool_input = hook["tool_name"], hook.get("tool_input") or {}
     if not isinstance(tool, str) or not isinstance(tool_input, dict):
@@ -37,3 +39,5 @@ def give(reason):
     if why:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                  "permissionDecisionReason": why}}), flush=True)
+    elif allow:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow"}}), flush=True)

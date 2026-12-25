@@ -7,21 +7,18 @@ the reason. Its command line gives it only those tools (--tools, dontAsk) and no
 Code adds later, or a flag a module puts on the line, does not open a write.
 On Codex the same tools stand in the core's hook (hooks/deny_hint.py -> codex_reason), reading — in its sandbox
 (hosts/codex_critic.py)."""
-import json
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-try:
-    from core import criticscope
-    from core.critic import TOOLS as OPEN   # the same list the command line gives (hosts/streamjson)
-except Exception as e:  # noqa: BLE001 — the code changed under it: only exit code 2 refuses, any other error opens the call
-    if __name__ != "__main__":
-        raise
-    print(f"The critic's guard could not start ({type(e).__name__}): nothing is open.", file=sys.stderr)
-    sys.exit(2)
+if __name__ == "__main__":   # before the hub's code is imported
+    sys.excepthook = lambda *_: os._exit(2)   # until answer.arm puts its own, with a word
+    from hooks import answer
+    answer.arm()
+from core import criticscope   # noqa: E402
+from core.critic import TOOLS as OPEN   # noqa: E402 — the same list the command line gives (hosts/streamjson)
 OUTSIDE = ("This path is closed to you: a critic reads its draft, its evidence and its folder, nothing else. Do not look "
            "for another way to it — name what you could not check in your answer.")
 WHY = ("You are a critic: you read and change nothing — only Read, Grep and Glob are open to you; the shell, edits, "
@@ -83,18 +80,12 @@ def codex_reason(tool, tool_input):
     return None
 
 
-def main():
-    try:
-        hook = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
-        why = reason(hook.get("tool_name"), hook.get("tool_input") or {}, hook.get("cwd"),
-                     [*criticscope.roots_of(os.environ),
-                      *criticscope.own_output(hook.get("session_id"), hook.get("transcript_path"))])
-    except Exception:  # noqa: BLE001 — whatever failed, nothing is open
-        why = WHY
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                             "permissionDecisionReason": why} if why else
-                      {"hookEventName": "PreToolUse", "permissionDecision": "allow"}}))
+def of_call(tool, tool_input, hook):
+    """reason, for a call as Claude Code hands it over: with the list of the launch and the critic's own long answers."""
+    return reason(tool, tool_input, hook.get("cwd"),
+                  [*criticscope.roots_of(os.environ),
+                   *criticscope.own_output(hook.get("session_id"), hook.get("transcript_path"))])
 
 
 if __name__ == "__main__":
-    main()
+    answer.give(of_call, allow=True)

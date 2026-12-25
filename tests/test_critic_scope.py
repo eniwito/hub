@@ -590,8 +590,9 @@ class Guard(Folders):
             with open(path, encoding="utf-8") as f:
                 line = next(h["command"] for g in json.load(f)["hooks"]["PreToolUse"] for h in g["hooks"]
                             if "critic_guard" in h["command"])
-            return subprocess.run(platforms.current.hook_shell(line), input="{}", capture_output=True, text=True,
-                                  timeout=60).returncode
+            call = json.dumps({"tool_name": "Read", "tool_input": {"file_path": self.draft}, "cwd": self.own})
+            return subprocess.run(platforms.current.hook_shell(line), input=call, capture_output=True, text=True,
+                                  timeout=60, env=self.env).returncode
         broken = self.put("broken", "#!/bin/sh\nkill -9 $$\n")
         os.chmod(broken, 0o755)
         self.assertEqual([code(sys.executable), code(self.at("gone/python")), code(broken)], [0, 2, 2])
