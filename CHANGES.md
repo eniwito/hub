@@ -72,6 +72,12 @@ attaches to each session's next message only what it has not seen yet; the page 
   liaison retyped the text with a slip, its refusal now names your card and the first place where the two texts differ. It
   used to say that there was no word of yours, and you were asked again. What goes out and what does not is unchanged.
   Takes effect after `hub restart`
+- Settings → Secrets: a change you did not get to save no longer disappears without a word. When the PIN's time ran out
+  with a secret's window open, the window closed the same way as after "Save"; now the PIN form says that your
+  changes were not saved. And a page that updates itself waits while such a window has an unsaved tick ("into
+  commands"), as it already did for typed text. Needs `hub restart web` and a reload of the page
+- The hub's log says why a secret was not saved: a refused "Save" (400, 409) leaves a line with the reason's code and the
+  secret's name, without its value or note. Needs `hub restart web`
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the

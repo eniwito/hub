@@ -7757,6 +7757,7 @@
  "web.secrets.pin_lock": "锁定密钥",
  "web.secrets.pin_locked": "错误次数过多：请 {minutes} 分钟后再试",
  "web.secrets.pin_new": "新 PIN",
+ "web.secrets.pin_not_saved": "保存前已锁定：您的更改未保存。请输入 PIN 后重新修改",
  "web.secrets.pin_open": "打开",
  "web.secrets.pin_row": "PIN",
  "web.secrets.pin_row_hint": "用于打开此标签页。智能体无需 PIN",

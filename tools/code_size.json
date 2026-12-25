@@ -834,7 +834,7 @@
   "modules/web/push.py::Push.payload": [21, 28],
   "modules/web/push.py::Push.register": [27, 24],
   "modules/web/push.py::Push.tick": [61, 69],
-  "modules/web/secretsweb.py::act": [44, 73],
+  "modules/web/secretsweb.py::act": [32, 59],
   "modules/web/secretsweb.py::add": [29, 30],
   "modules/web/server.py::Web.accounts_probe": [36, 53],
   "modules/web/server.py::Web.act": [302, 423],

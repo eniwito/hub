@@ -5875,6 +5875,7 @@
  "web.secrets.pin_is_set": "A PIN is already set",
  "web.secrets.pin_lock": "Lock the secrets",
  "web.secrets.pin_locked": "Too many wrong tries: try again in {minutes} min",
+ "web.secrets.pin_not_saved": "Locked before the save: your changes were not saved. Enter the PIN and make them again",
  "web.secrets.pin_new": "New PIN",
  "web.secrets.pin_open": "Open",
  "web.secrets.pin_row": "PIN",

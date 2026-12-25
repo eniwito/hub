@@ -7874,6 +7874,7 @@
  "web.secrets.pin_lock": "Gizli bilgileri kilitle",
  "web.secrets.pin_locked": "Çok fazla hatalı deneme: {minutes} dk sonra tekrar deneyin",
  "web.secrets.pin_new": "Yeni PIN",
+ "web.secrets.pin_not_saved": "Kaydetmeden önce kilitlendi: değişiklikleriniz kaydedilmedi. PIN'i girip değişiklikleri yeniden yapın",
  "web.secrets.pin_open": "Aç",
  "web.secrets.pin_row": "PIN",
  "web.secrets.pin_row_hint": "Bu sekmeyi açar. Ajanların buna ihtiyacı yok",

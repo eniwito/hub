@@ -7915,6 +7915,7 @@
  "web.secrets.pin_lock": "Verrouiller les secrets",
  "web.secrets.pin_locked": "Trop de tentatives erronées : réessayez dans {minutes} min",
  "web.secrets.pin_new": "Nouveau PIN",
+ "web.secrets.pin_not_saved": "Verrouillé avant l'enregistrement : vos modifications n'ont pas été enregistrées. Saisissez le code PIN et refaites-les",
  "web.secrets.pin_open": "Ouvrir",
  "web.secrets.pin_row": "PIN",
  "web.secrets.pin_row_hint": "Ouvre cet onglet. Les agents n'en ont pas besoin",
