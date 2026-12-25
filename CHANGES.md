@@ -40,6 +40,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   (by `hub send liaison --to <contact>`), such as "check the prices first" or a question to it, now reach that session —
   the liaison closes the request with them as the reason, up to 300 characters. Before, they stayed with the liaison. A
   change of the text still comes back as a new form. Needs `hub restart` — thanks: @eniwito (PR #284)
+- A session knows before it sends that its words to another hub go at once. `hub contacts find` now says "goes at once,
+  word for word, no card" for a hub the core sends to itself, instead of "through the liaison"; the answer after sending
+  says why it went and that the owner was not shown the text first; `hub send --help` asks for the text the person will
+  read. Routing and rights are unchanged. Nothing to do on update — thanks: @kalimullin (PR #286)
 
 ### For sessions
 - `hub critic` opens to the critic only the draft, the `--evidence` files and one folder. A file it needs beside them —
