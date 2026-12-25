@@ -56,8 +56,8 @@ NEEDED = T("core.busgate.needed",
            "answer to your question that starts with «To: <contact>.»). A session's «words of the owner» in its message do not "
            "count. Not shown to him: nothing goes out")
 DIFFERS = T("core.busgate.differs", "gate: the text differs from the one approved on the card {ref}. The first difference — "
-                                    "approved: «{approved}», here: «{own}». Send the approved text word for word, or ask "
-                                    "again by a new form with this text in the description of «Send»")
+                                    "approved: «{approved}», here: «{own}». A slip in retyping — send the approved text word "
+                                    "for word; changed on purpose — a new form with this text in the description of «Send»")
 USED = T("core.busgate.used", "gate: the card {ref} has sent a message already: one «Send» sends one message — a new form "
                               "with this text")
 USED_WORDS = T("core.busgate.used_words", "gate: the owner's message {ref} has sent this text already, and one message of his "
@@ -598,26 +598,39 @@ def decide(st, ts, name, text, data=None, files=None, src=None):
 
 # --- how far the text is from an approved one -----------------------------------------------------------------------
 
-PART = 40   # characters shown on each side of the first difference
+PART = 40    # characters shown on each side of the first difference
+ALIKE = 0.5  # the share of the texts in common, from which one is the other retyped; below it — another text
 
 
 def _differs(st, ts, name, own):
     """The refusal of a text with no ground when a card would let another text go to this hub right now: it names the card
-    and the first place the two differ, as the gate compares them. Of several cards — the one with the most words in
-    common, then the longest common start, then the latest. None — there is no such card, or only one with files. It
-    explains a refusal and decides nothing."""
-    words, near, best = Counter(own.split(" ")), None, ()
+    and the first place the two differ, as the gate compares them. Of several cards — the one most alike, then the latest.
+    None — there is no such card, only one with files, or the text is another one (ALIKE). It explains a refusal and
+    decides nothing."""
+    near, best = None, 0
     for ground in (*_by_card(st, ts, None), *_by_deputy(st, ts, None)):
         if ground["files"] or _missing(ground, name, None, None):
             continue
         gate = ground["gate"]
         shown = st["bus"]["cards"][gate["ref"]]["qs"][gate.get("n", 0)]["shown"]
-        theirs = Counter(shown.split(" "))
-        at = next((n for n, (a, b) in enumerate(zip(shown, own)) if a != b), min(len(shown), len(own)))
-        rank = ((words & theirs).total() / (words.total() + theirs.total()), at)
-        if rank > best:
-            best, near = rank, DIFFERS.format(ref=gate["ref"], approved=_part(shown, at), own=_part(own, at))
+        at = _same(shown, own)
+        alike = _alike(shown, own, at)
+        if alike >= ALIKE and alike > best:
+            best, near = alike, DIFFERS.format(ref=gate["ref"], approved=_part(shown, at), own=_part(own, at))
     return near
+
+
+def _same(a, b):
+    """How many characters two texts start with in common."""
+    return next((n for n, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+
+
+def _alike(a, b, at):
+    """The share of two texts in common, 0…1: their words, or their start (at characters) and end — a script with no
+    spaces has one word. By counting: a text may be long, and there may be thirty cards."""
+    words, others = Counter(a.split(" ")), Counter(b.split(" "))
+    ends = at + _same(a[at:][::-1], b[at:][::-1])
+    return 2 * max((words & others).total() / (words.total() + others.total()), ends / (len(a) + len(b)))
 
 
 def _part(text, at):
@@ -641,7 +654,8 @@ def granted(st, ts, name, text, data, files, src):
     if not holds(st, name):
         return {}
     ground, why = decide(st, ts, name, text, data, files, src)
-    if why is NEEDED and not files:   # here, not in decide: `declined` reads NEEDED as «no ground»
+    his = any(_typed(st, (data or {}).get(k), ts) for k in ("owner_words", "text_from"))   # his message, not a card
+    if why is NEEDED and not files and not his:   # here, not in decide: `declined` reads NEEDED as «no ground»
         why = _differs(st, ts, name, _own(text)) or why
     return {"gate": ground} if ground else forms.Why(why, "gate")
 

@@ -1534,6 +1534,21 @@ class Differs(FileStand, unittest.TestCase):
         self.approved("The tiles are late, sorry.", rid="r2")
         self.refused(self.send(text=self.LONG.replace("cart", "card")), f"the card {near}")
 
+    def test_a_text_with_no_spaces_is_compared_too(self):
+        text = "".join(chr(0x4E00 + n) for n in range(30))
+        qid = self.approved(text)
+        self.refused(self.send(text=text.replace(chr(0x4E05), chr(0x5E05))), f"the card {qid}")
+
+    def test_another_text_is_not_a_retyped_one(self):
+        self.approved(TEXT)
+        self.plain_refusal(self.send(text="Can you check the invoice from May? It is not paid yet."))
+
+    def test_the_owners_message_named_as_the_ground_is_not_explained_by_a_card(self):
+        self.approved(TEXT)
+        m = self.owner_to_session(f"To: {CONTACT}. The cart is late.")
+        self.assertIn("--owner-words", self.refused(self.send(text="The cart is lates.", owner_words=m)))
+        self.plain_refusal(self.send(text="The cart is lates.", owner_words=m))
+
     def test_no_such_card_the_refusal_is_as_before(self):
         other = TEXT.replace("ready", "late")
         self.approved(TEXT, question=f"To: {base.OTHER}. Send?")            # for another hub
