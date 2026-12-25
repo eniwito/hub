@@ -457,7 +457,7 @@
   "core/reducer.py::_owner_settings": [21, 46],
   "core/reducer.py::_plugins_updated": [21, 18],
   "core/reducer.py::_profile": [45, 63],
-  "core/reducer.py::_pump": [110, 127],
+  "core/reducer.py::_pump": [111, 127],
   "core/reducer.py::_raiser_terms": [16, 17],
   "core/reducer.py::_reacted": [27, 33],
   "core/reducer.py::_received": [229, 231],

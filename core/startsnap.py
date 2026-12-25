@@ -18,7 +18,8 @@ from pathlib import Path
 
 _CODE = re.compile(rb'"code":"([0-9a-f]+)"')
 _HEAD = 400   # of a snapshot's line: its fields before the state (tens of MB)
-_LIVE = re.compile(rb'"why":"(?:start|periodic|rotate|rotate-start)"')   # snapshots a hubd writes and goes on
+# snapshots a hubd writes and goes on; the rotation of `hub journal scrub` over a stopped hub writes no code
+_LIVE = re.compile(rb'"why":"(?:start"|periodic"|rotate","archive":"[^"]+"(?:,"compact":true)?,"code":)')
 _before = []
 
 

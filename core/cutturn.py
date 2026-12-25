@@ -5,14 +5,15 @@ the next crash, the next start took it for cut work and said the word again — 
 with no work in them. So a continuation that a crash cut within SETTLE of its start is followed by one that waits in the
 queue (`settle` on the message) until the core has lived for SETTLE; what the later crashes find is a free session with
 its line in the queue, and they add none. Work the turn had besides (the owner's words read in it, another message's
-turn) is continued at once, as after a single crash or a restart.
+turn) is continued at once, as after a single crash or a restart. A waiting line is not on its way to the session: what
+judges a queued line as the start of the next turn (typing, a relaunch, "FYI", a network cut) passes it (on_its_way).
 
 The line is created by the same event and under the same number as before, only typed later: a journal of an earlier
 core, which typed it at once, folds to the same deliveries, and an earlier core over this state types it at once."""
 from core import forms
 from core.coretext import T
-from core.delegations import NOTHING
 
+NOTHING = "nothing to continue"   # as reducer.NOTHING: a literal, the evals read the texts from this file's source
 SETTLE = 10 * 60   # seconds the core has to live before a session is told again
 TIMER = "restart:settle"   # hubd's timer at the end of it (reducer.pending_timers)
 
@@ -60,23 +61,32 @@ def settling(cut):
     return {"settle": True} if isinstance(cut, dict) and cut.get("again") else {}
 
 
-def waiting(st, name, cut, bg, to):
+def waiting(st, sess, cut, bg, to):
     """The continuation this session already has in the queue, about the same matter (to — its address: the task or the
-    owner's words): one more would only repeat it. Not when background work is to be named."""
+    owner's words) and in the same chain: one more would only repeat it. Not when background work is to be named."""
     if bg or not settling(cut):
         return None
     to = to if isinstance(to, dict) else {}
-    return next((m for m in _waiting(st) if m["session"] == name
+    return next((m for m in _waiting(st) if m["session"] == sess["name"] and m.get("root") == sess.get("turn_root")
                  and all(m.get(k) == to.get(k) for k in ("re", "for_delegation"))), None)
 
 
+def waits(m):
+    return m.get("settle") is True and m["state"] == "queued"
+
+
 def _waiting(st):
-    return [m for m in (st.get("messages") or {}).values() if m.get("settle") is True and m["state"] == "queued"]
+    return [m for m in (st.get("messages") or {}).values() if waits(m)]
+
+
+def on_its_way(messages):
+    """The messages without the lines that wait for the core to settle."""
+    return [m for m in messages if not waits(m)]
 
 
 def typable(m):
     """A queued message that may be typed now: not one an executor takes, nor one that waits for the core to settle."""
-    return m["state"] == "queued" and not m.get("handover") and m.get("settle") is not True
+    return m["state"] == "queued" and not m.get("handover") and not waits(m)
 
 
 def timer(st):
@@ -96,5 +106,6 @@ def queued_since(m):
 
 
 def silent_since(st, name, ts):
-    """For the watchdog: since when a session cut at ts is silent; not before its waiting continuation may go."""
-    return max([ts, *(due for due, *_ in timer(st) if any(m["session"] == name for m in _waiting(st)))])
+    """For the watchdog: since when a session cut at ts is silent; not before its continuation could be typed."""
+    return max([ts, *((st.get("started") or 0) + SETTLE if waits(m) else m["settle"] for m in st["messages"].values()
+                      if m.get("settle") and m["session"] == name and m["state"] in ("queued", "typing"))])

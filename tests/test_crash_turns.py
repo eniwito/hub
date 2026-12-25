@@ -111,6 +111,54 @@ class CrashTurns(Hub):
         self.crash_loop(3)
         self.assertEqual([m.get("re") for m in self.to_pe("queued")], [None, words])
 
+    def test_a_waiting_one_in_another_chain_is_its_own(self):
+        # a neighbour's letter on the owner's request: the result goes where he asked, so the old line does not stand for it
+        self.ev("turn.started", "pe", marker=None)
+        self.crash_loop(3)
+        self.ev("message.received", None, to="a", text="ask pe for the map", **OWNER)
+        (asked,) = [m["id"] for m in self.st["messages"].values() if m["session"] == "a"]
+        self.ev("turn.started", "a", marker=asked)
+        self.ev("message.received", None, to="pe", text="the map, please", **FROM_A)
+        self.read()
+        self.crash_loop(3)
+        self.assertEqual([m.get("root") for m in self.to_pe("queued")], [None, asked])
+
+    def free_with_one_waiting(self):
+        """The core stands for a minute, pe is free after the owner's question, its continuation still waits."""
+        self.ev("turn.started", "pe", marker=None)
+        self.crash_loop(3)
+        self.ev("message.received", None, to="pe", text="what is going on?", **OWNER)
+        self.read()
+
+    def done(self, **result):
+        self.ev("turn.stopped", "pe")
+        self.ev("turn.result", "pe", **{"text": "all is well", "turns": 1, **result})
+        self.assertEqual(self.st["sessions"]["pe"]["state"], "idle")
+
+    def test_it_does_not_cut_background_work_with_a_relaunch(self):
+        self.free_with_one_waiting()
+        self.ev("session.background", "pe", tasks=[{"id": "b1", "kind": "bash", "title": "serve the map"}])
+        self.done()
+        self.st["sessions"]["pe"]["dirty"] = True   # a new tool: the relaunch waits for the background work
+        self.ev("owner.seen", "pe", **OWNER)
+        self.assertEqual([a["do"] for a in self.actions if a.get("session") == "pe"], [])
+        self.assertEqual(list(self.st["sessions"]["pe"]["background"]), ["b1"])
+
+    def test_it_does_not_hold_the_owners_send_now(self):
+        self.free_with_one_waiting()
+        self.ev("message.received", None, to="pe", text="the tiles moved", fyi=True, **FROM_A)
+        self.done()
+        self.assertIsNone(self.ev("message.fyi_now", "pe", **OWNER))
+        self.assertEqual([m.get("fyi_now") for m in self.to_pe("typing")], [True])
+
+    def test_it_does_not_hold_the_continuation_of_a_turn_the_network_cut(self):
+        self.free_with_one_waiting()
+        self.done(is_error=True, text="API Error: Unable to connect to API (ConnectionRefused)")
+        self.assertIn(reducer.NET_TIMER + "pe", [name for _, name, _ in reducer.pending_timers(self.st, self.now)])
+        self.ev("timer.fired", reducer.NET_TIMER + "pe")
+        (told,) = self.to_pe("typing")
+        self.assertIsNotNone(told["re"])
+
     def test_the_owners_words_inside_the_continuation_make_it_real_work(self):
         self.ev("turn.started", "pe", marker=None)
         self.start()
@@ -205,7 +253,7 @@ class Watchdog(Hub):
         self.assertEqual(self.said(w), [])
         self.stands()
         w.state = copy.deepcopy(self.st)
-        self.assertNotIn("undelivered", self.said(w))
+        self.assertEqual(self.said(w), [])
         self.now += watch.UNDELIVERED + 5   # typed and nobody took it: that is trouble again
         self.assertIn("undelivered", self.said(w))
 
@@ -282,11 +330,20 @@ class Lives(unittest.TestCase):
 
     def test_a_crash_right_after_a_snapshot_of_a_running_hubd_is_a_crash(self):
         """The last line was a snapshot, so the start took it for a clean stop: "a hub restart cut off your turn"."""
-        for why, crash in (("start", True), ("periodic", True), ("rotate", True), ("rotate-start", True), ("stop", False),
-                           ("downgrade", False)):
+        unclean = lambda: startsnap.unclean(self.hub.last_head())  # noqa: E731
+        for why, crash in (("start", True), ("periodic", True), ("stop", False), ("downgrade", False)):
             with self.subTest(why=why):
                 self.hub.snapshot(why)
-                self.assertEqual(startsnap.unclean(self.hub.last_head()), crash)
+                self.assertEqual(unclean(), crash)
+        state = lambda: {k: v for k, v in self.hub.state.items() if not k.startswith("_")}  # noqa: E731
+        for kw, crash in (({"code": {"code": "a" * 16}}, True),   # hubd's own, as it runs
+                          ({"code": {"code": "a" * 16}, "compact_previous": True}, True),
+                          ({"scrub": True}, False)):   # `hub journal scrub` over a hub that was stopped
+            with self.subTest(rotate=kw):
+                self.hub.record("owner.seen", "pe", OWNER)
+                journal.rotate(self.dir, state(), **kw)
+                self.hub.journal = journal.Journal(self.hub.journal.path)
+                self.assertEqual(unclean(), crash)
         self.hub.snapshot("periodic")
         self.life()
         (told,) = [m for m in self.hub.state["messages"].values() if m["session"] == "pe" and m["state"] == "typing"]

@@ -3375,7 +3375,7 @@ def _session_started(st, ev, data, actions, name, kind, ts, sess):
                 text = LIMIT_CUT + BG_CUT_LIMIT.format(bg="; ".join(bg))
             # the continuation is in the cut turn's chain (core/chain.py): a reply to its message goes where it was asked
             again = {"root": sess["turn_root"]} if sess.get("turn_root") else {}
-            cut = cutturn.waiting(st, name, cut, bg, resumes) or new_message(
+            cut = cutturn.waiting(st, sess, cut, bg, resumes) or new_message(
                 st, f"m{ev['seq']}x3", name, text, ts, origin=forms.ORIGIN_CORE,
                 cause=forms.LIMIT if limit and bg else forms.RESTART, **again, **cutturn.settling(cut))
             if isinstance(resumes, dict) and not limit:   # an assignment (its result is the reply) or an owner message (re)
@@ -8780,7 +8780,7 @@ def _pump(st, ev, actions, pumped=None):
     caller took it already."""
     ts = ev["ts"]
     active = {}  # queue and typing per session: one pass over messages per event, not per session (01.10)
-    for m in sessionrows.pending(st):
+    for m in cutturn.on_its_way(sessionrows.pending(st)):
         if m["state"] == "typing" and m.get("batch_of"):   # it rides in its carrier's input (_batch)
             carrier = st["messages"].get(m["batch_of"]) or {}
             if carrier.get("state") == "delivered":   # the input was read by a path other than a marked turn
@@ -8908,7 +8908,7 @@ def _pump(st, ev, actions, pumped=None):
             h = m.get("handover")
             if h and h not in (st.get("runs") or {}) and h not in st["sessions"]:
                 m.pop("handover")
-        queued = [m for m in mine if cutturn.typable(m)]
+        queued = [m for m in mine if m["state"] == "queued" and not m.get("handover")]
         if queued and restart.holds_turns(st, ts):   # a whole-hub restart waits: no new turn to cut (core/restart.py)
             queued = [m for m in queued if restart.lets_through(st, m)]
         if queued:
@@ -9541,7 +9541,7 @@ def _fyi_now(st, ev, data, actions):
     for m in aside:   # given to a carrier that went back to the queue (its typing gave up): not on their way, go now
         if m.get("with") and (st["messages"].get(m["with"]) or {}).get("state") != "typing":
             m.pop("with")
-    queued = [m for m in st["messages"].values() if m["state"] == "queued" and m["session"] == sess["name"]
+    queued = [m for m in cutturn.on_its_way(st["messages"].values()) if m["state"] == "queued" and m["session"] == sess["name"]
               and not m.get("held")]
     if all(m.get("with") for m in aside) or any(m.get("fyi_now") for m in queued):
         return   # pressed again while they are on their way (typed with a carrier, or its note waits for the session)
