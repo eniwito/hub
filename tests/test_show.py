@@ -347,6 +347,11 @@ class CardState(unittest.TestCase):
         self.assertEqual(out[1], "state: answered by the owner (page)")
         self.assertRegex(out[-1], r"^answer \(.*\): deny$")
 
+    def test_a_tool_with_no_arguments_is_still_named(self):
+        seq = self.j.append("permission.requested", "maps", {"request_id": "p2", "tool": "ExitPlanMode",
+                                                             "interactive": False, "input": {}})["seq"]
+        self.assertIn("ExitPlanMode: {}", self.show(seq))
+
     def ask_in_dialog(self, rid):
         """A form the session holds the turn for (not a card): the owner's words to the session answer it."""
         return self.j.append("permission.requested", "maps", {"request_id": rid, "tool": "AskUserQuestion",

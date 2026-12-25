@@ -565,7 +565,7 @@
   "core/views.py::_item_text": [20, 25],
   "core/views.py::_items": [208, 247],
   "core/views.py::card_state": [56, 41],
-  "core/views.py::entry": [61, 62],
+  "core/views.py::entry": [62, 62],
   "core/views.py::old_posts": [16, 18],
   "core/wheels.py::fits": [21, 18],
   "core/wheels.py::install": [19, 32],

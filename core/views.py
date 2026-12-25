@@ -1827,7 +1827,7 @@ def entry(state_dir, ref, reader=None, tz=None, now=None):
         out.append(_card_line(card, tz))   # right after the first line: `| head` does not hide it
         inp = data.get("input") or {}
         asked = inp.get("questions") if data.get("tool") == "AskUserQuestion" else None
-        if not asked and inp:
+        if not asked and (inp or data.get("tool") != "AskUserQuestion"):   # a repository card closed: its text is gone
             out += ["", f"{data.get('tool')}: {json.dumps(inp, ensure_ascii=False)}"]
         for q in asked or []:
             out += ["", f"{q.get('header') + ': ' if q.get('header') else ''}{q.get('question', '')}"]
