@@ -432,6 +432,9 @@ const MORE_CONTEXT = "Need more context";   // core/owner.py MORE_CONTEXT: an an
 
 const words = (v) => v.replace(/\[Image #\d+\]/g, "").trim();   // what is typed besides the marks of pasted images
 
+// an own answer with the text a pick took out of the field (data-held, askCard yieldText)
+export const ownText = (ta) => [ta.dataset.held, ta.value].filter(Boolean).join(" ");
+
 export function askCard(s, req) {
   const f = el("form", "card ask-card");
   f.dataset.session = s.name;
@@ -521,7 +524,9 @@ export function askCard(s, req) {
     other.addEventListener("input", () => { other.style.height = "auto"; other.style.height = `${other.scrollHeight + 2}px`; });
     // typing an own answer takes the pick off (the "[Image #N]" marks a paste leaves are not words): what is shown is what goes
     other.addEventListener("input", () => {
-      if (words(other.value)) for (const x of f.querySelectorAll(`input[name="q${i}"]:checked`)) x.checked = false;
+      if (!words(other.value)) return;
+      delete other.dataset.held;   // new words replace the text an earlier pick took out
+      for (const x of f.querySelectorAll(`input[name="q${i}"]:checked`)) x.checked = false;
     });
     other.placeholder = t("web.cards.other_ph");
     other.setAttribute("aria-label", t("web.cards.other_label", { question: q.question }));
@@ -602,12 +607,13 @@ export function askCard(s, req) {
   const cut = (x) => { const sm = x.closest("label")?.querySelector("small"); return !!sm && sm.scrollHeight > sm.clientHeight + 1; };
   const checked = (i) => [...f.querySelectorAll(`input[name="q${i}"]:checked`)];
   // an option picked after text was typed is the answer: the text leaves the field (it used to go instead of the option)
-  // and comes back when nothing is picked any more — a slip of the finger must not cost a long answer
-  const left = [];
+  // and comes back when nothing is picked any more — a slip of the finger must not cost a long answer. Held on the field
+  // itself (data-held): a card taken off (dock.js) and a reload of the page (api.js unsaved) see it
   const yieldText = (i) => {
     const other = f.elements["other" + i], on = checked(i).length > 0;
-    if (on ? !words(other.value) : other.value || !left[i]) return;
-    [other.value, left[i]] = on ? ["", other.value] : [left[i], ""];
+    if (on ? !words(other.value) : !other.dataset.held) return;
+    if (on) [other.dataset.held, other.value] = [other.value, ""];
+    else other.value = ownText(other);
     other.dispatchEvent(new Event("input", { bubbles: true }));
   };
   // the pick of a one-tap card is taken off by the page (refused, the field no longer aimed at it): no change event, it would answer
@@ -692,14 +698,14 @@ export function askCard(s, req) {
   f.addEventListener("change", (e) => {
     // an arrow on a card where a tap answers only looks through the options: the text waits for Enter
     const of = /^q(\d+)$/.exec(e.target.name || "");
-    if (of && !(instant && arrow)) yieldText(+of[1]);
+    if (of && !(instant && arrow && !f.classList.contains("aimed"))) yieldText(+of[1]);
     // the field is aimed at this card: the pick waits for the comment from the field and goes with it
     if (instant && !arrow && !f.classList.contains("aimed") && e.target.matches("input[type=radio]")) f.requestSubmit();
   });
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     if (f.dataset.frozen) return;
-    if (uploading()) { err.textContent = t("web.composer.wait_upload"); if (instant) f.__unpick(); return; }
+    if (uploading()) { err.textContent = t("web.composer.wait_upload"); if (instant && !f.classList.contains("aimed")) f.__unpick(); return; }
     const answers = {}, marks = {};
     qs.forEach((q, i) => {
       // the "[Image #N]" marks a paste leaves in the field are not words: with a chosen option and no other text, the option is the answer

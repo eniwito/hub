@@ -12134,6 +12134,14 @@ class PageInChrome(test_web.WebTest):
                                                 "document.querySelector('.ask-card input[value=\"B\"]').click()")
         self.assertEqual([d["answers"] for d in self.spooled_answers()], [{"What about Release?": "B — but slowly"}])
 
+    def test_an_arrow_pick_on_an_aimed_card_goes_with_the_comment_too(self):
+        self.two_cards()
+        key = "b.dispatchEvent(new KeyboardEvent('%s', {key: 'ArrowDown', bubbles: true}))"
+        self.aim_and_send(0, "but slowly", then=f"{self.CARD_TYPE % json.dumps('half-typed')}; "
+                                                "const b = document.querySelector('.ask-card input[value=\"B\"]'); "
+                                                f"{key % 'keydown'}; b.click(); {key % 'keyup'}")
+        self.assertEqual([d["answers"] for d in self.spooled_answers()], [{"What about Release?": "B — but slowly"}])
+
     def test_the_text_comes_back_when_the_field_is_no_longer_aimed_at_the_card(self):
         self.two_cards()
         aim = {"eval": "document.querySelector('.ask-card .card-aim').click(), 1"}
@@ -12143,6 +12151,31 @@ class PageInChrome(test_web.WebTest):
                               {"eval": "document.querySelector('.ask-card input[value=\"B\"]').click(), 1"}, {"eval": self.CARD_NOW},
                               aim, {"until": f"!{aimed}", "ms": 3000}, {"eval": self.CARD_NOW})
         self.assertEqual([got[6]["eval"], got[9]["eval"]], [["", ["B"]], ["a long answer", []]])
+
+    def test_a_card_taken_away_elsewhere_keeps_the_text_a_pick_took_out(self):
+        # the text is out of sight while an option is picked: the card taken off and the page's own reload must still see it
+        self.ask_two_questions()
+        pick = "document.querySelector('.ask-card input[value=\"%s\"]').click(), 1"
+        self.page_until({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": "!!document.querySelector('.ask-card')", "ms": 15000},
+                        {"eval": self.CARD_TYPE % json.dumps("a long answer")}, {"eval": pick % "Browser 1"},
+                        {"until": "document.querySelector('.ask-card [name=other0]').dataset.held === 'a long answer'", "ms": 3000})
+        self.ev("question.dismissed", "a", request_id="r1", channel="telegram", owner=True)
+        got = self.page_until({"until": "!!document.querySelector('.ask-card.frozen')", "ms": 5000},
+                              {"eval": "document.querySelector('.ask-card.frozen [name=other0]').value"},
+                              {"eval": "document.querySelector('.frozen-bar button').click(), 1"},
+                              {"until": "document.getElementById('msg').value === 'a long answer'", "ms": 3000})
+        self.assertEqual(got[1]["eval"], "a long answer")
+
+    def test_the_held_text_joins_a_pasted_image_and_gives_way_to_new_words(self):
+        self.ask_two_questions()
+        pick = {"eval": "document.querySelector('.ask-card input[value=\"Browser 1\"]').click(), 1"}
+        now = {"eval": self.CARD_NOW}
+        say = lambda text: {"eval": self.CARD_TYPE % json.dumps(text)}
+        got = self.page_until({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": "!!document.querySelector('.ask-card')", "ms": 15000},
+                              say("abc"), pick, say("[Image #1]"), now, {"mclick": ".ask-card label.opt"}, now,
+                              pick, say("other words"), say(""), pick, {"mclick": ".ask-card label.opt"}, now)
+        self.assertEqual([got[i]["eval"] for i in (5, 7, 13)],
+                         [["[Image #1]", ["Browser 1"]], ["abc [Image #1]", []], ["", []]])
 
     def test_answered_card_folds_at_once_and_is_not_sent_twice(self):
         # owner complaint: pressing the button on an ask question does nothing, it takes several clicks: the answer
