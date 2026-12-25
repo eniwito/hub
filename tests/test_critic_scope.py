@@ -680,6 +680,7 @@ class Codex(Folders):
             params = self.start(self.host()).start_params
         self.assertNotIn("sandbox", params)   # it would replace the profile and open every file
         self.assertEqual((params["permissions"], params["approvalPolicy"]), ("critic", "never"))
+        self.assertEqual(params["config"]["default_permissions"], "critic")   # Codex reads the config alone again later
         profile = params["config"]["permissions"]["critic"]
         opened = {p for p, how in profile["filesystem"].items() if how == "read"}
         self.assertTrue({":minimal", self.own, self.load} <= opened)

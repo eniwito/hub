@@ -10,7 +10,7 @@ judges a queued line as the start of the next turn (typing, a relaunch, "FYI", a
 
 The line is created by the same event and under the same number as before, only typed later: a journal of an earlier
 core, which typed it at once, folds to the same deliveries, and an earlier core over this state types it at once."""
-from core import forms
+from core import critic, forms
 from core.coretext import T
 
 NOTHING = "nothing to continue"   # as reducer.NOTHING: a literal, the evals read the texts from this file's source
@@ -49,7 +49,8 @@ def _only_continued(st, sess, ts):
 
 
 def _continuation(msg):
-    return bool(msg) and forms.is_core(msg) and str(msg["text"]).startswith((str(CUT_TURN), str(CUT_CRASH)))
+    return bool(msg) and forms.is_core(msg) and str(msg["text"]).startswith(
+        (str(CUT_TURN), str(CUT_CRASH), critic.AGAIN))   # a critic's is its request said again (core/criticflow.py)
 
 
 def text(cut, bg):

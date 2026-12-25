@@ -27,6 +27,7 @@ machine's codex (hosts/codex.codex_bin) is always in the list. For every version
   apply_patch, the patch in tool_input.command — what hooks/edit_hooks.py reads to give an Edit|Write hook Claude's
   calls): a version that changes it is red here before every patch in such a repo is refused; and the repo's guard
   refusing a file refuses the patch. A failure of the core's hook (the session's rules file broken) refuses a command;
+- a critic's thread (tools/codex_critic_compat.py): it answers under a ChatGPT sign-in, the sign-in a stand-in too;
 - the Codex account pool (core/codexslot.py): a thread goes hub folder → an account folder the core prepared (links,
   -c sqlite_home) → hub folder with its whole history, the account folder gets no databases of its own, a second
   writer of the thread is refused.
@@ -1241,6 +1242,8 @@ def check(binary, root, timeout, only=None):
             problems += hook_problems(binary, run)
             rep = live(binary, os.path.join(run, "live"), timeout)
             problems += rep.get("problems") or []
+            from tools import codex_critic_compat   # not at the top: it stands on this file
+            problems += codex_critic_compat.problems(binary, os.path.join(run, "critic"), timeout)
         problems += pool_problems(binary, os.path.join(run, "pool"), timeout)   # last: the rows above stand without it
     except subprocess.TimeoutExpired as e:   # what was found before the hang stays in the row
         problems.append(f"did not answer within {e.timeout} s:{' '.join(map(str, e.cmd))[-200:]}")

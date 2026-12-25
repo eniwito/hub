@@ -216,9 +216,8 @@ def on_result(st, ev, data, actions):
     req = running_of(st, sess["name"])
     if not req or req["state"] != "running" or req.get("closing"):
         return   # an ended request's critic falls asleep when its turn stops (after_turn)
-    if req.get("brief") not in reducer._took(sess) and sess.get("turn_marker") != req.get("brief"):
-        return   # a turn on someone else's words alone (the owner wrote to it, the brief came later): not the answer;
-        # a brief read together with them (turn_also), or put into the turn (its marker), is the turn's
+    if not _on_brief(sess, req):
+        return
     text = (data.get("text") or "").strip()
     if reducer._account_cut(sess, data) and not req.get("spare"):
         req["closing"] = True
@@ -254,11 +253,37 @@ def on_down(st, ev, data, actions):
                          .format(why=why.splitlines()[-1][:300] if why else "?")))
 
 
+def _on_brief(sess, req):
+    """The critic's turn is on the request: its brief began it, was read together with other words (turn_also) or was put
+    into it (its marker). A turn on someone else's words alone is not: the owner wrote to it, the brief came later."""
+    from core import reducer
+    return req.get("brief") in reducer._took(sess) or sess.get("turn_marker") == req.get("brief")
+
+
+def _continued(st, sess):
+    """A hub restart cut the turn on the request, and the core's word to continue (sess["resume"], core/cutturn.py) begins
+    the next one: it becomes the request said again and stands for the brief from now on. Only to continue would give the
+    end of an answer whose beginning went with the cut turn, or, in a conversation that was lost, no review at all."""
+    req = running_of(st, sess["name"])
+    word = st["messages"].get(sess.get("resume") or "")
+    if not (req and word and req["state"] == "running" and _on_brief(sess, req)):
+        return
+    said = (st["messages"].get(req["brief"]) or {}).get("text")
+    if said:
+        word["text"] = said if said.startswith(critic.AGAIN) else critic.AGAIN + "\n\n" + said
+        word.pop("l10n", None)   # the marks of the text it had (core/coretext.py)
+        req["brief"] = word["id"]
+
+
 def after_turn(st, ev, actions):
     """turn.stopped of a critic (the session is free now): asleep if its request ended while it worked (_end), or if no
     request of it is open — a turn on the owner's words after the answer is not left running for hours."""
     sess = st["sessions"].get(ev.get("entity")) or {}
-    if not sess.get("critic") or sess["state"] != "idle":
+    if not sess.get("critic"):
+        return
+    if ev["type"] == "session.started":
+        _continued(st, sess)
+    if sess["state"] != "idle":
         return
     # on its start only the mark sleeps it: the owner may have woken it to read or to write to it
     if sess.get("critic_sleep") or ev["type"] == "turn.stopped" and not running_of(st, sess["name"]):

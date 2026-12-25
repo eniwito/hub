@@ -367,6 +367,69 @@ class Flow(unittest.TestCase):
         self.ev("turn.result", "critic-maps", text="1. objection", is_error=False)
         self.assertEqual(self.req("c2")["state"], "answered")
 
+    def cut_by_a_restart(self, **exited):
+        """The hub restarts in the middle of the critic's turn; the core's word to continue, as its id."""
+        name = "critic-maps"
+        self.ev("core.started", None, pid=2)
+        self.ev("session.exited", name, why="reconcile", **exited)
+        self.ev("session.started", name, session_id=self.st["sessions"][name]["session_id"], source="resume")
+        (word,) = [m for m, msg in self.st["messages"].items() if msg["session"] == name and msg["state"] in (
+            "queued", "typing") and msg.get("cause") == "restart"]
+        return word
+
+    def begin(self, marker):
+        self.ev("session.started", "critic-maps", session_id=self.st["sessions"]["critic-maps"]["session_id"])
+        self.ev("turn.started", "critic-maps", marker=marker)
+
+    def test_a_turn_continued_after_a_hub_restart_gives_the_answer(self):
+        """The answer came in the turn on the core's word to continue: the request took no such turn for its own, and the
+        command heard "did not answer in 15 min". The same after a second restart in a row."""
+        for restarts in (1, 2):
+            rid = f"c{restarts}"
+            self.ask(rid)
+            self.begin(self.req(rid)["brief"])
+            for _ in range(restarts):
+                word = self.cut_by_a_restart()
+                self.assertEqual(self.req(rid)["state"], "running")
+                (typed,) = [a["text"] for a in self.actions if a.get("do") == "type" and a["message"] == word]
+                self.assertEqual((typed.count("cut off your turn"), typed.count(f"Critic request {rid}")), (1, 1))
+                self.assertIn(self.draft, typed)   # the whole request: the conversation may be lost, the answer is whole
+                self.assertNotIn("nothing to continue", typed)
+                self.assertNotIn("l10n", self.st["messages"][word])   # the page shows the text it has now
+                self.ev("turn.started", "critic-maps", marker=word)
+            self.ev("turn.result", "critic-maps", text="1. objection", is_error=False)
+            self.ev("turn.stopped", "critic-maps")
+            self.assertEqual((self.req(rid)["state"], self.req(rid)["text"]), ("answered", "1. objection"))
+            self.assertTrue(self.asleep())
+
+    def test_a_turn_continued_after_a_hub_restart_gives_its_error_at_once(self):
+        self.ask()
+        self.begin(self.req()["brief"])
+        self.ev("turn.started", "critic-maps", marker=self.cut_by_a_restart())
+        self.ev("turn.result", "critic-maps", text="failed to load requirements", is_error=True, subtype="error_failed")
+        self.assertEqual((self.req()["state"], self.req()["why"]), ("failed", "failed to load requirements"))
+
+    def test_a_core_that_crashes_again_and_again_does_not_start_a_review_each_time(self):
+        """The request said again is the core's word to continue as well (core/cutturn.py): cut by the next crash soon
+        after its start, it waits until the core has stood."""
+        self.ask()
+        self.begin(self.req()["brief"])
+        self.ev("turn.started", "critic-maps", marker=self.cut_by_a_restart(crash=True))
+        self.actions.clear()
+        word = self.cut_by_a_restart(crash=True)
+        self.assertIs(self.st["messages"][word].get("settle"), True)
+        self.assertNotIn("type", [a.get("do") for a in self.actions])
+        self.assertEqual(self.req()["brief"], word)
+
+    def test_a_turn_on_other_words_continued_after_a_restart_is_not_the_answer(self):
+        self.ask()
+        self.begin("m999")   # the brief still waits in the queue
+        word = self.cut_by_a_restart()
+        self.assertIn("nothing to continue", self.st["messages"][word]["text"])   # the usual word
+        self.ev("turn.started", "critic-maps", marker=word)
+        self.ev("turn.result", "critic-maps", text="hello", is_error=False)
+        self.assertEqual(self.req()["state"], "running")
+
     def test_a_brief_put_into_a_running_turn_is_answered_by_it(self):
         """(review, round 4) The owner's words began the turn, the brief was put into it (injected): the turn's head
         stays the owner's, its marker is the brief — the result is the answer."""

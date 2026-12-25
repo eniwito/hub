@@ -44,6 +44,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   word for word, no card" for a hub the core sends to itself, instead of "through the liaison"; the answer after sending
   says why it went and that the owner was not shown the text first; `hub send --help` asks for the text the person will
   read. Routing and rights are unchanged. Nothing to do on update — thanks: @kalimullin (PR #286)
+- A critic at work when the hub restarts gives its answer: it gets the request again after the restart and answers it
+  whole. Before, its answer or its error was not passed on, and `hub critic` ended with "did not answer in 15 min".
+  Needs `hub restart`
 
 ### For sessions
 - `hub critic` opens to the critic only the draft, the `--evidence` files and one folder. A file it needs beside them —
