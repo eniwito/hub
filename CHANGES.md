@@ -51,6 +51,10 @@ attaches to each session's next message only what it has not seen yet; the page 
 - Files to another hub: a file whose copy is no longer on the sending hub's disk does not hold up the others any more. The
   two hubs tried it again every minute until its letter expired, and such files took all the places for transfers. Takes
   effect after `hub restart` on the sending hub
+- A session's command that would delete the hub itself by mistake is refused before it runs, with Claude and with Codex:
+  `rm -r` and its kin on the hub's state or settings folder, on a folder above them, or on a whole folder of the state. It
+  catches a slip in a plain command, not a script or an intent. Temporary files and a session's own folders are deleted as
+  before. Works for running sessions right after the update
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the
@@ -59,6 +63,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   value, a field's label): the command's answer is the reason, no card went to the owner.
 - `hub session cwd <name> <folder>` (the owner, the hub) also takes a crashed or closed session; then
   `hub session revive <name>` starts it there.
+- `rm -r`, `find -delete`, `rsync --delete`, `mv` or `Remove-Item -Recurse` on the hub's own folders is refused. A variable
+  does not live until the next Bash call: `$HUB_STATE_DIR` there is the live hub again. Remove a temporary folder by its
+  literal path, or make it (`mktemp -d`) and remove it within one call.
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
