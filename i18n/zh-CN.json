@@ -7807,6 +7807,8 @@
  "web.settings.advanced": "高级",
  "web.settings.auto_allow": "不再询问我“是否允许？”",
  "web.settings.auto_allow_hint": "“允许 / 拒绝”卡片（git push --force、修改 .git、带写入的 cd）由 hub 自行确认。会话的提问仍会发给您",
+ "web.settings.board_start_cards": "看板卡片自动移至 In Progress",
+ "web.settings.board_start_cards_hint": "当执行者开始处理 To Do 中的卡片时。您或会话移回的卡片会留在 To Do，直到下次开始。Done 仍由会话设置",
  "web.settings.budget_economy_at": "额度节省的窗口占比阈值",
  "web.settings.budget_economy_at_hint": "仅限迷你 Hub：0.85——当每个账号的 5 小时或周窗口用量达 85% 时，常规工作改用更便宜的组合（开启预算关卡时，执行者也只会为您的任务和紧急任务立即启动，其余等待重置）；须低于账号切换阈值（默认 0.95）——否则核心取其减 0.10，且不低于 0.4",
  "web.settings.budget_owner_gate": "达到额度时执行者等你确认",

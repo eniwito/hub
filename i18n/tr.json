@@ -7925,6 +7925,8 @@
  "web.settings.advanced": "Gelişmiş",
  "web.settings.auto_allow": "Bana “İzin verilsin mi?” diye sorma",
  "web.settings.auto_allow_hint": "“İzin ver / Reddet” kartlarını (git push --force, .git içinde düzenleme, yazma içeren cd) hub kendisi onaylar. Oturumların soruları yine size gelir",
+ "web.settings.board_start_cards": "Pano kartı kendiliğinden In Progress'e geçer",
+ "web.settings.board_start_cards_hint": "bir yürütücü To Do'daki bir kart üzerinde çalışmaya başladığında. Sizin veya oturumun geri koyduğu kart, bir sonraki başlangıca kadar To Do'da kalır. Done durumunu yine oturum belirler",
  "web.settings.budget_economy_at": "Pencere oranından itibaren limit tasarrufu",
  "web.settings.budget_economy_at_hint": "yalnızca mini hub varken: 0.85 — tüm hesapların 5 saatlik veya haftalık penceresi %85 dolduğunda normal iş daha ucuz çifte geçer (bütçe onay noktası açıksa yürütücüler ayrıca yalnızca sizin görevleriniz ve acil olanlar için hemen başlar, geri kalanı sıfırlanmayı bekler); hesapların geçiş eşiğinin (varsayılan 0.95) altında — aksi halde çekirdek bunun 0.10 altını alır, 0.4’ten az olmaz",
  "web.settings.budget_owner_gate": "Yürütücüler limitte onayınızı bekler",

@@ -7807,6 +7807,8 @@
  "web.settings.advanced": "詳細設定",
  "web.settings.auto_allow": "「許可しますか?」と聞かない",
  "web.settings.auto_allow_hint": "「許可 / 拒否」カード(git push --force、.git の編集、書き込みを伴う cd)は、ハブが自分で承認します。セッションからの質問は引き続きあなたに届きます",
+ "web.settings.board_start_cards": "ボードのカードを自動で In Progress に移動",
+ "web.settings.board_start_cards_hint": "実行役が To Do のカードに着手したときに移動します。オーナーまたはセッションが戻したカードは、次に着手されるまで To Do のままです。Done への移動は引き続きセッションが行います",
  "web.settings.budget_economy_at": "ウィンドウの何割から上限を節約するか",
  "web.settings.budget_economy_at_hint": "ミニハブがあるときのみ: 0.85 — 全アカウントの 5 時間または週ウィンドウが 85% に達すると、通常の作業は安いペアに切り替わります(予算ゲートがオンなら、さらに実行役はあなたのタスクと緊急のものだけをすぐ起動し、残りはリセットを待ちます)。アカウントの切り替え閾値(既定 0.95)より下 — そうでなければコアはその 0.10 下を使い、0.4 未満にはしません",
  "web.settings.budget_owner_gate": "上限に達すると実行役はあなたの指示を待ちます",

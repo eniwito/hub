@@ -444,6 +444,26 @@ class Folder(Case):
         self.backlog("task", "edit", card, "-s", "To Do")
         self.assertGreater(os.path.getmtime(self.file(card)), OLD + 1)   # portable: years apart; a session's edit is fresh
 
+    def test_a_core_started_before_the_update_still_writes_decisions(self):
+        # a hubd in memory loads modules/directions late, from the updated tree, beside its earlier core.lock
+        from core import lock
+        with mock.patch.object(lock, "exclusive", lambda path: platforms.current.exclusive(path)):
+            path = direction.record_decision(self.path, 7, "use tiles", "maps", self.now)
+        self.assertTrue(os.path.isfile(path))
+
+
+class Page(unittest.TestCase):
+    def test_the_setting_is_a_switch_on_the_page_off_by_default(self):
+        from core import boardfiles
+        from modules.web import settings
+        row = {r["key"]: r for r in settings.view({}, {})}["board.start_cards"]
+        self.assertEqual((row["value"], row["advanced"]), (False, False))
+        cfg = {}
+        settings.put(cfg, "board.start_cards", True)           # what the page writes is what the core reads
+        self.assertTrue(boardfiles.starts_cards(cfg))
+        settings.put(cfg, "board.start_cards", False)
+        self.assertFalse(boardfiles.starts_cards(cfg))
+
 
 if __name__ == "__main__":
     unittest.main()

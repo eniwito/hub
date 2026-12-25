@@ -7967,6 +7967,8 @@
  "web.settings.advanced": "Avancé",
  "web.settings.auto_allow": "Ne pas me demander « Autoriser ? »",
  "web.settings.auto_allow_hint": "Les cartes « Autoriser / Refuser » (git push --force, une modification de .git, cd avec écriture), le hub les confirme lui-même. Les questions des sessions continuent de vous parvenir",
+ "web.settings.board_start_cards": "Une carte du tableau passe d'elle-même en In Progress",
+ "web.settings.board_start_cards_hint": "quand un exécutant commence une carte en To Do. Une carte que vous ou la session avez remise en arrière reste en To Do jusqu'au prochain démarrage. Le passage en Done reste fait par la session",
  "web.settings.budget_economy_at": "Économie de limite dès la part de la fenêtre",
  "web.settings.budget_economy_at_hint": "seulement avec des mini-hubs : 0.85 — quand la fenêtre de 5 h ou de la semaine de tous les comptes est remplie à 85 %, le travail normal passe sur la paire moins chère (avec le point de validation du budget activé, les exécutants démarrent en plus aussitôt seulement pour vos tâches et les urgentes, les autres attendent la réinitialisation) ; sous le seuil de bascule des comptes (0.95 par défaut) — sinon le cœur prend 0.10 de moins, pas moins de 0.4",
  "web.settings.budget_owner_gate": "Les exécutants attendent votre accord à la limite",
