@@ -55,6 +55,13 @@ attaches to each session's next message only what it has not seen yet; the page 
   `rm -r` and its kin on the hub's state or settings folder, on a folder above them, or on a whole folder of the state. It
   catches a slip in a plain command, not a script or an intent. Temporary files and a session's own folders are deleted as
   before. Works for running sessions right after the update
+- A core that crashes soon after every start no longer spends a turn of each interrupted session per crash. After every
+  start the core told the session "the hub stopped … and that cut off your turn"; the next crash cut the turn on that very
+  message, so the core said it again, hundreds of times in a bad night, and each one counted against the limits. Now a
+  session whose turn on this message was cut within 10 minutes is told again only once the core has run for 10 minutes,
+  one message however many crashes there were. The interrupted work is not lost, and what you write to the session goes at
+  once. A single restart or crash is as before. The message also no longer says "a hub restart" when the hub crashed right
+  after a start. Takes effect after `hub restart`
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the
