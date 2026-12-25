@@ -25,6 +25,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   before. A turn that also took something else (your own message, a session's "for your information" that came along,
   a background job's notice), or one you came back during, is answered as before. Takes effect after `hub restart`
   — thanks: @visualpharm (PR #241)
+- Windows: a text of several lines sent through `hub.cmd` (from Git Bash, PowerShell, Python or Node) arrives whole.
+  `cmd.exe` cut it at the first line break, and the sender still read "accepted". Where the rest cannot be put back, the
+  command now refuses and names `--file` and stdin instead of sending a part. The `claude -p` of a session gets the same.
+  Works right after the update, with no reinstall
 - A core that crashes soon after every start no longer fills the disk. Each start after a crash wrote the whole state
   into the journal, and every second one moved the journal to the archive with nothing new in it, a copy of up to
   hundreds of megabytes each time. Now such a start writes the state once, and the journal goes to the archive only when
