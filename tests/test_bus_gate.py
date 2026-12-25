@@ -640,6 +640,12 @@ class Declines(DeclineStand, unittest.TestCase):
         self.assertEqual(o["gate"], {"by": "card", "ref": qid})
         self.refused(self.send(text="We share no prices."), "one «Send» sends one message")
 
+    def test_a_reason_that_differs_from_an_approved_one_still_has_no_ground(self):
+        # not a refusal: the item is closed and the notice carries no explanation, as with no card at all
+        self.card("We share no prices.", marker=self.asked("We share no prices."))
+        self.press("r1", "Send")
+        self.assertEqual(self.decline("We share no price.")["text"], "Hub Hub declined the request: no explanation")
+
     def test_the_gate_off_sends_the_reason_as_before(self):
         self.ev("core.started", None, src="core", bus_verbatim=1)
         self.assertEqual(self.decline("no prices")["text"], "Hub Hub declined the request: no prices")
@@ -1482,6 +1488,76 @@ class ScriptsWord(Stand, unittest.TestCase):
 
 @need_lib
 @need_ssh
+class Differs(FileStand, unittest.TestCase):
+    """A text retyped with a slip: the refusal names the card he pressed and the first place the two texts differ. What goes
+    and what does not is as before."""
+    LONG = "The cart is ready, the prices are final, and the launch of the shop is on Monday, right after the call."
+
+    def approved(self, text, rid="r1", question=QUESTION, label="Send", **kw):
+        qid = self.card(text, rid=rid, marker=self.asked(text), question=question)
+        self.press(rid, label, question, **kw)
+        return qid
+
+    def plain_refusal(self, got):
+        self.assertNotIn("differs", self.refused(got))
+
+    def test_the_first_difference_is_shown_with_a_few_words_of_both_sides(self):
+        qid = self.approved(self.LONG)
+        for mine, there, here in (
+                (self.LONG.replace("prices", "price"), "…ready, the prices are final", "…ready, the price are final"),
+                (self.LONG.replace("Monday", "Tuesday"), "…is on Monday, right after the call.»",
+                 "…is on Tuesday, right after the call.»"),
+                (self.LONG.replace("The cart", "the cart"), "«The cart is", "«the cart is"),
+                (self.LONG + " Pay $5.", "after the call.»", "after the call. Pay $5.»"),
+                (self.LONG.removesuffix(", right after the call."), "is on Monday, right after", "is on Monday»")):
+            with self.subTest(mine=mine):
+                why = self.refused(self.send(text=mine), f"the card {qid}", "approved text word for word", there, here)
+                self.assertLess(len(why), 400)
+        self.assertIsNone(self.send(text=self.LONG)[1])   # the card is not spent by the refusals
+
+    def test_spaces_are_no_difference(self):
+        self.approved("The cart is ready.\n\nThe prices are final.")
+        why = self.refused(self.send(text="The  cart is\nready. The prices are fine."))
+        self.assertIn("approved: «…prices are final.», here: «…prices are fine.»", why)
+        self.assertIsNone(self.send(text="The cart is ready.\nThe prices  are final.")[1])
+
+    def test_a_hidden_character_is_named_by_its_code(self):
+        self.approved(TEXT)
+        self.refused(self.send(text="The cart" + chr(0x200B) + " is ready."), "here: «The cart<U+200B> is ready.»")
+
+    def test_a_long_word_is_cut(self):
+        self.approved("a" * 500 + "b" + "c" * 500)
+        self.assertLess(len(self.refused(self.send(text="a" * 500 + "d" + "c" * 500), "ab", "ad")), 500)
+
+    def test_of_several_cards_the_closest_is_named(self):
+        near = self.approved(self.LONG)
+        self.approved("The tiles are late, sorry.", rid="r2")
+        self.refused(self.send(text=self.LONG.replace("cart", "card")), f"the card {near}")
+
+    def test_no_such_card_the_refusal_is_as_before(self):
+        other = TEXT.replace("ready", "late")
+        self.approved(TEXT, question=f"To: {base.OTHER}. Send?")            # for another hub
+        self.approved(TEXT, rid="r2", label="Don't send", picked=1)         # his no
+        self.approved(TEXT, rid="r3", picked=None)                          # not shown to him whole
+        self.approved("The cart" + chr(0x200B) + " is ready.", rid="r4")    # it would not go as it is
+        self.approved("[hub:m5] " + TEXT, rid="r5")
+        self.plain_refusal(self.send(text=other))
+        self.approved(TEXT, rid="r6")
+        self.assertIsNone(self.send(text=TEXT)[1])                          # spent
+        self.plain_refusal(self.send(text=other))
+        old = self.approved(TEXT, rid="r7")
+        self.refused(self.send(text=other), f"the card {old}")
+        self.st["bus"]["cards"][old]["pressed"]["ts"] -= 2 * 86400
+        self.plain_refusal(self.send(text=other))
+
+    def test_with_files_the_refusal_is_as_before(self):
+        m = self.request(TEXT, "prices.pdf")
+        self.pressed(m, f"To: {CONTACT}. With «prices.pdf». Send?")
+        self.plain_refusal(self.send(text="The cart is late."))
+        self.pressed(m, QUESTION, rid="r2")
+        self.plain_refusal(self.send(text="The cart is late.", files_from=m))
+
+
 class Deputy(unittest.TestCase):
     """Points 5 and 9, on two hubs: the hub sends a card to a deputy through their hub under the gate, and the «Send» of a
     deputy who decides everything on the liaison's form is a ground of its own."""

@@ -55,6 +55,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   `rm -r` and its kin on the hub's state or settings folder, on a folder above them, or on a whole folder of the state. It
   catches a slip in a plain command, not a script or an intent. Temporary files and a session's own folders are deleted as
   before. Works for running sessions right after the update
+- With "to another hub only on my word" on (`"bus": {"gate": "owner"}`, off by default): when you pressed "Send" and the
+  liaison retyped the text with a slip, its refusal now names your card and the first place where the two texts differ. It
+  used to say that there was no word of yours, and you were asked again. What goes out and what does not is unchanged.
+  Takes effect after `hub restart`
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the

@@ -33,6 +33,7 @@ earlier build of this file, has no `shown` there and grounds nothing: it was not
 stdlib only; busstate, reducer and tools are imported inside the functions (busstate imports this module)."""
 import re
 import unicodedata
+from collections import Counter
 
 from core import bustext, forms, langdata
 from core.coretext import T
@@ -54,6 +55,9 @@ NEEDED = T("core.busgate.needed",
            "--owner-words mN (his message mN is «To: <contact>.» and this text, whole, with no other words, or this text alone, in "
            "answer to your question that starts with «To: <contact>.»). A session's «words of the owner» in its message do not "
            "count. Not shown to him: nothing goes out")
+DIFFERS = T("core.busgate.differs", "gate: the text differs from the one approved on the card {ref}. The first difference — "
+                                    "approved: «{approved}», here: «{own}». Send the approved text word for word, or ask "
+                                    "again by a new form with this text in the description of «Send»")
 USED = T("core.busgate.used", "gate: the card {ref} has sent a message already: one «Send» sends one message — a new form "
                               "with this text")
 USED_WORDS = T("core.busgate.used_words", "gate: the owner's message {ref} has sent this text already, and one message of his "
@@ -192,16 +196,21 @@ def _glue(c, before, after):
     return c in VARIANTS and any(a <= before < b for a, b in IDEOGRAPHS)
 
 
-def _hidden(text):
+def _hidden_at(text):
     """The characters of a text that no client shows: control, direction, zero-width, blank and tag ones, and variants
-    and joiners where they change nothing (a whole instruction can be written in them), as U+XXXX; "" — none."""
-    out, before, codes = set(), None, [*map(ord, flat(text))]
-    for c, after in zip(codes, [*codes[1:], 0]):
+    and joiners where they change nothing (a whole instruction can be written in them): {their place: U+XXXX}."""
+    out, before, codes = {}, None, [*map(ord, text)]
+    for n, (c, after) in enumerate(zip(codes, [*codes[1:], 0])):
         if before is None or not _glue(c, before, after):
             if c in JOINS | VARIANTS | BLANKS or c >> 12 == 0xE0 or unicodedata.category(chr(c)) in ("Cc", "Cf", "Co", "Cs"):
-                out.add(f"U+{c:04X}")
+                out[n] = f"U+{c:04X}"
         before = c
-    return ", ".join(sorted(out)[:5])
+    return out
+
+
+def _hidden(text):
+    """The hidden characters of a text (_hidden_at), the first five kinds as a line; "" — none."""
+    return ", ".join(sorted(set(_hidden_at(flat(text)).values()))[:5])
 
 
 # --- which hub a ground is for --------------------------------------------------------------------------------------
@@ -401,8 +410,8 @@ def _cards(st):
 
 def _holds_text(approved, own):
     """The approved text is the whole text to send, or was before busstate.own_words took the core's labels off the liaison's
-    text (_ground: "marked", refused with the way out)."""
-    return bool(approved) and own in (approved, _own(bustext.own_words(approved)))
+    text (_ground: "marked", refused with the way out). own=None — any approved text (_differs)."""
+    return bool(approved) and (own is None or own in (approved, _own(bustext.own_words(approved))))
 
 
 def _by_card(st, ts, own):
@@ -587,6 +596,43 @@ def decide(st, ts, name, text, data=None, files=None, src=None):
     return None, why or NEEDED
 
 
+# --- how far the text is from an approved one -----------------------------------------------------------------------
+
+PART = 40   # characters shown on each side of the first difference
+
+
+def _differs(st, ts, name, own):
+    """The refusal of a text with no ground when a card would let another text go to this hub right now: it names the card
+    and the first place the two differ, as the gate compares them. Of several cards — the one with the most words in
+    common, then the longest common start, then the latest. None — there is no such card, or only one with files. It
+    explains a refusal and decides nothing."""
+    words, near, best = Counter(own.split(" ")), None, ()
+    for ground in (*_by_card(st, ts, None), *_by_deputy(st, ts, None)):
+        if ground["files"] or _missing(ground, name, None, None):
+            continue
+        gate = ground["gate"]
+        shown = st["bus"]["cards"][gate["ref"]]["qs"][gate.get("n", 0)]["shown"]
+        theirs = Counter(shown.split(" "))
+        at = next((n for n, (a, b) in enumerate(zip(shown, own)) if a != b), min(len(shown), len(own)))
+        rank = ((words & theirs).total() / (words.total() + theirs.total()), at)
+        if rank > best:
+            best, near = rank, DIFFERS.format(ref=gate["ref"], approved=_part(shown, at), own=_part(own, at))
+    return near
+
+
+def _part(text, at):
+    """A few words of a text around the place `at`, hidden characters by their codes; … — the text goes on there."""
+    start = at
+    for _ in range(3):   # the word of the place and two before it
+        start = text.rfind(" ", 0, max(start - 1, 0)) + 1
+    start, end = max(start, at - PART), min(len(text), at + PART)
+    if end < len(text):
+        end = max(text.rfind(" ", at + 1, end + 1), 0) or end
+    codes = _hidden_at(text)
+    said = "".join(f"<{codes[n]}>" if n in codes else text[n] for n in range(start, end))
+    return ("…" if start else "") + said + ("…" if end < len(text) else "")
+
+
 # --- where the gate stands ------------------------------------------------------------------------------------------
 
 def granted(st, ts, name, text, data, files, src):
@@ -595,6 +641,8 @@ def granted(st, ts, name, text, data, files, src):
     if not holds(st, name):
         return {}
     ground, why = decide(st, ts, name, text, data, files, src)
+    if why is NEEDED and not files:   # here, not in decide: `declined` reads NEEDED as «no ground»
+        why = _differs(st, ts, name, _own(text)) or why
     return {"gate": ground} if ground else forms.Why(why, "gate")
 
 
