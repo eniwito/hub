@@ -62,6 +62,12 @@ attaches to each session's next message only what it has not seen yet; the page 
   one message however many crashes there were. The interrupted work is not lost, and what you write to the session goes at
   once. A single restart or crash is as before. The message also no longer says "a hub restart" when the hub crashed right
   after a start. Takes effect after `hub restart`
+- Installed plugins, skill sets, modules and plugin catalogs whose files are gone from the disk come back by themselves, for
+  example after the hub's folder was restored from a backup. At its start the hub puts back exactly the installed version,
+  from its own copy of the source or, without one, by a download in the background; versions, rights and settings stay as
+  they were. Only what is missing comes back: a file you changed in a plugin's folder stays, the hub's log names it. A
+  catalog without its copy is downloaded at once: it used to stay unreadable for up to a day. Takes effect after
+  `hub restart`
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the
