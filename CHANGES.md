@@ -36,6 +36,10 @@ attaches to each session's next message only what it has not seen yet; the page 
 - On Windows the critic runs on Claude only: Codex cannot limit what it reads there. With Codex picked, the request goes
   to Claude and its answer says "instead of", with the reason. Needs `hub restart` — thanks: @visualpharm
   (PR #252)
+- With the gate on the liaison's sends (`"bus": {"gate": "owner"}`): words you write on its form for the session that asked
+  (by `hub send liaison --to <contact>`), such as "check the prices first" or a question to it, now reach that session —
+  the liaison closes the request with them as the reason, up to 300 characters. Before, they stayed with the liaison. A
+  change of the text still comes back as a new form. Needs `hub restart` — thanks: @eniwito (PR #284)
 
 ### For sessions
 - `hub critic` opens to the critic only the draft, the `--evidence` files and one folder. A file it needs beside them —
