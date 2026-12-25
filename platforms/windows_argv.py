@@ -162,8 +162,8 @@ def restore():
         if re.search(r"/S /D /c", parent[:300]):   # the left side of a pipe: a cmd.exe of its own, with only that side
             parent, _ = _line(above)
         got = whole(sys.argv[1:], own, parent)
-    except (OSError, ValueError, AttributeError):
-        return
+    except Exception:  # noqa: BLE001 — not read (a ctypes refusal is no ValueError) or not understood: nothing proves a
+        return         # cut, and every command of the hub comes through here
     if isinstance(got, str):
         refuse(got)
     if got:
