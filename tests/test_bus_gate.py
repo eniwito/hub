@@ -646,6 +646,19 @@ class Declines(DeclineStand, unittest.TestCase):
         self.press("r1", "Send")
         self.assertEqual(self.decline("We share no price.")["text"], "Hub Hub declined the request: no explanation")
 
+    def test_no_ground_is_needed_itself_and_only_granted_says_more(self):
+        # `declined` knows «no ground» by `missing is NEEDED`: another text for it is only granted's
+        self.card("We share no prices.", marker=self.asked("We share no prices."))
+        self.press("r1", "Send")
+        ts = 1000 + self.seq
+        for why in ("We share no price.", "Another text."):
+            with self.subTest(why=why):
+                ground, missing = busgate.decide(self.st, ts, CONTACT, why)
+                self.assertIsNone(ground)
+                self.assertIs(missing, busgate.NEEDED)
+        said = str(busgate.granted(self.st, ts, CONTACT, "We share no price.", None, None, None))
+        self.assertIn("differs from the one approved", said)
+
     def test_the_gate_off_sends_the_reason_as_before(self):
         self.ev("core.started", None, src="core", bus_verbatim=1)
         self.assertEqual(self.decline("no prices")["text"], "Hub Hub declined the request: no prices")
