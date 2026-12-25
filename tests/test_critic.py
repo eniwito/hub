@@ -367,11 +367,11 @@ class Flow(unittest.TestCase):
         self.ev("turn.result", "critic-maps", text="1. objection", is_error=False)
         self.assertEqual(self.req("c2")["state"], "answered")
 
-    def cut_by_a_restart(self):
+    def cut_by_a_restart(self, **exited):
         """The hub restarts in the middle of the critic's turn; the core's word to continue, as its id."""
         name = "critic-maps"
         self.ev("core.started", None, pid=2)
-        self.ev("session.exited", name, why="reconcile")
+        self.ev("session.exited", name, why="reconcile", **exited)
         self.ev("session.started", name, session_id=self.st["sessions"][name]["session_id"], source="resume")
         (word,) = [m for m, msg in self.st["messages"].items() if msg["session"] == name and msg["state"] in (
             "queued", "typing") and msg.get("cause") == "restart"]
@@ -408,6 +408,18 @@ class Flow(unittest.TestCase):
         self.ev("turn.started", "critic-maps", marker=self.cut_by_a_restart())
         self.ev("turn.result", "critic-maps", text="failed to load requirements", is_error=True, subtype="error_failed")
         self.assertEqual((self.req()["state"], self.req()["why"]), ("failed", "failed to load requirements"))
+
+    def test_a_core_that_crashes_again_and_again_does_not_start_a_review_each_time(self):
+        """The request said again is the core's word to continue as well (core/cutturn.py): cut by the next crash soon
+        after its start, it waits until the core has stood."""
+        self.ask()
+        self.begin(self.req()["brief"])
+        self.ev("turn.started", "critic-maps", marker=self.cut_by_a_restart(crash=True))
+        self.actions.clear()
+        word = self.cut_by_a_restart(crash=True)
+        self.assertIs(self.st["messages"][word].get("settle"), True)
+        self.assertNotIn("type", [a.get("do") for a in self.actions])
+        self.assertEqual(self.req()["brief"], word)
 
     def test_a_turn_on_other_words_continued_after_a_restart_is_not_the_answer(self):
         self.ask()

@@ -154,7 +154,8 @@ Your folder: {folder} — {about}."""
 SHARED = "the asking session may be changing it while you read"
 NO_FOLDER = "empty: only the draft and the evidence are open to you"   # no folder was given (core/criticscope.request)
 AGAIN = ("A hub restart cut off your turn on this request, and nothing of its answer was passed on. Answer it again, whole: "
-         "the verdict line first, then every objection. What you have already read and found still counts.")
+         "the verdict line first, then every objection. What you have already read and found still counts, and so does "
+         "anything else you were asked in that turn.")
 ROUND = ("The draft has changed since your last answer: first say which of your earlier objections still hold, then look "
          "for new ones.")
 
