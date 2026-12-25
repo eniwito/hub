@@ -12244,6 +12244,12 @@ class PageInChrome(test_web.WebTest):
             " underline: s.textDecorationLine, ring: s.outlineOffset, inside: r.right <= c.parentNode.getBoundingClientRect().right + 0.5}; })()")
         self.assertEqual(got, {"cut": True, "end": "ellipsis", "border": "0px", "padding": "0px", "underline": "none", "ring": "-2px", "inside": True})
 
+    def test_a_phone_in_classic_keeps_the_waiting_strip_off_the_feed(self):
+        # a feed scrolled up is cut at the dock's top edge, and the line being read ran straight into "Waiting for you"
+        got = self.phone_classic_waiting("Math.round(document.querySelector('.strip-host .strip').getBoundingClientRect().top"
+                                         " - document.querySelector('.feed').getBoundingClientRect().bottom)")
+        self.assertEqual(got, 8)
+
     def ask_session(self, n, scroll=False):
         """Session "a" with n open questions r1..rn (and, with scroll, a long feed above them)."""
         self.ev("session.requested", "a", session_id="s-a", cwd="/w", channel="cli", owner=True)
