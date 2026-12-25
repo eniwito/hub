@@ -341,7 +341,8 @@ class Stop(Case):
             self.ask("maps-a", card)
             self.raise_ready()
             boardfiles.finish(self.h)                          # back while the lock is held
-            self.assertEqual(self.status(card), "To Do")
+        self.settle()                                          # the lock is free, the core has recorded its last
+        self.assertEqual(self.status(card), "To Do")
 
 
 class Failures(Case):

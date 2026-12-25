@@ -75,7 +75,7 @@ def _take(hub, action):
         try:
             from modules.directions import minibacklog
             folder = _folder(hub, slug)
-            if minibacklog.start(folder, card, timeout=LOCK_WAIT):
+            if minibacklog.start(folder, card, timeout=LOCK_WAIT, late=lambda: "cards_closed" in hub.__dict__):
                 # the folder's own name: a renamed direction's lead may keep the former one, the board's facts do not
                 done.append({"slug": os.path.basename(folder), "card": card})
         except Exception as e:  # noqa: BLE001 — a board that cannot be written does not touch the executor
@@ -98,12 +98,19 @@ def tick(hub):
                                             "sender": board.CORE})
 
 
+def _join(threads, seconds):
+    end = time.monotonic() + seconds
+    for t in threads:
+        t.join(max(0, end - time.monotonic()))
+
+
 def finish(hub):
     """The core stops: a card moved just now gets its fact before the last snapshot (nobody would say who moved it). A
-    write that waits for the lock longer goes with the process, and its card stays in To Do."""
-    end = time.monotonic() + STOP_WAIT
-    for t in [t for t in getattr(hub, "writers", []) if t.name.startswith("card-")]:
-        t.join(max(0, end - time.monotonic()))
+    write still waiting for the lock is called off, and its card stays in To Do."""
+    writers = [t for t in getattr(hub, "writers", []) if t.name.startswith("card-")]
+    _join(writers, STOP_WAIT)
+    hub.cards_closed = True
+    _join(writers, STOP_WAIT / 10)   # one that got the lock right before that finishes its write
     try:
         tick(hub)
     except Exception as e:  # noqa: BLE001 — it does not hold up the stop and the snapshot

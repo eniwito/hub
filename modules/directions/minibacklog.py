@@ -536,10 +536,11 @@ def writing(folder, timeout=None):
     return platforms.current.exclusive(lock_path(folder), timeout)
 
 
-def start(folder, ref, timeout=None):
-    """The hub raised an executor for the card (core/boardfiles.py): Backlog.start under the write lock."""
+def start(folder, ref, timeout=None, late=lambda: False):
+    """The hub raised an executor for the card (core/boardfiles.py): Backlog.start under the write lock. late() - asked once
+    the lock is ours: True - nobody would record the move any more, nothing is written."""
     with writing(folder, timeout):
-        return Backlog(folder).start(ref)
+        return not late() and Backlog(folder).start(ref)
 
 
 def main(argv, cwd):
