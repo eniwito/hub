@@ -65,6 +65,7 @@ function shut(tell = true) {
 function closeLocked() {
   pinSaid = win.dirty && !win.saving ? t("web.secrets.pin_not_saved") : "";
   win.dirty = false;
+  win.locked = true;
   win.dlg.close();
 }
 
@@ -696,11 +697,15 @@ async function submit(form) {
   w.saving = true;
   const r = await post("/api/secrets/save", body);
   w.saving = false;
-  if (win !== w) {   // locked before the answer: the window is gone, a refusal is said over the PIN's form
+  if (win !== w && w.locked) {   // locked before the answer: a refusal is said over the PIN's form
     if (r.error) { pinSaid = t("web.secrets.pin_not_saved"); draw(); }
     return;
   }
   if (pinGone(r)) return;
+  if (win !== w) {   // closed by the owner before the answer: it is said over the list
+    if (r.error) { error = r.error; draw(); } else { said = t("web.secrets.saved"); await load(true); }
+    return;
+  }
   if (r.error) {
     if (r.data?.key === "cli.secrets.changed_meanwhile") await takeIn();
     return say(r.error, true);

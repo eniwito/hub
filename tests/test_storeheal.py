@@ -113,6 +113,30 @@ class Start(Base):
             storeheal.main(self.hub.state, "local")
         self.assertEqual(put.call_args.args[3]["parts"], ["ext:shop:owl"])
 
+    def test_a_plugin_whose_own_folder_inside_the_commit_was_gone_gets_its_process(self):
+        path = self.owl()
+        codestore.remove(path)                                               # the commit's folder around it is there
+        self.assertTrue(os.path.isdir(next(iter(storeheal.installed(self.hub.state, self.hub.cfg())))))
+        with mock.patch("core.spool.put") as put:
+            storeheal.main(self.hub.state, "local")
+        self.assertTrue(os.path.isfile(os.path.join(path, "main.py")))
+        self.assertEqual(put.call_args.args[3]["parts"], ["ext:shop:owl"])
+
+    def test_a_healing_cut_off_in_the_middle_of_a_file_leaves_no_half_of_it(self):
+        path = self.owl()
+        os.unlink(os.path.join(path, "main.py"))
+
+        def half(_src, dst, **_kw):
+            with open(dst, "w") as f:
+                f.write("pr")
+            raise OSError("no space left")
+
+        with mock.patch.object(codestore.shutil, "copy2", side_effect=half):
+            storeheal.heal(self.hub.state, say=self.said.append)
+        storeheal.heal(self.hub.state, say=self.said.append)
+        with open(os.path.join(path, "main.py")) as f:
+            self.assertEqual(f.read(), "print(1)\n")
+
     def test_an_unreadable_file_list_is_damage(self):
         path = self.owl()
         ext = self.hub.cfg()["extensions"]["shop:owl"]
@@ -142,7 +166,7 @@ class Start(Base):
         marketplaces.add(self.hub.state, self.hub.cfg_path, src.bare)
         mpinstall.install(self.hub.state, self.hub.cfg_path, "maps@skills", accept=True)
         path, before = self.hub.cfg()["sets"][0]["path"], self.raw()
-        shutil.rmtree(path)
+        codestore.remove(path)
         self.start()
         self.assertTrue(os.path.isfile(os.path.join(path, "skills", "tiles", "SKILL.md")), self.said)
         self.assertEqual(self.raw(), before)
@@ -208,6 +232,25 @@ class Download(Base):
             os.unlink(os.path.join(path, "main.js"))
             storeheal.heal(self.hub.state, network=True, say=self.said.append)
             self.assertTrue(os.path.isfile(os.path.join(path, "main.js")), self.said)
+
+    def test_a_full_disk_does_not_cost_the_clone(self):
+        path, repo = self.owl(), self.store().git_dir(self.src.bare)
+        os.unlink(os.path.join(path, "main.js"))
+        os.rename(self.src.bare, self.src.bare + ".gone")                     # and the source is not there any more
+        with mock.patch.object(codestore.Store, "unpack", side_effect=RuntimeError("unpacking: no space left")):
+            self.assertEqual(storeheal.heal(self.hub.state, network=True, say=self.said.append), [])
+        self.assertTrue(marketplace._have(repo, self.hub.cfg()["extensions"]["shop:owl"]["commit"]))
+        storeheal.heal(self.hub.state, say=self.said.append)
+        self.assertTrue(os.path.isfile(os.path.join(path, "main.js")), self.said)
+
+    def test_a_spoiled_clone_stays_until_a_new_one_is_here(self):
+        path, repo = self.owl(), self.store().git_dir(self.src.bare)
+        self.drop_trees()
+        os.unlink(os.path.join(path, "main.js"))
+        os.rename(self.src.bare, self.src.bare + ".gone")
+        self.assertEqual(storeheal.heal(self.hub.state, network=True, say=self.said.append), [])
+        self.assertTrue(marketplace._have(repo, self.hub.cfg()["extensions"]["shop:owl"]["commit"]))
+        self.assertFalse(os.path.exists(repo + ".new"))
 
     def drop_trees(self):
         """The commit object stays, everything else of the clone goes."""

@@ -635,7 +635,7 @@ def _alike(a, b, at):
 
 def _part(text, at):
     """A few words of a text around the place `at`, hidden characters by their codes; … — the text goes on there."""
-    start = at
+    start = at + 1
     for _ in range(3):   # the word of the place and two before it
         start = text.rfind(" ", 0, max(start - 1, 0)) + 1
     start, end = max(start, at - PART), min(len(text), at + PART)

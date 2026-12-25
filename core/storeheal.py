@@ -92,7 +92,7 @@ def _settings(state_dir):
 
 
 def heal(state_dir, network=False, say=print):
-    """Bring back what is gone -> [(label, the whole folder was gone)]. network — download a commit the clone lacks;
+    """Bring back what is gone -> [(label, its own folder was gone)]. network — download a commit the clone lacks;
     without it such a one is left. One that fails does not hold the others."""
     done = []
     for folder in broken(state_dir, _settings(state_dir)):
@@ -110,9 +110,10 @@ def _heal(state_dir, folder, network, say):
         return []
     labels, store, url, commit, part = row
     with store.busy():
-        gone = not os.path.isdir(folder)
-        if not store.wrong(url, commit, part)[0] or folder not in installed(state_dir, _settings(state_dir)):
+        cfg = _settings(state_dir)
+        if not store.wrong(url, commit, part)[0] or folder not in installed(state_dir, cfg):
             return []
+        gone, homeless = not os.path.isdir(folder), {x for x in labels if not os.path.isdir(_home(cfg, x, folder))}
         have = marketplace._have(store.git_dir(url), commit)
         if not have and not network:
             return []
@@ -120,13 +121,39 @@ def _heal(state_dir, folder, network, say):
             marketplace.pin(store, url, commit)
             store.unpack(url, commit, part, only_absent=True)
         except RuntimeError:
-            if not (have and network):
+            if not (have and network) or _readable(store, url, commit):
                 raise
-            codestore.remove(store.git_dir(url))   # the commit is there, its files are not: the clone anew
-            marketplace.pin(store, url, commit)
+            _clone_anew(store, url, commit)
             store.unpack(url, commit, part, only_absent=True)
     say(f"installed code: {codestore.shown(', '.join(labels))}: {'restored' if gone else 'missing files restored'} at {commit[:12]}")
-    return [(x, gone) for x in labels]
+    return [(x, x in homeless) for x in labels]
+
+
+def _home(cfg, label, folder):
+    """The folder hub-up looks for before it starts a plugin's process: the plugin's own, maybe inside the commit's."""
+    ext = (cfg.get("extensions") or {}).get(label[4:]) if label.startswith("ext:") else None
+    return os.path.expanduser(str(ext.get("path"))) if isinstance(ext, dict) else folder
+
+
+def _readable(store, url, commit):
+    """The clone has every file of the commit: the unpacking failed for another reason (a full disk, a file held by a
+    process), and the clone — maybe the only copy left — is not to blame."""
+    return not codestore.git(f"--git-dir={store.git_dir(url)}", "archive", "--format=tar", f"--output={os.devnull}", commit,
+                             timeout=codestore.GIT_WAIT).returncode
+
+
+def _clone_anew(store, url, commit):
+    """The commit is in the clone, some of its files are not: a new clone takes its place once it is downloaded — a source
+    that does not answer leaves the old one as it is."""
+    repo = store.git_dir(url)
+    fresh = repo + ".new"
+    codestore.remove(fresh)   # of a download that was cut off
+    try:
+        codestore.fetch_capped(fresh, url, commit, (store.limits or {}).get("clone"))
+        codestore.remove(repo)
+        os.replace(fresh, repo)
+    finally:
+        codestore.remove(fresh)
 
 
 def _command(state_dir, step):

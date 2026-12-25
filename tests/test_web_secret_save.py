@@ -24,6 +24,9 @@ SIZE = {"size": [390, 844]}
 SAVE = {"eval": "(document.querySelector('.sec-dlg button[type=submit]').click(), 1)"}
 TICK = {"eval": "(document.querySelector('.sec-dlg .opt input').click(), 1)"}
 TICKED = "document.querySelector('.sec-dlg .opt input').checked"
+SLOW = ("(() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o);"   # the save's answer
+        " if (String(u) === '/api/secrets/save') { window.__sent = true; await new Promise((ok) => setTimeout(ok, 2500)); }"
+        " return r; }; return 1; })()")
 
 
 @needs_lib
@@ -129,11 +132,22 @@ class SecretSave(E.PageInChrome):
         secretpin._open.clear()
         self.assertEqual(self.locked(lock), ["", True])
 
+    def test_a_window_the_owner_closed_during_the_save_is_not_called_locked(self):
+        shut = {"eval": "(document.querySelector('.sec-dlg').close(), 1)"}
+        sent = {"until": "window.__sent === true", "ms": 8000}
+        self.window({"eval": SLOW}, TICK, SAVE, sent, shut,
+                    {"until": "!!document.querySelector('.sec-said') && !!document.querySelector('.sec-card .sec-chip')", "ms": 8000})
+        self.assertTrue(self.allowed())
+        vault.save(self.state, NAME, commands=False)
+        self.window({"eval": SLOW}, TICK)
+        vault.save(self.state, NAME, note="for the registry")   # the save is refused: 409
+        got = self.page(SAVE, sent, shut, {"until": "!!document.querySelector('.hint.warn')", "ms": 8000},
+                        {"eval": "[[...document.querySelectorAll('.hint.warn')].map((p) => p.textContent),"
+                                 " !!document.querySelector('.sec-pin-said')]"})
+        self.assertEqual(got[4]["eval"], [[i18n.tr("en", "cli.secrets.changed_meanwhile", name=NAME)], False])
+
     def test_a_save_on_its_way_when_the_tab_locks_is_not_called_lost(self):
-        slow = ("(() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o);"
-                " if (String(u) === '/api/secrets/save') { window.__sent = true; await new Promise((ok) => setTimeout(ok, 2500)); }"
-                " return r; }; return 1; })()")
-        self.window({"eval": "(window.__old = true, 1)"}, {"eval": slow}, TICK, SAVE, {"until": "window.__sent === true", "ms": 8000}, pin=True)
+        self.window({"eval": "(window.__old = true, 1)"}, {"eval": SLOW}, TICK, SAVE, {"until": "window.__sent === true", "ms": 8000}, pin=True)
         self.assertTrue(self.allowed())
         secretpin._open.clear()
         self.assertEqual(self.locked({"eval": "(new BroadcastChannel('hub-secrets').postMessage('lock'), 1)"}, {"sleep": 2000}), ["", True])

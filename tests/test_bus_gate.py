@@ -1499,8 +1499,6 @@ class ScriptsWord(Stand, unittest.TestCase):
                 self.assertIsNone(self.send(text=TEXT, **({"text_from": m} if text_from else {"owner_words": m}))[1])
 
 
-@need_lib
-@need_ssh
 class Differs(FileStand, unittest.TestCase):
     """A text retyped with a slip: the refusal names the card he pressed and the first place the two texts differ. What goes
     and what does not is as before."""
@@ -1586,6 +1584,8 @@ class Differs(FileStand, unittest.TestCase):
         self.plain_refusal(self.send(text="The cart is late.", files_from=m))
 
 
+@need_lib
+@need_ssh
 class Deputy(unittest.TestCase):
     """Points 5 and 9, on two hubs: the hub sends a card to a deputy through their hub under the gate, and the «Send» of a
     deputy who decides everything on the liaison's form is a ground of its own."""
