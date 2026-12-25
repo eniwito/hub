@@ -517,6 +517,10 @@ export function askCard(s, req) {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); }
     });
     other.addEventListener("input", () => { other.style.height = "auto"; other.style.height = `${other.scrollHeight + 2}px`; });
+    // typing an own answer takes the pick off (the "[Image #N]" marks a paste leaves are not words): what is shown is what goes
+    other.addEventListener("input", () => {
+      if (other.value.replace(/\[Image #\d+\]/g, "").trim()) for (const x of f.querySelectorAll(`input[name="q${i}"]:checked`)) x.checked = false;
+    });
     other.placeholder = t("web.cards.other_ph");
     other.setAttribute("aria-label", t("web.cards.other_label", { question: q.question }));
     // without the shared "Answer" (a tap answers) a custom answer needs its own — on the same row as the field, when it has text
@@ -672,6 +676,12 @@ export function askCard(s, req) {
     takeBack(r);
   });
   f.addEventListener("change", (e) => {
+    // an option picked after text was typed in the field: the pick wins and the leftover draft goes (otherwise the draft was sent instead of it)
+    const pick = e.target.matches("input[type=radio], input[type=checkbox]") && /^q\d+$/.test(e.target.name) && f.elements["other" + e.target.name.slice(1)];
+    if (pick && e.target.checked && !f.classList.contains("aimed")) {
+      pick.value = "";
+      pick.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     // the field is aimed at this card: the pick waits for the comment from the field and goes with it
     if (instant && !arrow && !f.classList.contains("aimed") && e.target.matches("input[type=radio]")) f.requestSubmit();
   });

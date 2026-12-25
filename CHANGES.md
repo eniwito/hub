@@ -55,6 +55,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   `rm -r` and its kin on the hub's state or settings folder, on a folder above them, or on a whole folder of the state. It
   catches a slip in a plain command, not a script or an intent. Temporary files and a session's own folders are deleted as
   before. Works for running sessions right after the update
+- A question card: if you typed your own answer, changed your mind and tapped a ready option, the option goes and the
+  leftover text in the field is cleared (before, the text went instead of the option); typing in the field takes the
+  picked option off, so what is shown is what is sent — thanks: @Scremliss (PR #282)
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the

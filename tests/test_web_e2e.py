@@ -12056,6 +12056,33 @@ class PageInChrome(test_web.WebTest):
                                      "'.ask-card label.opt').length]"})
         self.assertEqual(got[-1]["eval"], [False, 1])
 
+    def test_a_tapped_option_wins_over_a_draft_left_in_the_own_answer_field(self):
+        # owner report: started typing an own answer, changed her mind and tapped a ready option without erasing the
+        # text — the draft went instead of the option. Now a pick clears the field and the option goes; typing takes the pick off
+        self.ev("session.requested", "a", session_id="s-a", cwd="/w", channel="cli", owner=True)
+        self.ev("session.started", "a", session_id="s-a")
+        self.ev("turn.started", "a", marker=None, prompt_head="x")
+        self.ev("permission.requested", "a", request_id="r1", tool="AskUserQuestion", interactive=True, input={
+            "questions": [{"question": "Which option?", "options": [{"label": "A"}, {"label": "B"}]},
+                          {"question": "And which?", "options": [{"label": "C"}, {"label": "D"}]}]})
+        field = "document.querySelector('.ask-card [name=other%d]')"
+        typed = "(() => { const t = %s; t.value = 'half-typed'; t.dispatchEvent(new Event('input', {bubbles: true})); return 1; })()"
+        got = self.page({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"wait": "The session is waiting for your answer"},
+                        {"eval": "document.querySelector('.ask-card input[value=\"A\"]').click(), 1"},
+                        {"eval": typed % (field % 0)},
+                        {"eval": "document.querySelector('.ask-card input[value=\"A\"]').checked"},   # typing took the pick off
+                        {"eval": "document.querySelector('.ask-card input[value=\"B\"]').click(), 1"},
+                        {"eval": field % 0 + ".value"},                                              # the pick took the draft off
+                        {"eval": "document.querySelector('.ask-card input[value=\"B\"]').checked"})
+        self.assertFalse(got[4]["eval"])
+        self.assertEqual(got[6]["eval"], "")
+        self.assertTrue(got[7]["eval"])
+        got = self.page({"eval": typed % (field % 1)},
+                        {"eval": "document.querySelector('.ask-card input[value=\"C\"]').click(), 1"},
+                        {"eval": "document.querySelector('.ask-card button[type=submit]').click(), 1"}, {"sleep": 800})
+        sent = self.spooled_answers()
+        self.assertEqual([d["answers"] for d in sent], [{"Which option?": "B", "And which?": "C"}])
+
     def test_answered_card_folds_at_once_and_is_not_sent_twice(self):
         # owner complaint: pressing the button on an ask question does nothing, it takes several clicks: the answer
         # got through on the first click, but the card hung until the next snapshot (seconds under load), and the button
