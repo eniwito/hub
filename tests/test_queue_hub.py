@@ -188,21 +188,6 @@ class HubQueue(Stand):
         asked = restart.asker(self.st, by("hub"), 1000 + self.seq)
         self.assertEqual([(a["session"], bool(a.get("waits"))) for a in asked], [("geo", False), ("maps", True)])
 
-    def test_a_hook_that_refuses_the_batch_judges_its_messages_one_by_one(self):
-        self.busy()
-        four = self.four()
-        self.free()
-        for refused in (True, False, True, False, False):   # the whole input, then of the four the second alone
-            (typed,) = self.typed("hub")
-            self.used = len(self.acts)
-            kind, data = catchup.hub_hook.translate({"hook_event_name": "UserPromptSubmit", "prompt": typed["text"]})
-            self.ev(kind, "hub", **data)
-            self.ev("turn.result", "hub", turns=0, text="UserPromptSubmit operation blocked by hook:\n[/x/hook.sh]: a banned word\n"
-                    "\nOriginal prompt: " + typed["text"]) if refused else self.ev("turn.result", "hub", text="noted")
-            self.ev("turn.stopped", "hub")
-        self.assertEqual([self.state(m) for m in four], ["delivered", "failed", "delivered", "delivered"])
-        self.assertEqual(self.typed("hub"), [])
-
     def test_letters_behind_a_note_are_another_matter_than_the_hubs_last_task(self):
         for letters in (False, True):
             self.st["sessions"]["hub"]["last_task"] = "d1"

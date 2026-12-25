@@ -24,10 +24,9 @@ CHARS = 20000        # and the riders' texts together no longer than this
 # `hub send`, 8/8 with no line at all): the line names the way a session's message is answered
 HEAD = ("More messages waited in your queue behind this one. Answer each as if it came alone: a session's message "
         "— with `hub send <session>`.")
-SPLIT = "batch_split"   # on a message whose batch a hook refused: typed alone from then on (split)
 # a message with one of these decides the turn by itself (key)
 ALONE = ("urgent", "held", "handover", "builtin", "delegation", "for_delegation", "answers_question", "worded", "re",
-         "from_owner", "hubbus", "about", "attachments", "attach_failed", SPLIT)
+         "from_owner", "hubbus", "about", "attachments", "attach_failed")
 ANY = "any"   # a core note about another session's hand-in (lessons): it rides with any head (key)
 
 
@@ -186,15 +185,3 @@ def mixed(st, sess, head):
     is not only a retelling (reducer._merged_into), it may be the only word on the rest."""
     batch = with_head(st, head)
     return _is_hub(sess) and len(batch) > 1 and not all(_he_heard(st, st["messages"].get(m) or {}) for m in batch)
-
-
-def split(st, took, ts, move):
-    """A session's hook refused the input took came in. Of several one may be at fault: a batch goes back to the queue,
-    each to be typed alone, and the hook judges them one by one. Returns the ids put back."""
-    together = {x for m in took if m and m.get("batch") for x in with_head(st, m["id"])} if on(st) else ()
-    back = [m for m in took if m and m["id"] in together and m["state"] in ("typing", "delivered")]
-    for m in back:
-        move(m, "_split", ts)
-        m[SPLIT] = True
-        m.pop("delivered_at", None)
-    return {m["id"] for m in back}

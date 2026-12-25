@@ -290,9 +290,6 @@ MESSAGE = {
         # a hub run outcome inserted into a Codex turn whose process went before reading it: back to the queue, as it
         # would have waited without the insertion (reducer._run_outcomes_back)
         "_unread_back": {"delivered": ("queued", [])},
-        # a hook refused an input of several messages (core/queuebatch.py): each is typed again alone, so that only the
-        # one it refuses fails
-        "_split": {"typing": ("queued", []), "delivered": ("queued", [])},
         # the owner removes it from the queue himself, before the turn (page, "Delete" button), not waiting for the
         # session to see it
         "_cancel": {"queued": ("failed", []), "aside": ("failed", [])},

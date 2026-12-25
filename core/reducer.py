@@ -1309,7 +1309,7 @@ def _turn_result(st, ev, kind, data, actions, ctx):
                 took = [m for m in _messages_of(st, hook_sess["name"]) if m["state"] == "typing"]
             # the reason is without the script path ("[/path/hook.sh]: ", exit 2) and without the prompt echo ("Original prompt: ...")
             why = re.sub(r"^\s*\[[^\]\n]*\]:\s*", "", re.split(r"\n\s*Original prompt:", blocked.group(1))[0]).strip()
-            failed = queuebatch.split(st, took, ev["ts"], _msg_move)   # a batch: back to the queue, one at a time
+            failed = set()
             for m in took:
                 if m and m["session"] == hook_sess["name"] and m["state"] in ("typing", "delivered"):
                     _msg_move(m, "_blocked", ev["ts"])
