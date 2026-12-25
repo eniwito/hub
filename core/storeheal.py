@@ -11,6 +11,7 @@ hub.json is only read: the same commits, rights and versions. A record without a
 (the owner's own folder) is not touched. How a changed folder is put right is codestore.Store.unpack's business, as in a
 reinstall: a plugin's own data stays. The connected catalogs heal in their own pass (core/marketplaces.lost)."""
 import os
+import re
 import subprocess
 import sys
 
@@ -18,21 +19,25 @@ import platforms
 from core import catalog, codestore, marketplace
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HEAL_WAIT = 60   # the start of the hub waits for the local unpacking no longer than this
+HEAL_WAIT = 20   # the start waits for the local unpacking no longer: with private.BOOT_WAIT below update.TRIAL_WINDOW
 
 
 def _plugin(store, x):
     """(url, commit, part) of an extension or a skill set entry whose path is its commit's folder in the store, or None."""
     from core import mpinstall
     url, commit, path, entry = mpinstall.url_of(x.get("source")), x.get("commit"), x.get("path"), x.get("entry")
-    if not url or not isinstance(path, str) or not path or not codestore.COMMIT.fullmatch(str(commit)):
+    if not isinstance(path, str) or not path or not codestore.COMMIT.fullmatch(str(commit)):
         return None
     part = None
     if x.get("plugin"):
         if not isinstance(entry, str) or not entry or os.path.basename(entry) != entry:
             return None
         part = (x.get("subdir"), entry)
-    return (url, commit, part) if codestore._inside(store.commit_dir(url, commit, part), codestore._forms(path)) else None
+    # hub.json keeps a GitHub source as owner/repo, the store tells folders by the address as it was: with .git or without
+    for u in (url, re.sub(r"\.git$", "", url), x.get("market_source")):
+        if u and isinstance(u, str) and codestore._inside(store.commit_dir(u, commit, part), codestore._forms(path)):
+            return u, commit, part
+    return None
 
 
 def _plugins(state_dir, cfg):
@@ -55,16 +60,23 @@ def _modules(state_dir, cfg):
 
 
 def installed(state_dir, cfg):
-    """{folder: (label, store, url, commit, part)} — what hub.json has at a commit in the hub's own stores."""
+    """{folder: ([labels], store, url, commit, part)} — what hub.json has at a commit in the hub's own stores; two plugins
+    of one repository at one commit share the folder."""
     out = {}
-    for row in (*_plugins(state_dir, cfg), *_modules(state_dir, cfg)):
-        out.setdefault(row[1].commit_dir(*row[2:]), row)
+    for label, *row in (*_plugins(state_dir, cfg), *_modules(state_dir, cfg)):
+        out.setdefault(row[0].commit_dir(*row[1:]), ([], *row))[0].append(label)
     return out
+
+
+def _damage(store, url, commit, part):
+    """What of the commit's own files is wrong, or None. A file more in a plugin's folder (its venv, a script it wrote)
+    is no loss: without this every start would delete it, as a reinstall does."""
+    return codestore.Store(store.state_dir, store.root, limits=store.limits, fix=store.fix).damage(url, commit, part)
 
 
 def broken(state_dir, cfg):
     """{folder: installed()'s record} whose files are not the commit's."""
-    return {f: r for f, r in installed(state_dir, cfg).items() if r[1].damage(*r[2:]) is not None}
+    return {f: r for f, r in installed(state_dir, cfg).items() if _damage(*r[1:]) is not None}
 
 
 def _settings(state_dir):
@@ -73,17 +85,14 @@ def _settings(state_dir):
 
 
 def heal(state_dir, network=False, say=print):
-    """Unpack the broken folders again -> the labels healed. network — download a commit the clone lacks; without it such
+    """Unpack the broken folders again -> [(label, the folder was gone)]. network — download a commit the clone lacks; without it such
     a one is left. One that fails does not hold the others."""
     done = []
     for folder in broken(state_dir, _settings(state_dir)):
         try:
-            label = _heal(state_dir, folder, network, say)
+            done += _heal(state_dir, folder, network, say)
         except Exception as e:  # noqa: BLE001 — someone's repository or a full disk: the rest is still put right
             say(f"installed code: {codestore.shown(folder)}: not restored — {e}")
-            continue
-        if label:
-            done.append(label)
     return done
 
 
@@ -91,19 +100,26 @@ def _heal(state_dir, folder, network, say):
     """One folder, by hub.json as it is under the store's lock: an update or a removal may have come in between."""
     row = installed(state_dir, _settings(state_dir)).get(folder)
     if row is None:
-        return None
-    label, store, url, commit, part = row
+        return []
+    labels, store, url, commit, part = row
     with store.busy():
-        why = store.damage(url, commit, part)
+        why, gone = _damage(store, url, commit, part), not os.path.isdir(folder)
         if why is None or folder not in installed(state_dir, _settings(state_dir)):
-            return None
-        if not marketplace._have(store.git_dir(url), commit):
-            if not network:
-                return None
+            return []
+        have = marketplace._have(store.git_dir(url), commit)
+        if not have and not network:
+            return []
+        try:
             marketplace.pin(store, url, commit)
-        store.unpack(url, commit, part)
-    say(f"installed code: {codestore.shown(label)}: restored at {commit[:12]} ({why})")
-    return label
+            store.unpack(url, commit, part)
+        except RuntimeError:
+            if not (have and network):
+                raise
+            codestore.remove(store.git_dir(url))   # the commit is there, its files are not: the clone anew
+            marketplace.pin(store, url, commit)
+            store.unpack(url, commit, part)
+    say(f"installed code: {codestore.shown(', '.join(labels))}: restored at {commit[:12]} ({why})")
+    return [(x, gone) for x in labels]
 
 
 def _command(state_dir, step):
@@ -129,7 +145,8 @@ def at_start(state_dir, say):
             say(f"installed code: not restored within {HEAL_WAIT} s — going on in the background")
         left = broken(state_dir, _settings(state_dir))
         if left:
-            say(f"installed code: downloading in the background — {', '.join(codestore.shown(r[0]) for r in left.values())}")
+            say(f"installed code: downloading in the background — "
+                f"{', '.join(codestore.shown(x) for r in left.values() for x in r[0])}")
             cmd, kw = _command(state_dir, "network")
             subprocess.Popen(cmd, **kw)
     except Exception as e:  # noqa: BLE001
@@ -139,9 +156,10 @@ def at_start(state_dir, say):
 def main(state_dir, step):
     done = heal(state_dir, network=step == "network")
     exts = _settings(state_dir).get("extensions") or {}
-    parts = [x for x in done if x.startswith("ext:") and exts.get(x[4:], {}).get("run") and
-             not exts[x[4:]].get("disabled")]
-    if step == "network" and parts:   # hub-up found no folder at its start: the process is started now
+    # hub-up starts no process without a folder, and one of a damaged folder runs already when the download ends
+    parts = [x for x, gone in done if (gone or step == "network") and x.startswith("ext:") and
+             (exts.get(x[4:]) or {}).get("run") and not exts[x[4:]].get("disabled")]
+    if parts:
         from core import spool
         spool.put(os.path.join(state_dir, "spool"), "hub.restart_requested", None,
                   {"parts": parts, "channel": "cli", "owner": True, "source": "storeheal"}, src="storeheal")

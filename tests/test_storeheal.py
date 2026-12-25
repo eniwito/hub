@@ -71,6 +71,46 @@ class Start(Base):
             self.start()
         self.assertEqual((self.said, self.background), ([], []))
 
+    def test_what_a_plugin_added_to_its_folder_stays(self):
+        path = self.owl()
+        extra = os.path.join(path, "generated.js")
+        with open(extra, "w") as f:
+            f.write("// written by the plugin\n")
+        self.start()
+        self.assertEqual(self.said, [])
+        self.assertTrue(os.path.isfile(extra))
+
+    def test_a_folder_gone_before_the_start_gets_its_process(self):
+        path = self.owl()
+        codestore.remove(path.split("/plugins/owl")[0] if os.sep == "/" else os.path.dirname(os.path.dirname(path)))
+        with mock.patch("core.spool.put") as put:                           # hub-up read the extensions without the folder
+            storeheal.main(self.hub.state, "local")
+        self.assertEqual(put.call_args.args[3]["parts"], ["ext:shop:owl"])
+
+    def test_an_unreadable_file_list_is_damage(self):
+        path = self.owl()
+        ext = self.hub.cfg()["extensions"]["shop:owl"]
+        folder = next(iter(storeheal.installed(self.hub.state, self.hub.cfg())))
+        with open(folder + codestore.LISTING, "w") as f:
+            f.write('{"files": {"main.js": null}}')
+        self.start()
+        self.assertIsNone(self.store().damage(self.src.bare, ext["commit"]))
+        self.assertTrue(os.path.isfile(os.path.join(path, "main.js")))
+
+    def test_a_folder_put_back_is_read_anew_for_what_it_runs(self):
+        path = os.path.realpath(self.owl())
+        was = codestore.listed(path)
+        os.unlink(os.path.join(path, "main.py"))
+        self.start()
+        self.assertIsNotNone(was)
+        self.assertNotEqual(codestore.listed(path), was)
+        self.assertIsNone(codestore.listed(self.hub.state))
+
+    def test_an_address_without_git_at_its_end_is_found(self):
+        store, commit, url = self.store(), "a" * 40, "https://github.com/alice/x"
+        rec = {"source": "alice/x", "commit": commit, "path": store.commit_dir(url, commit)}
+        self.assertEqual(storeheal._plugin(store, rec), (url, commit, None))
+
     def test_a_skill_set_entry_whose_folder_is_gone_comes_back(self):
         src = Source(self, CLAUDE)
         marketplaces.add(self.hub.state, self.hub.cfg_path, src.bare)
@@ -111,7 +151,7 @@ class Download(Base):
         codestore.remove(self.store().base)
         self.start()                                                        # not in the way of the start: a process apart
         self.assertEqual(len(self.background), 1, self.said)
-        self.assertEqual(storeheal.heal(self.hub.state, network=True, say=self.said.append) in (["ext:shop:owl"], []), True)
+        self.assertLessEqual(len(storeheal.heal(self.hub.state, network=True, say=self.said.append)), 1)   # or it has done it
         with open(os.path.join(path, "main.js")) as f:
             self.assertIn("register", f.read())
         self.assertIn(commit, path)
@@ -125,6 +165,33 @@ class Download(Base):
         self.assertEqual(put.call_args.args[1], "hub.restart_requested")
         self.assertEqual(put.call_args.args[3]["parts"], ["ext:shop:owl"])
 
+    def test_two_plugins_of_one_commit_both_get_their_process(self):
+        self.owl()
+        with catalog.edit_settings(self.hub.cfg_path) as raw:
+            raw["extensions"]["shop:owl2"] = dict(raw["extensions"]["shop:owl"])
+        codestore.remove(self.store().base)
+        with mock.patch("core.spool.put") as put:
+            storeheal.main(self.hub.state, "network")
+        self.assertEqual(put.call_args.args[3]["parts"], ["ext:shop:owl", "ext:shop:owl2"])
+
+    def test_a_clone_without_its_folders_or_files_is_made_anew(self):
+        path = self.owl()
+        repo = self.store().git_dir(self.src.bare)
+        for spoil in (lambda: codestore.remove(os.path.join(repo, "refs")), self.drop_trees):
+            spoil()
+            os.unlink(os.path.join(path, "main.js"))
+            storeheal.heal(self.hub.state, network=True, say=self.said.append)
+            self.assertTrue(os.path.isfile(os.path.join(path, "main.js")), self.said)
+
+    def drop_trees(self):
+        """The commit object stays, everything else of the clone goes."""
+        repo, commit = self.store().git_dir(self.src.bare), self.hub.cfg()["extensions"]["shop:owl"]["commit"]
+        raw = codestore.git(f"--git-dir={repo}", "cat-file", "commit", commit, binary=True).stdout
+        codestore.remove(os.path.join(repo, "objects"))
+        os.makedirs(os.path.join(repo, "objects"))
+        subprocess.run(["git", f"--git-dir={repo}", "hash-object", "-t", "commit", "-w", "--stdin"], input=raw, check=True,
+                       capture_output=True)
+
     def test_one_that_does_not_download_does_not_hold_the_others(self):
         path, src = self.owl(), Source(self)
         modsrc.add(self.hub.state, self.hub.cfg_path, src.bare)
@@ -133,7 +200,7 @@ class Download(Base):
         codestore.remove(self.store().base)
         codestore.remove(os.path.join(self.hub.state, "modules"))
         os.rename(self.src.bare, self.src.bare + ".gone")
-        self.assertEqual(storeheal.heal(self.hub.state, network=True, say=self.said.append), [src.bare])
+        self.assertEqual(storeheal.heal(self.hub.state, network=True, say=self.said.append), [(src.bare, True)])
         self.assertIsNone(modsrc.damage(self.hub.state, src.bare, commit))
         self.assertTrue(os.path.isfile(os.path.join(folder, "main.py")))
         self.assertFalse(os.path.exists(path))
@@ -170,6 +237,10 @@ class LostCatalog(Base):
         with catalog.edit_settings(self.hub.cfg_path) as raw:
             raw["marketplaces"]["shop"]["commit"] = "a" * 40
         self.assertTrue(marketplaces.due(self.hub.cfg(), self.now(), self.hub.state))
+
+    def test_a_git_that_hangs_is_not_a_lost_catalog(self):
+        with mock.patch.object(marketplace, "_have", side_effect=RuntimeError("git: no answer within 5 s")):
+            self.assertFalse(marketplaces.due(self.hub.cfg(), self.now(), self.hub.state))
 
     def test_a_source_that_does_not_answer_is_asked_again_by_the_usual_period(self):
         state, now = self.hub.state, self.now()

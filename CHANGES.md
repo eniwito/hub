@@ -58,8 +58,8 @@ attaches to each session's next message only what it has not seen yet; the page 
 - Installed plugins, skill sets, modules and plugin catalogs whose files are gone or damaged come back by themselves, for
   example after the hub's folder was restored from a backup. At its start the hub checks them and puts back exactly the
   installed version, from its own copy of the source or, without one, by a download in the background; versions, rights and
-  settings stay as they were, and so does what a plugin keeps in its folder. A file of an installed plugin edited by hand
-  is put back too. A catalog without its copy is downloaded at once: it used to stay unreadable for up to a day. Takes
+  settings stay as they were. A file of an installed plugin edited by hand is put back too, as by a reinstall; files a
+  plugin added to its folder are no reason for it. A catalog without its copy is downloaded at once: it used to stay unreadable for up to a day. Takes
   effect after `hub restart`
 
 ### For sessions

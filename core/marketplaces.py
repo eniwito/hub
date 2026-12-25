@@ -716,7 +716,10 @@ def lost(state_dir, name, m, now, period=REFRESH):
     tried = m.get("tried")
     if tried is not None and not _stale({"source": m["source"], "tried": tried}, now, period):
         return False
-    return not marketplace._have(marketplace._repo(state_dir, name), m["commit"])
+    try:   # hub-up asks this in its own loop: a git that hangs or does not start holds up neither it nor the others
+        return not marketplace._have(marketplace._repo(state_dir, name), m["commit"], timeout=5)
+    except RuntimeError:
+        return False
 
 
 def refresh_of(cfg):

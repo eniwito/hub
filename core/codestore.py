@@ -151,6 +151,11 @@ def _pull(repo, url, *args, refspec, depth=True):
         raise RuntimeError(f"git: {said(r)}")
 
 
+def _whole(repo):
+    """git takes the folder for a repository (its own rule: HEAD, objects/, refs/)."""
+    return os.path.isfile(os.path.join(repo, "HEAD")) and all(os.path.isdir(os.path.join(repo, d)) for d in ("objects", "refs"))
+
+
 def fetch_into(repo, url, ref=None):
     """The source into the bare clone repo -> (commit, pinned) for ref: a branch moves (pinned False), a tag and a
     commit do not. Only the needed ref with one commit is fetched: the repo may hold other branches, and the whole
@@ -159,8 +164,8 @@ def fetch_into(repo, url, ref=None):
         raise RuntimeError("a git repository address is expected")
     if ref is not None and not (REF.fullmatch(str(ref)) and ".." not in str(ref)):
         raise RuntimeError(f"ref “{ref}”: a branch, a tag or a commit is expected")
-    if not os.path.isfile(os.path.join(repo, "HEAD")):
-        shutil.rmtree(repo, ignore_errors=True)   # an interrupted clone
+    if not _whole(repo):
+        shutil.rmtree(repo, ignore_errors=True)   # an interrupted clone, or one a backup brought back without folders
         os.makedirs(os.path.dirname(repo), exist_ok=True)
         r = git("init", "--bare", "-q", repo)
         if not r.returncode:   # origin with an all-branches rule — so an older hub can update this clone
@@ -212,7 +217,7 @@ def fetch_capped(repo, url, ref=None, cap=None):
     clone is deleted; an earlier one stays as it was (refs go back, what was downloaded goes away): it holds the commit
     in use, and a repeat of the same download would hit the limit again. The growth is counted, not the whole clone:
     objects of earlier commits accumulate in it with every update."""
-    had = cap and os.path.isfile(os.path.join(repo, "HEAD"))
+    had = cap and _whole(repo)
     before, refs = (_size(repo), _refs(repo)) if had else (0, {})
     out = fetch_into(repo, url, ref)
     if cap and _size(repo) - before > cap:
@@ -338,6 +343,19 @@ def _heal(folder, fresh, listing, planted):
             listing[rel][1] = os.lstat(dst).st_mtime_ns
     for rel in planted:
         _clear(os.path.join(folder, *rel.split("/")))
+
+
+def listed(path):
+    """When the store last wrote the commit folder that path lies in (its list's time), None outside the store: a folder
+    put back at the same commit is another reading of its files."""
+    while os.path.dirname(path) != path:
+        if COMMIT.fullmatch(os.path.basename(path).split("~")[0]):
+            try:
+                return os.stat(path + LISTING).st_mtime_ns
+            except OSError:
+                return None
+        path = os.path.dirname(path)
+    return None
 
 
 def older(repo, a, b):
@@ -490,7 +508,8 @@ class Store:
                 listing = json.load(f)["files"]
         except (OSError, ValueError, KeyError, TypeError):
             listing = None
-        if not isinstance(listing, dict) or not os.path.isdir(folder):
+        if not isinstance(listing, dict) or not os.path.isdir(folder) or \
+                not all(isinstance(x, list) and len(x) == 3 for x in listing.values()):
             return i18n.t("core.codestore.not_downloaded", source=shown(url), commit=commit[:12], fix=self.fix)
         bad = [rel for rel, (size, mtime, digest) in sorted(listing.items())
                if not _intact(os.path.join(folder, *rel.split("/")), size, mtime, digest)]
