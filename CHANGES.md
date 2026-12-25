@@ -10,6 +10,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   ("check the prices first", a question to it) now reach that session — the liaison closes the request with them as the
   reason, up to 300 characters. Before, they stayed with the liaison. A change of the text still comes back as a new form.
   Needs `hub restart` — thanks: @eniwito (PR #284)
+- A session knows before it sends that its words to another hub go at once. `hub contacts find` now says "goes at once,
+  word for word, no card" for a hub the core sends to itself, instead of "through the liaison"; the answer after sending
+  says why it went and that the owner was not shown the text first; `hub send --help` asks for the text the person will
+  read. Routing and rights are unchanged. Nothing to do on update — thanks: @kalimullin (PR #286)
 - A plugin whose code did not come while the hub was restarting now starts by itself in older browsers too (seen in Chrome
   148 and 153) when it uses files of the page: it stayed out until the page was reloaded. Needs `hub restart web` and a
   reload of the page — thanks: @visualpharm
