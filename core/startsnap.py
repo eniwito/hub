@@ -10,26 +10,51 @@ nothing new in it, until the disk was full.
 The code that folded is written with the fact: a "code" field of hubd's snapshots and of core.started. A core without
 the field between them (an update, a rollback) is another code: the snapshot is written, as before."""
 import functools
+import hashlib
+import os
 import re
-import time
+import sys
+from pathlib import Path
 
-BORN = time.time()   # hubd loads its code around now
-SETTLED = 60   # s: sources changed later than this long before BORN may not be the ones this process loaded
 _CODE = re.compile(rb'"code":"([0-9a-f]+)"')
 _HEAD = 400   # of a snapshot's line: its fields before the state (tens of MB)
+_before = []
+
+
+def code_signature():
+    """All fold/view dependencies, catalogs and language data, not only the entry-point mtimes."""
+    root = Path(__file__).resolve().parent.parent
+    files = (sorted((root / "core").rglob("*.py")) + sorted((root / "i18n").glob("*.json"))
+             + sorted((root / "i18n" / "data").glob("*.json")))
+    if not files or not (root / "core" / "views.py").is_file():
+        raise OSError("Reader sources unavailable")
+    digest = hashlib.sha256(repr(sys.version_info[:3]).encode())
+    for path in files:
+        digest.update(str(path.relative_to(root)).replace(os.sep, "/").encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def loading():
+    """bin/hubd, before it imports the core: the sources as they are now (mark compares). This module imports nothing of
+    the core for that."""
+    try:
+        _before[:] = [code_signature()]
+    except OSError:
+        _before[:] = [None]
 
 
 @functools.lru_cache(maxsize=None)
 def mark():
-    """{"code": the fold's code this process runs}, asked for when hubd starts; {} — not known: its sources cannot be
-    read, or they changed as it loaded them (an update into the folder it runs from) and the disk may hold other code."""
-    from core import reader_cache
+    """{"code": the fold's code this process runs}, asked for first when hubd starts; {} — not known: its sources cannot be
+    read, or they changed while it loaded them (an update into the folder it runs from) — the next start knows its own."""
     try:
-        code = reader_cache.code_signature()[:16]
-        changed = max(max(st.st_mtime, st.st_ctime) for st in (p.stat() for p in reader_cache.sources()[1]))
+        code = code_signature()
     except OSError:
         return {}
-    return {"code": code} if changed < BORN - SETTLED else {}
+    return {"code": code[:16]} if _before in ([], [code]) else {}
 
 
 def covered(path, code):

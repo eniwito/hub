@@ -4,16 +4,18 @@ journal to the archive with nothing new in it: a hub that crashed all night left
 import tests  # noqa: F401 — ignore the machine's settings
 import json
 import os
-import pathlib
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
 import platforms
-from core import journal, reader_cache, reducer, startsnap
+from core import journal, reducer, startsnap
 from core.daemon import Hub
 from tests.test_snapshot import NullHost
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OWNER = {"channel": "web", "owner": True}
 
 
@@ -106,23 +108,30 @@ class StartSnapshot(unittest.TestCase):
 class Mark(unittest.TestCase):
     """The mark names the code hubd loaded, not the one an update has just put into its folder."""
 
-    def mark(self, changed):
-        folder = tempfile.mkdtemp(prefix="startsnap-src-")
-        self.addCleanup(platforms.current.rmtree, folder)
-        source = pathlib.Path(folder, "reducer.py")
-        source.write_text("x = 1", encoding="utf-8")
+    def mark(self, *signatures):
+        """The mark of a hubd whose sources read so before its imports and after them."""
         startsnap.mark.cache_clear()
         self.addCleanup(startsnap.mark.cache_clear)
-        born = source.stat().st_ctime + changed
-        with mock.patch.object(reader_cache, "sources", lambda: (pathlib.Path(folder), [source])), \
-                mock.patch.object(reader_cache, "code_signature", lambda: "c" * 64), \
-                mock.patch.object(startsnap, "BORN", born):
+        self.addCleanup(startsnap._before.clear)
+        with mock.patch.object(startsnap, "code_signature", side_effect=signatures):
+            startsnap.loading()
             return startsnap.mark()
 
     def test_sources_changed_as_hubd_loaded_them_give_no_mark(self):
-        self.assertEqual(self.mark(3600), {"code": "c" * 16})
-        self.assertEqual(self.mark(5), {})    # changed a moment before the start
-        self.assertEqual(self.mark(-5), {})   # and after it
+        self.assertEqual(self.mark("c" * 64, "c" * 64), {"code": "c" * 16})
+        self.assertEqual(self.mark("c" * 64, "d" * 64), {})
+        self.assertEqual(self.mark(OSError(), "d" * 64), {})
+        self.assertEqual(self.mark("c" * 64, OSError()), {})
+
+    def test_hubd_reads_its_sources_before_it_imports_the_core(self):
+        """Taken after the import, the signature is of the disk, not of the code that runs."""
+        got = subprocess.run([sys.executable, "-c", "import sys; from core import startsnap; startsnap.loading(); "
+                              "print(sorted(m for m in sys.modules if m.startswith('core.')))"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(got.stdout.strip(), "['core.startsnap']", got.stderr)
+        with open(os.path.join(ROOT, "bin", "hubd"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertLess(text.index("startsnap.loading()"), text.index("from core.daemon import"))
 
 
 if __name__ == "__main__":
