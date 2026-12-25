@@ -12218,6 +12218,32 @@ class PageInChrome(test_web.WebTest):
         self.assertNotEqual(col["ask"], col["red"])
         self.assertTrue(col["w"])
 
+    def phone_classic_waiting(self, probe):
+        # a phone in the app, Classic: a chat with a schedule under its name and two open questions above the field
+        self.ev("session.requested", "a", session_id="s-a", cwd="/w", channel="cli", owner=True)
+        self.ev("session.started", "a", session_id="s-a")
+        self.ev("schedule.set", "a", session="a", every="1d", prompt="Walk the pier", channel="cli", owner=True)
+        self.ev("turn.started", "a", marker=None, prompt_head="x")
+        for i in range(8):
+            self.ev("session.said", "a", text=f"{i}. A line of the answer, long enough to take a couple of rows on a phone screen.")
+        for r in ("r1", "r2"):
+            self.ev("permission.requested", "a", request_id=r, tool="AskUserQuestion", interactive=True, input={
+                "questions": [{"question": f"Question {r}?", "options": [{"label": "A"}, {"label": "B"}]}]})
+        got = self.page({"size": [390, 741]}, {"touch": True}, {"go": "about:blank"}, {"local": {"hub.theme": json.dumps({"id": "core:classic"})}},
+                        {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": self.IN_APP},
+                        {"until": "!!document.querySelector('.head .chip.sched') && document.querySelectorAll('.strip-host .strip-row').length == 2", "ms": 10000},
+                        {"sleep": 500}, {"eval": probe})   # the strip fades in from 4px lower: measured when it has settled
+        return got[-1]["eval"]
+
+    def test_a_phone_in_classic_ends_the_schedule_chip_under_the_name_with_an_ellipsis(self):
+        # the schedule chip under the name was cut in the middle of a letter — the schedule page's
+        # `.sched { display: contents }` took the chip's box with it. It looks as it did (plain text) and ends with "…"
+        got = self.phone_classic_waiting(
+            "(() => { const c = document.querySelector('.head .chip.sched'), s = getComputedStyle(c), r = c.getBoundingClientRect(), padding = s.paddingLeft;"
+            " c.focus(); return {cut: r.width > 0 && c.scrollWidth > c.clientWidth, end: s.textOverflow, border: s.borderTopWidth, padding,"
+            " underline: s.textDecorationLine, ring: s.outlineOffset, inside: r.right <= c.parentNode.getBoundingClientRect().right + 0.5}; })()")
+        self.assertEqual(got, {"cut": True, "end": "ellipsis", "border": "0px", "padding": "0px", "underline": "none", "ring": "-2px", "inside": True})
+
     def ask_session(self, n, scroll=False):
         """Session "a" with n open questions r1..rn (and, with scroll, a long feed above them)."""
         self.ev("session.requested", "a", session_id="s-a", cwd="/w", channel="cli", owner=True)
