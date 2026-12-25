@@ -106,6 +106,14 @@ class AwayTurnIsQuiet(unittest.TestCase):
                 self.assertNotIn("quiet", self.row(said))   # and the reply it points to is in "Brief"
                 self.assertTrue(self.row(said).get("news"))
 
+    def test_a_command_with_no_row_of_its_own_leaves_the_quiet_line_quiet(self):
+        # Codex: the answer to /model is a result with no text row, and the last row is the away turn's
+        qid, mid = self.away_card(deputies=True)
+        said, _ = self.hub_turn(mid, CHATTY.format(qid=qid))
+        done = self.ev("turn.result", "hub", text="Model: set", turns=0)
+        self.assertEqual(self.r.state["sessions"]["hub"].get("owner_out"), done)
+        self.assertTrue(self.row(said).get("quiet"))
+
     def test_a_card_it_left_open_and_closed_later_is_told_to_the_hub(self):
         # the turn is quiet for the owner, but its text stays in the hub's own context: the note about a card it named and
         # that closed since (reducer._stale_tail) comes with his next message all the same
