@@ -8,12 +8,13 @@ else goes on as it came. Everything but `_line` is text work, the same on any OS
 """
 import os
 import re
+import subprocess
 import sys
 
 CMD = re.compile(r'\s*(?:"[^"]*\\cmd(?:\.exe)?"|(?:[^\s"]*\\)?cmd(?:\.exe)?)\s+(?:/(?!c)\S+\s+)*/c\s*(.*)', re.I | re.S)
 NAME = re.compile(r"(?:.*[\\/])?(hub|claude|hub-[^\\/]+?)(\.cmd)?", re.I | re.S)   # hub-<name>.cmd: a second hub's
 DROPPED = re.compile(r"[\r\n][\s\"]*[^\s\"]")   # a line break with something after it
-REFUSED = ("cmd.exe cut this command {where}, so its text did not arrive whole; nothing was done. Give the text through "
+REFUSED = ("cmd.exe cuts this command {where}, so its text does not arrive whole; nothing was done. Give the text through "
            "stdin or a file (hub send <to> --file PATH, claude -p < PATH).")
 
 
@@ -62,12 +63,13 @@ def _outside(line):
 def _in_arguments(came, sent, head):
     """The line of cmd.exe starts our .cmd (sent: its words), and the line break is in its arguments: head, the line up
     to the break, has a quote open there. Outside quotes it may be a shell string of several commands: `hub ...` is left
-    alone; with the .cmd named it is how a program is started, with a text that got no quotes (Python gives none to one
-    without a space). Another's hub-<something>.cmd counts only if it passed its arguments on as they were."""
+    alone; with the .cmd named and no quotes around the last argument it may as well be a program's text (Python gives
+    none to one without a space). Another's hub-<something>.cmd counts only if it passed its arguments on as they were."""
     m = NAME.fullmatch(sent[0]) if sent else None
     if not m or re.search(r"[&|]", _outside(head)):
         return False
-    return (split(head)[1] or bool(m[2])) and (m[1].lower() in ("hub", "claude") or _begins(came, sent[1:]))
+    _, opened, start, _ = split(head)
+    return (opened or bool(m[2]) and '"' not in head[start:]) and (m[1].lower() in ("hub", "claude") or _begins(came, sent[1:]))
 
 
 def _back(came, sent, bare, head):
@@ -151,7 +153,13 @@ def refuse(why):
 
 
 def passes(argv):
-    """Before a program is started: a .cmd (npm's claude.cmd) would lose what stands after a line break, the denials
-    that follow the text among it (hosts/nested/claude compose). It is refused; other programs get the line whole."""
-    if argv[0].lower().endswith((".cmd", ".bat")) and any(re.search(r"[\r\n]", a) for a in argv[1:]):
+    """Before a program is started: a .cmd (npm's claude.cmd) would lose what stands after a line break, or after an
+    `&` or `|` that cmd takes for its own (it counts an escaped quote of the text too), the denials that follow the text
+    among it (hosts/nested/claude compose). It is refused; other programs get the line whole."""
+    if not argv[0].lower().endswith((".cmd", ".bat")):
+        return
+    line = subprocess.list2cmdline(argv[1:])
+    if re.search(r"[\r\n]", line):
         refuse(REFUSED.format(where="at a line break"))
+    if re.search(r"[&|<>]", _outside(line)):
+        refuse(REFUSED.format(where="at an `&`, `|`, `<` or `>`"))

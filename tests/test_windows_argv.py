@@ -82,6 +82,8 @@ class CutArguments(unittest.TestCase):
                 (["status"], "status", f"/c {HUB} status\n"),
                 (["send", "maps", "a"], 'send maps "a"', f'/c {HUB} send maps "a\n"'),
                 (["status"], "status", '/c "hub status\nhub send maps "two words""'),   # a job of several lines
+                (["send", "maps", "a b"], 'send maps "a b"', f'/c {HUB} send maps "a b"\n{HUB} list'),
+                (["send", "maps", "a b"], 'send maps "a b"', f'/c ""{HUB}" send maps "a b"\necho done"'),
                 (["status"], "status", '/c "hub status & echo "a\nb""'),
                 (["status"], "status", f'/c "{HUB} status & echo "a\nb""'),
                 (["status"], "status", '/c C:\\x\\hub-report.cmd "one\ntwo"'),
@@ -114,7 +116,8 @@ class CutArguments(unittest.TestCase):
         with mock.patch.object(windows.subprocess, "call", return_value=0) as call, mock.patch.object(windows.signal, "signal"), \
                 contextlib.redirect_stderr(io.StringIO()):
             for argv, code, calls in ((["C:\\npm\\claude.CMD", "-p", "one\ntwo", *deny], 2, 0),
-                                      (["C:\\npm\\claude.cmd", "-p", "one two", *deny], 0, 1),
+                                      (["C:\\npm\\claude.cmd", "-p", 'fix "a || b" in x', *deny], 2, 0),
+                                      (["C:\\npm\\claude.cmd", "-p", "one & two", *deny], 0, 1),
                                       (["C:\\bin\\claude.exe", "-p", "one\ntwo", *deny], 0, 2)):
                 with self.assertRaises(SystemExit) as e:
                     windows.exec_instead(argv)
