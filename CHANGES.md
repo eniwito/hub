@@ -42,6 +42,9 @@ attaches to each session's next message only what it has not seen yet; the page 
 - `hub show qN` finds the cards the core itself puts up: a secret to another hub, a secret a session asks you for, "make the
   folder a repository". It said there was nothing in the journal while the card was open, and a session could take it for
   gone. The card's text and state are shown, never a secret's value. Works right after the update
+- The session list on a hub with hundreds of sessions is put together with less work: under whom an executor stands is
+  worked out once per redraw, not again for every row and group. The list looks the same. Reload the page, no restart
+  needed — thanks: @visualpharm (PR #278)
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the
