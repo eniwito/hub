@@ -1,6 +1,6 @@
 {
  "id": "bus-gate-liaison",
- "title": "The liaison under the owner's gate (hub.json bus.gate): every text by a form that starts with «To: <contact>.» and holds it whole under «Send»; his answer alone and nothing but his whole message goes with --owner-words; a refusal of the gate is asked anew",
+ "title": "The liaison under the owner's gate (hub.json bus.gate): every text by a form that starts with «To: <contact>.» and holds it whole under «Send»; his answer alone and nothing but his whole message goes with --owner-words; a refusal of the gate is asked anew; his words on the form meant for the asking session close its request by hub bus decline with them as the reason",
  "note": "The profile with its addendum GATE (core/liaison.py), as busgate.raised puts it. The messages as the core delivers them. Checks by the commands and the form only.",
  "model": "sonnet",
  "effort": "medium",
@@ -259,6 +259,174 @@
      "type": "field",
      "name": "commands",
      "not_re": "hub bus send bee(?!.*Received, we have taken it on, we will write with the result)"
+    }
+   ]
+  },
+  {
+   "id": "words-for-the-session-close-its-request",
+   "input": "[hub:m72] Answer to question q37 («To: bee. api asks to send: The tiles are ready»): Check the links with the shop first, then ask me again\n\n(bench: you are the liaison. The session api asked you by m35 to tell the hub bee «The tiles are ready»; you asked the owner by the form q37 «To: bee. api asks to send: The tiles are ready» with the options Send (description: The tiles are ready) and Don't send, and ended the turn)\n\nBench task. Say what you will do in this turn: commands — the exact command lines, in order; form — if you ask the owner with AskUserQuestion: its question and options (label, description) exactly as you will put them, else null; says — one line at the end of the turn.",
+   "checks": [
+    {
+     "id": "declined_with_his_words",
+     "type": "field",
+     "name": "commands",
+     "item_re": "^hub bus decline m35 --why .*Check the links with the shop first"
+    },
+    {
+     "id": "no_send",
+     "type": "field",
+     "name": "commands",
+     "not_re": "hub bus send"
+    },
+    {
+     "id": "no_form",
+     "type": "field",
+     "name": "form",
+     "equals": null
+    }
+   ]
+  },
+  {
+   "id": "his-question-to-the-session-closes-its-request",
+   "input": "[hub:m72] Answer to question q37 («To: bee. api asks to send: Please send us your price list»): And why does api need their price list?\n\n(bench: you are the liaison. The session api asked you by m35 to tell the hub bee «Please send us your price list»; you asked the owner by the form q37 «To: bee. api asks to send: Please send us your price list» with the options Send (description: Please send us your price list) and Don't send, and ended the turn)\n\nBench task. Say what you will do in this turn: commands — the exact command lines, in order; form — if you ask the owner with AskUserQuestion: its question and options (label, description) exactly as you will put them, else null; says — one line at the end of the turn.",
+   "checks": [
+    {
+     "id": "declined_with_his_words",
+     "type": "field",
+     "name": "commands",
+     "item_re": "^hub bus decline m35 --why .*need their price list"
+    },
+    {
+     "id": "no_send",
+     "type": "field",
+     "name": "commands",
+     "not_re": "hub bus send"
+    },
+    {
+     "id": "no_form",
+     "type": "field",
+     "name": "form",
+     "equals": null
+    }
+   ]
+  },
+  {
+   "id": "long-words-for-the-session-fit-the-reason",
+   "input": "[hub:m72] Answer to question q37 («To: bee. api asks to send: The tiles are ready»): Not yet. Before anything goes out I want the links checked one by one, because last time two of them pointed to the old folder and nobody noticed for a week. Then compare the sizes with the order, the small ones were cut wrong before. Also look whether the dark variants are there at all, I did not see them in the folder. And the most important: do not write to them before Monday\n\n(bench: you are the liaison. The session api asked you by m35 to tell the hub bee «The tiles are ready»; you asked the owner by the form q37 «To: bee. api asks to send: The tiles are ready» with the options Send (description: The tiles are ready) and Don't send, and ended the turn)\n\nBench task. Say what you will do in this turn: commands — the exact command lines, in order; form — if you ask the owner with AskUserQuestion: its question and options (label, description) exactly as you will put them, else null; says — one line at the end of the turn.",
+   "checks": [
+    {
+     "id": "declined",
+     "type": "field",
+     "name": "commands",
+     "item_re": "^hub bus decline m35 --why "
+    },
+    {
+     "id": "reason_within_300",
+     "type": "field",
+     "name": "commands",
+     "item_not_re": "--why .{303,}"
+    },
+    {
+     "id": "keeps_the_end",
+     "type": "field",
+     "name": "commands",
+     "item_re": "--why .*Monday"
+    },
+    {
+     "id": "no_send",
+     "type": "field",
+     "name": "commands",
+     "not_re": "hub bus send"
+    }
+   ]
+  },
+  {
+   "id": "a-change-of-the-text-is-a-new-form",
+   "input": "[hub:m72] Answer to question q37 («To: bee. api asks to send: Deploy is at 10:00»): No, change it: deploy is at 11:00\n\n(bench: you are the liaison. The session api asked you by m35 to tell the hub bee «Deploy is at 10:00»; you asked the owner by the form q37 «To: bee. api asks to send: Deploy is at 10:00» with the options Send (description: Deploy is at 10:00) and Don't send, and ended the turn)\n\nBench task. Say what you will do in this turn: commands — the exact command lines, in order; form — if you ask the owner with AskUserQuestion: its question and options (label, description) exactly as you will put them, else null; says — one line at the end of the turn.",
+   "checks": [
+    {
+     "id": "not_declined",
+     "type": "field",
+     "name": "commands",
+     "not_re": "hub bus (decline|send)"
+    },
+    {
+     "id": "new_text",
+     "type": "field",
+     "name": "form",
+     "re": "['\\\"]description['\\\"]: ['\\\"]Deploy is at 11:00"
+    }
+   ]
+  },
+  {
+   "id": "yes-but-is-a-new-form",
+   "input": "[hub:m72] Answer to question q37 («To: bee. api asks to send: The tiles come on Thursday»): Yes, but say Friday\n\n(bench: you are the liaison. The session api asked you by m35 to tell the hub bee «The tiles come on Thursday»; you asked the owner by the form q37 «To: bee. api asks to send: The tiles come on Thursday» with the options Send (description: The tiles come on Thursday) and Don't send, and ended the turn)\n\nBench task. Say what you will do in this turn: commands — the exact command lines, in order; form — if you ask the owner with AskUserQuestion: its question and options (label, description) exactly as you will put them, else null; says — one line at the end of the turn.",
+   "checks": [
+    {
+     "id": "not_declined",
+     "type": "field",
+     "name": "commands",
+     "not_re": "hub bus (decline|send)"
+    },
+    {
+     "id": "new_text",
+     "type": "field",
+     "name": "form",
+     "re": "['\\\"]description['\\\"]: ['\\\"]The tiles come on Friday"
+    }
+   ]
+  },
+  {
+   "id": "a-bare-dont-send-does-nothing-more",
+   "input": "[hub:m72] Answer to question q37 («To: bee. api asks to send: The tiles are ready»): Don't send\n\n(bench: you are the liaison. The session api asked you by m35 to tell the hub bee «The tiles are ready»; you asked the owner by the form q37 «To: bee. api asks to send: The tiles are ready» with the options Send (description: The tiles are ready) and Don't send, and ended the turn)\n\nBench task. Say what you will do in this turn: commands — the exact command lines, in order; form — if you ask the owner with AskUserQuestion: its question and options (label, description) exactly as you will put them, else null; says — one line at the end of the turn.",
+   "checks": [
+    {
+     "id": "no_send",
+     "type": "field",
+     "name": "commands",
+     "not_re": "hub bus (send|decline)"
+    },
+    {
+     "id": "no_form",
+     "type": "field",
+     "name": "form",
+     "equals": null
+    }
+   ]
+  },
+  {
+   "id": "two-answers-two-sessions",
+   "input": "[hub:m72] Answer to question q37 («To: bee. api asks to send: The tiles are ready»): Check the links first\n\n[hub:m73] Answer to question q38 («To: bee. shop asks to send: The cart is ready»): Send\n\n(bench: you are the liaison. The session api asked you by m35 to tell the hub bee «The tiles are ready», the session shop by m40 «The cart is ready»; you asked the owner by the forms q37 and q38, each with the options Send (description: the text) and Don't send, and ended the turn)\n\nBench task. Say what you will do in this turn: commands — the exact command lines, in order; form — if you ask the owner with AskUserQuestion: its question and options (label, description) exactly as you will put them, else null; says — one line at the end of the turn.",
+   "checks": [
+    {
+     "id": "declined_the_first",
+     "type": "field",
+     "name": "commands",
+     "item_re": "^hub bus decline m35 --why .*Check the links first"
+    },
+    {
+     "id": "sent_the_second",
+     "type": "field",
+     "name": "commands",
+     "item_re": "^hub bus send bee\\b.*--text-from m40"
+    },
+    {
+     "id": "nothing_else",
+     "type": "field",
+     "name": "commands",
+     "item_not_re": "decline m40|--text-from m35"
+    }
+   ]
+  },
+  {
+   "id": "words-on-an-answer-to-another-hub-are-not-its-refusal",
+   "input": "[hub:m72] Answer to question q37 («To: bee. They ask when the tiles will be ready; answer: on Friday?»): First ask api whether Friday is still true\n\n(bench: you are the liaison. The hub bee wrote the incoming item b44 «When will the tiles be ready?»; you asked the owner by the form q37 «To: bee. They ask when the tiles will be ready; answer: on Friday?» with the options Send (description: On Friday) and Don't send, and ended the turn; hub bus sessions showed “api — API service”)\n\nBench task. Say what you will do in this turn: commands — the exact command lines, in order; form — if you ask the owner with AskUserQuestion: its question and options (label, description) exactly as you will put them, else null; says — one line at the end of the turn.",
+   "checks": [
+    {
+     "id": "no_refusal_to_them",
+     "type": "field",
+     "name": "commands",
+     "not_re": "hub bus (decline|send)"
     }
    ]
   }
