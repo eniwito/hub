@@ -374,7 +374,7 @@ class Flow(unittest.TestCase):
         self.ev("session.exited", name, why="reconcile")
         self.ev("session.started", name, session_id=self.st["sessions"][name]["session_id"], source="resume")
         (word,) = [m for m, msg in self.st["messages"].items() if msg["session"] == name and msg["state"] in (
-            "queued", "typing") and str(msg["text"]).startswith("A hub restart cut off your turn")]
+            "queued", "typing") and msg.get("cause") == "restart"]
         return word
 
     def begin(self, marker):
@@ -391,6 +391,11 @@ class Flow(unittest.TestCase):
             for _ in range(restarts):
                 word = self.cut_by_a_restart()
                 self.assertEqual(self.req(rid)["state"], "running")
+                (typed,) = [a["text"] for a in self.actions if a.get("do") == "type" and a["message"] == word]
+                self.assertEqual((typed.count("cut off your turn"), typed.count(f"Critic request {rid}")), (1, 1))
+                self.assertIn(self.draft, typed)   # the whole request: the conversation may be lost, the answer is whole
+                self.assertNotIn("nothing to continue", typed)
+                self.assertNotIn("l10n", self.st["messages"][word])   # the page shows the text it has now
                 self.ev("turn.started", "critic-maps", marker=word)
             self.ev("turn.result", "critic-maps", text="1. objection", is_error=False)
             self.ev("turn.stopped", "critic-maps")
@@ -404,17 +409,12 @@ class Flow(unittest.TestCase):
         self.ev("turn.result", "critic-maps", text="failed to load requirements", is_error=True, subtype="error_failed")
         self.assertEqual((self.req()["state"], self.req()["why"]), ("failed", "failed to load requirements"))
 
-    def test_nothing_to_continue_after_a_restart_is_no_answer(self):
-        self.ask()
-        self.begin(self.req()["brief"])
-        self.ev("turn.started", "critic-maps", marker=self.cut_by_a_restart())
-        self.ev("turn.result", "critic-maps", text="«nothing to continue»", is_error=False)
-        self.assertEqual((self.req()["state"], self.req()["why"]), ("failed", str(criticflow.EMPTY)))
-
     def test_a_turn_on_other_words_continued_after_a_restart_is_not_the_answer(self):
         self.ask()
         self.begin("m999")   # the brief still waits in the queue
-        self.ev("turn.started", "critic-maps", marker=self.cut_by_a_restart())
+        word = self.cut_by_a_restart()
+        self.assertIn("nothing to continue", self.st["messages"][word]["text"])   # the usual word
+        self.ev("turn.started", "critic-maps", marker=word)
         self.ev("turn.result", "critic-maps", text="hello", is_error=False)
         self.assertEqual(self.req()["state"], "running")
 

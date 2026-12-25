@@ -9,7 +9,7 @@ st["critics"][id] = {id, by, session, draft, evidence, task, folder, ts, deadlin
 state: requested → running → answered | failed | cancelled."""
 import sys
 
-from core import critic, cutturn, forms, i18n
+from core import critic, forms, i18n
 from core.coretext import T
 from core.tools import Rejected
 
@@ -227,7 +227,7 @@ def on_result(st, ev, data, actions):
     req["closing"] = True
     if data.get("is_error"):
         return actions.append(_done(req, "failed", why=text.splitlines()[-1][:300] if text else EMPTY))
-    if not text or text.strip("«».").lower() == cutturn.NOTHING:   # the one line the core's word to continue allows
+    if not text:
         return actions.append(_done(req, "failed", why=EMPTY))
     # an answer longer than the journal keeps (journal.TEXT_MAX) is given as far as it is kept, with the cut said —
     # only by the host's mark: the hosts that cut without one (journal.OLD_CUT) are older than critics
@@ -262,10 +262,17 @@ def _on_brief(sess, req):
 
 def _continued(st, sess):
     """A hub restart cut the turn on the request, and the core's word to continue (sess["resume"], core/cutturn.py) begins
-    the next one: it stands for the brief from now on, so that turn's result is the answer, or the failure, too."""
+    the next one: it becomes the request said again and stands for the brief from now on. Only to continue would give the
+    end of an answer whose beginning went with the cut turn, or, in a conversation that was lost, no review at all."""
     req = running_of(st, sess["name"])
-    if req and req["state"] == "running" and sess.get("resume") and _on_brief(sess, req):
-        req["brief"] = sess["resume"]
+    word = st["messages"].get(sess.get("resume") or "")
+    if not (req and word and req["state"] == "running" and _on_brief(sess, req)):
+        return
+    said = (st["messages"].get(req["brief"]) or {}).get("text")
+    if said:
+        word["text"] = said if said.startswith(critic.AGAIN) else critic.AGAIN + "\n\n" + said
+        word.pop("l10n", None)   # the marks of the text it had (core/coretext.py)
+        req["brief"] = word["id"]
 
 
 def after_turn(st, ev, actions):
