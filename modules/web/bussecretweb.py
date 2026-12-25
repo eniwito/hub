@@ -54,6 +54,9 @@ def give(web, handler, body):
         return _answer(502, secretsweb._err(web, e))
     if meta is None:
         return _answer(404, {"error": web.t("cli.secrets.not_listed")})
+    bad = bussecretcli.unfit(name, meta)
+    if bad:
+        return _answer(409, {"error": web.t(bad[0], **bad[1])})
     return _decided(web, "bus.secret_requested", {"press": True, "contact": contact, "text": text, "item": name,
                                                   "as": name, "rev": meta["rev"],
                                                   "parts": bussecretcli.parts_of(meta)})

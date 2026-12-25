@@ -56,6 +56,7 @@ def _recorded(state_dir):
 
     owner = {"channel": "cli", "owner": True}
     hub = daemon.Hub(state_dir, Host(), registry_dir=state_dir, clock=clock)
+    hub.code = {}   # the mark of the code (core/startsnap.py) is another one with every change of it
     rec = hub.record
     rec("session.requested", "a", {"cwd": "/w", "session_id": "s-a", **owner})
     rec("session.started", "a", {})

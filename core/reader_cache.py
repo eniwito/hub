@@ -10,9 +10,9 @@ import pickle
 import sys
 import tempfile
 import time
-from pathlib import Path
 
 from core import i18n, journal
+from core.startsnap import code_signature
 
 FORMAT = 2
 # the file: HMAC-SHA256 of the rest, then MAGIC, the header length (4 bytes), the pickled header (format, code, language,
@@ -22,22 +22,6 @@ MAGIC = b"HRC2"
 OTHER = "other"   # the code of a reader whose process outlived a source update
 INTERVAL = 300.0
 STORE = os.path.join("cache", "web-reader.pickle")
-
-
-def code_signature():
-    """All fold/view dependencies, catalogs and language data, not only the entry-point mtimes."""
-    root = Path(__file__).resolve().parent.parent
-    files = (sorted((root / "core").rglob("*.py")) + sorted((root / "i18n").glob("*.json"))
-             + sorted((root / "i18n" / "data").glob("*.json")))
-    if not files or not (root / "core" / "views.py").is_file():
-        raise OSError("Reader sources unavailable")
-    digest = hashlib.sha256(repr(sys.version_info[:3]).encode())
-    for path in files:
-        digest.update(str(path.relative_to(root)).replace(os.sep, "/").encode())
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-        digest.update(b"\0")
-    return digest.hexdigest()
 
 
 def prefix(path, offset, identity):

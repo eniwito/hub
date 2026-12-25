@@ -347,6 +347,11 @@ class CardState(unittest.TestCase):
         self.assertEqual(out[1], "state: answered by the owner (page)")
         self.assertRegex(out[-1], r"^answer \(.*\): deny$")
 
+    def test_a_tool_with_no_arguments_is_still_named(self):
+        seq = self.j.append("permission.requested", "maps", {"request_id": "p2", "tool": "ExitPlanMode",
+                                                             "interactive": False, "input": {}})["seq"]
+        self.assertIn("ExitPlanMode: {}", self.show(seq))
+
     def ask_in_dialog(self, rid):
         """A form the session holds the turn for (not a card): the owner's words to the session answer it."""
         return self.j.append("permission.requested", "maps", {"request_id": rid, "tool": "AskUserQuestion",
@@ -406,6 +411,50 @@ class CardState(unittest.TestCase):
         seq, state = self.bus_card(lambda q: {})
         out = views.entry(self.state, f"q{seq}", types.SimpleNamespace(state=state), tz="UTC")
         self.assertEqual(out[1], "state: closed — no longer waits for the owner")
+
+    def ask_secret(self):
+        return self.j.append("secret.asked", "maps", {"item": "tiles-key", "why": "read the tiles", "commands": True,
+                                                      "channel": "session", "sender": "maps"})["seq"]
+
+    def test_a_card_for_a_secret_from_the_owner(self):
+        seq = self.ask_secret()
+        out = self.show(seq)
+        self.assertEqual(out[1], "state: open — waits for the owner's answer")
+        self.assertIn("tiles-key", "\n".join(out))
+        self.j.append("secret.saved", "maps", {"item": "tiles-key", "changed": ["new", "value"], "session": "maps",
+                                               "card": f"secret:maps:{seq}", "via": "local", "commands": True, **self.OWNER})
+        out = self.show(seq)
+        self.assertTrue(out[1].startswith("state: answered by the owner"), out)
+        self.assertIn("read the tiles", "\n".join(out))
+        gone = views.entry(self.state, f"q{seq}", types.SimpleNamespace(state={}), tz="UTC")   # no record kept: the journal
+        self.assertEqual(gone[1], "state: answered by the owner (page)")
+
+    def test_a_card_for_a_secret_the_owner_does_not_give(self):
+        seq = self.ask_secret()
+        self.j.append("permission.answered", "maps", {"request_id": f"secret:maps:{seq}", "behavior": "allow",
+                                                      "answers": {"?": "Won't give it"}, **self.OWNER})
+        out = self.show(seq)
+        self.assertEqual(out[1], "state: answered by the owner (page)")
+        self.assertIn("Won't give it", out[-1])
+
+    def test_a_repository_card_and_a_folder_check_that_asked_nothing(self):
+        check = {"channel": "core", "git": "none"}
+        seq = self.j.append("session.folder", "maps", check)["seq"]
+        rid = f"repo:maps:{seq}"
+        held = {"id": f"q{seq}", "request_id": rid, "tool": "AskUserQuestion", "input": self.Q, "interactive": True,
+                "since": time.time(), "hubbus": {"kind": "repo"}}
+        entry = lambda asks: views.entry(self.state, f"q{seq}", types.SimpleNamespace(state={  # noqa: E731
+            "sessions": {"hub": {"name": "hub", "state": "idle", "asks": asks}}}), tz="UTC")
+        out = entry([held])
+        self.assertEqual(out[1], "state: open — waits for the owner's answer")
+        self.assertIn("Rotate the key?", "\n".join(out))
+        self.assertEqual(entry([]), [])   # nobody holds it, no answer: a check that asked nothing
+        self.j.append("permission.answered", "hub", {"request_id": rid, "behavior": "allow",
+                                                     "answers": {"Rotate the key?": "Yes"}, **self.OWNER})
+        out = entry([])
+        self.assertEqual(out[1], "state: answered by the owner (page)")
+        self.assertRegex(out[-1], r"Rotate the key\? → Yes$")
+        self.assertNotIn("AskUserQuestion", "\n".join(out))
 
     def test_a_contacts_card_is_no_question(self):
         """core.bus_join carries the other hub's card (its key, its name): not a question card, no entry as before."""

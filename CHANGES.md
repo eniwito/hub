@@ -35,6 +35,19 @@ attaches to each session's next message only what it has not seen yet; the page 
   calls itself are under the name. On a wider screen nothing changes. Reload the page.
   — thanks: @visualpharm (PR #260)
 - On a phone a tap beside the sheet of a menu only closes the sheet. Reload the page.
+- A core that crashes soon after every start no longer fills the disk. Each start after a crash wrote the whole state
+  into the journal, and every second one moved the journal to the archive with nothing new in it, a copy of up to
+  hundreds of megabytes each time. Now such a start writes the state once, and the journal goes to the archive only when
+  it really grew; no event is lost. If a hub has already been through such a night: `hub journal compact --apply`
+  removes what the archives repeat. Takes effect after `hub restart`
+- A secret that cannot go to another hub now says why at once, both to a session (`hub send liaison --to … --secret …`) and
+  on "Give to a hub…" in Settings → Secrets. A site with a pattern (`https://*.stage.example.org`) is named, with what to
+  do: a separate secret with the exact address. So are a secret an earlier version saved, one without a value, and a field
+  whose label has an invisible character. Before, the refusal spoke of "the secret's version and parts". The page needs
+  `hub restart web`
+- `hub show qN` finds the cards the core itself puts up: a secret to another hub, a secret a session asks you for, "make the
+  folder a repository". It said there was nothing in the journal while the card was open, and a session could take it for
+  gone. The card's text and state are shown, never a secret's value. Works right after the update
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page

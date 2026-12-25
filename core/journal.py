@@ -381,13 +381,26 @@ def events_at(state_dir, seqs, accepted=False):
     return found
 
 
+def _closing_facts(seq, request_id):
+    """What closes question seq (request_id): (the bytes a line of it has: [(needle, its types)], {type: (the key of its
+    data, the value)})."""
+    needles = [(f'"id":"q{seq}"'.encode(), (b'"question.withdrawn"',)),
+               (f'"card":"q{seq}"'.encode(), (b'"secret.send_answered"',))]
+    closes = {"question.withdrawn": ("id", f"q{seq}"), "secret.send_answered": ("card", f"q{seq}")}
+    if request_id:
+        needles.append((request_id.encode(), (b'"permission.answered"', b'"question.dismissed"', b'"secret.saved"')))
+        closes.update({"permission.answered": ("request_id", request_id), "question.dismissed": ("request_id", request_id),
+                       "secret.saved": ("card", request_id)})
+    return needles, closes
+
+
 def closing_of(state_dir, seq, request_id):
     """How question seq (request_id) was closed, from the journal: the accepted permission.answered or
-    question.dismissed of that request, or the question.withdrawn of qN; none — None. The state keeps only the last
+    question.dismissed of that request, or the question.withdrawn of qN; a card of a secret — the secret.saved of that
+    request, the secret.send_answered of qN; none — None. The state keeps only the last
     cards of a session, the journal everything. A fact the core rejected closes nothing: its rejection is the line
     right after it (reducer.verdicts), read in the same pass."""
-    needles = [(request_id.encode(), (b'"permission.answered"', b'"question.dismissed"'))] if request_id else []
-    needles.append((f'"id":"q{seq}"'.encode(), (b'"question.withdrawn"',)))
+    needles, closes = _closing_facts(seq, request_id)
     found = None   # the candidate waits for the next line, which may be in the next file: is it the rejection?
     for path in [*(p for p in archives(state_dir) if archive_last(p) >= seq), os.path.join(state_dir, "journal.jsonl")]:
         try:
@@ -405,9 +418,8 @@ def closing_of(state_dir, seq, request_id):
                     except ValueError:
                         continue
                     data = ev.get("data") or {} if isinstance(ev, dict) else {}
-                    if isinstance(ev, dict) and ev.get("seq", 0) > seq and (
-                            ev.get("type") in ("permission.answered", "question.dismissed") and data.get("request_id") == request_id
-                            or ev.get("type") == "question.withdrawn" and data.get("id") == f"q{seq}"):
+                    key, want = closes.get(ev.get("type"), (None, None)) if isinstance(ev, dict) else (None, None)
+                    if key and ev.get("seq", 0) > seq and data.get(key) == want:
                         found = ev
         except OSError:
             continue
@@ -679,7 +691,7 @@ def needs_backfill(state_dir):
             and archivefile.exists(os.path.join(state_dir, ARCHIVE, d.get("archive") or "-")))
 
 
-def rotate(state_dir, state, keep=None, per_session=None, scrub=False, compact_previous=False, feeds=None):
+def rotate(state_dir, state, keep=None, per_session=None, scrub=False, compact_previous=False, feeds=None, code=()):
     """The old journal goes to the archive unchanged (readers go on in it by its file). The new one: a pre-tail snapshot,
     the tail (the KEEP last events and the PER_SESSION last ones of each session, without old snapshots), a snapshot of
     now. compact_previous (journal.compact_on_rotate): the new journal's first line is marked "compact", and when a
@@ -688,7 +700,8 @@ def rotate(state_dir, state, keep=None, per_session=None, scrub=False, compact_p
     fold starts from the last snapshot, the feed (views.Reader) from the first and sees the tail. scrub — `hub journal scrub`: the tail and both
     snapshots are written as the current hub writes them (core/scrub.py), no keys of the previous one are in the new
     journal; the command cleans the archive. feeds — hubd's box of the feed routes: the carry takes the kept rows, and the
-    "rotate" snapshot gives what of them goes on (core/routes.py)."""
+    "rotate" snapshot gives what of them goes on (core/routes.py). code — hubd's mark of the code that folded state
+    (core/startsnap.py), a field of the "rotate" snapshot."""
     from core import reducer
     if scrub:
         from core import scrub as cleaner
@@ -740,7 +753,7 @@ def rotate(state_dir, state, keep=None, per_session=None, scrub=False, compact_p
         f.write(_line({"seq": events[-1]["seq"] + 1, "ts": round(time.time(), 3), "src": "core", "type": "core.snapshot",
                        "entity": None, "data": {"why": "rotate", "archive": name,
                                                 **({"compact": True} if compact_previous else {}),
-                                                "state": clean(st_of(state)),
+                                                **dict(code), "state": clean(st_of(state)),
                                                 **routes.field(after)}}))
         f.flush()
         platforms.current.sync(f.fileno())
