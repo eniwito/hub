@@ -49,6 +49,14 @@ attaches to each session's next message only what it has not seen yet; the page 
   folder a repository". It said there was nothing in the journal while the card was open, and a session could take it for
   gone. The card's text and state are shown, never a secret's value. Works right after the update
 
+### For sessions
+- `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the
+  folder a repository") and whether it still waits: look there before you say that a card is gone.
+- `hub send liaison --to <hub> --secret <name>` names at once what of the secret does not fit (a site with a pattern, no
+  value, a field's label): the command's answer is the reason, no card went to the owner.
+- `hub session cwd <name> <folder>` (the owner, the hub) also takes a crashed or closed session; then
+  `hub session revive <name>` starts it there.
+
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
 - ChatGPT's voice recognition can go through your proxy: in a build that offers ChatGPT as the voice, if the service is
