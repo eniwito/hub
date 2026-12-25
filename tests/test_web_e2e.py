@@ -29119,11 +29119,14 @@ class PageInChrome(test_web.WebTest):
         init = self.feed_stand(rows=[])
         base = f"http://127.0.0.1:{self.port}/"
         more = "main > .head .bus-more"
+        # the button takes a press: while the page's own transition runs, everything goes to <html>
+        hit = {"until": "(() => { const r = document.querySelector('%s')?.getBoundingClientRect(); return !!r?.width && "
+                        "!!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.bus-more'); })()" % more, "ms": 8000}
         for look in ("clean", "classic"):
             got = self.page({"go": "about:blank", "look": None}, {"size": [390, 844]},
                             {"go": base + "#/sessions", "init": init, **({"look": None} if look == "clean" else {})},
                             {"until": "!!document.querySelector('#list li[data-hub]')", "ms": 10000},
-                            {"eval": "location.hash = '#/hub/maps', 1"}, {"until": "document.querySelector('%s')?.offsetWidth > 0" % more, "ms": 8000},
+                            {"eval": "location.hash = '#/hub/maps', 1"}, hit,
                             {"mclick": more}, {"until": "!!document.querySelector('.gpop')", "ms": 3000},
                             {"eval": "history.back(), 1"}, {"until": "location.hash === '#/sessions' && !document.querySelector('%s')" % more, "ms": 8000},
                             {"until": "!document.querySelector('.gpop')", "ms": 3000})
