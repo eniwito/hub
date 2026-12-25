@@ -2609,14 +2609,16 @@ it answers 503 at once and closes; a connection silent for 60 s is closed (with 
   (`core/board.py`): `cards` `{TASK-N: {kind, …}}`: `working` (an executor is working on it: `who`, `gist`, `waiting`,
   `stuck`, `handed` out of `total`), `unsorted` (all linked ones handed in, and the lead or owner did not touch the status
   and notes after the handoff: `since`, `who`), `unknown` (the file was changed after the handoff and there is no fact of an
-  edit: `since`), `idle` (In Progress, no live linked ones: `last` `{ts, by, owner?}` or `{updated}` from the file);
+  edit: `since`), `idle` (In Progress, no live linked ones: `last` `{ts, by, owner?, hub?}` or `{updated}` from the file; `hub: true`
+  (API 1.52) — the hub itself moved the card, `by` is `"hub"` then);
   `unlinked` is the direction's executors with no link to a card within a day `[{name, about, state, since}]`; `counts`
   `{working, unsorted, unlinked}`; `lag` (1.31) — the board lags behind the work `{since, age, delegations, owner}`: after
   the last card edit (a card file or an edit fact) the direction's lead got `owner` words of the owner and gave
   `delegations` tasks to its executors without a card, the oldest `age` seconds ago (more than 5 min); no lag — no key. If the journal
   reader is busy, there are no `facts`. In the snapshot,
   `direction_tasks[<direction>]` has the same `working`, `unsorted`, `unlinked`. The core does not set Done: the facts only
-  show where the board diverges from the work.
+  show where the board diverges from the work. The one status it can set is In Progress, with the setting
+  `board.start_cards` (see "A board card starts with its executor" below).
 - The list by roles (API 1.44): `roles_view` in the snapshot is `true` when hub.json `sidebar.roles` is on (Settings → Hub,
   off by default; an older core leaves the key out). Only the words and the layout of the page's session list change — the
   three shelves Team, Directions, Sessions, an executor shown as a task under whoever raised it, no "asleep" — the sessions,
@@ -2712,6 +2714,21 @@ hub stops, both read with the settings (no `hub restart`), macOS and Linux:
   no longer the hub's descendants. Bash commands of a session (own OS session) are not touched; they end with the session
   as before. Servers that move to a session of their own are not matched either. `keep` is honored. No new event, no
   Plugin API change.
+
+## A board card starts with its executor: `hub.json` → `board`
+
+`"board": {"start_cards": true}` — off unless it is exactly `true` (`"true"`, `1`, `null`, a typo — off), read with the
+settings (no `hub restart`); on the page — Settings → General, "A board card moves to In Progress by itself". With it on, an executor raised for a direction's card (`hub task run … --board TASK-N`, or a
+single TASK-N in the first line of its task) moves the card from `To Do` to `In Progress` when it gets its task
+(`core/boardfiles.py`):
+
+- Only a `To Do` card, and only on a board that has both statuses; any other card stays as it is. A `statuses:` list of
+  `config.yml` that is not one line `[…]` is not read, and the hub moves nothing on such a board.
+- Once per launch: a card put back into `To Do` stays there until the next launch. A request that waits in the queue or is
+  cancelled moves nothing.
+- The move is nobody's edit: the card file keeps its modification time, so `lag`, `unsorted` and `unknown` of the board's
+  facts do not change. The journal gets a `direction.card` event of the core (`channel: "core"`, `sender: "core"`).
+- A hub stopped between the launch and the write leaves the card in `To Do`.
 
 ## Changing the hub itself
 

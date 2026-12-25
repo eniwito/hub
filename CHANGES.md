@@ -14,6 +14,13 @@ attaches to each session's next message only what it has not seen yet; the page 
   repo ignores the folder around them (`.build/`), the caches moved along and the disk space did not come back. Now they
   go with the copy, and the rest of that folder is kept as before. Folders already in `kept` are not changed. Takes
   effect after `hub restart` — thanks: @ManyLattice (PR #279)
+- A direction's board can say "In Progress" as soon as work on a card starts. Off by default: turn it on in Settings →
+  General, "Sessions": "A board card moves to In Progress by itself". Then the hub moves a card from "To Do" when an executor raised
+  for it gets its task (`hub task run … --board TASK-N`, or a single TASK-N in the first line of the task); without it, the
+  card waits for the direction's session. Only a "To Do" card moves, once per launch: one put back stays there until the
+  next launch. A task that waits in the queue moves nothing until its executor is raised. With no executor left on the
+  card, it says the last edit was made by the hub. The "board lags" and "handed in, not sorted out" marks work as before.
+  Needs `hub restart` after the update; the switch itself works without one — thanks: @eniwito (PR #275)
 
 ## 2026-12-25
 - A plugin whose code did not come while the hub was restarting now starts by itself in older browsers too (seen in Chrome

@@ -139,6 +139,17 @@ def statuses_of(base):
     return list(dict.fromkeys(got))   # "Done" and "done" in one list are one column
 
 
+def statuses_unread(base):
+    """True: config.yml has its own list of statuses, in a form statuses_of does not read (a YAML block, a comment after the
+    list) and shows as the default three. The hub sets no status by itself on such a board (Backlog.start)."""
+    try:
+        with open(os.path.join(base, "config.yml"), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return False
+    return bool(re.search(r"^statuses:", text, re.M)) and not re.search(r"^statuses:\s*\[.*\]\s*$", text, re.M)
+
+
 def canon(status, statuses):
     """A status in the spelling of the list, whatever its case: "done" -> "Done". Not in the list - as written (a status of its own)."""
     status = (status or "").strip()
@@ -153,10 +164,13 @@ class Backlog:
         with open(path, encoding="utf-8") as f:
             return f.read()
 
-    def write(self, path, text):
+    def write(self, path, text, times=None):
+        """times - (atime, mtime) in ns the file keeps; without them it is as fresh as any written file."""
         with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
-        os.replace(path + ".tmp", path)
+        if times:
+            os.utime(path + ".tmp", ns=times)
+        platforms.current.replace(path + ".tmp", path)   # Windows: waits out a reader of the file (the page)
 
     def statuses(self):
         return statuses_of(self.base)
@@ -312,6 +326,25 @@ class Backlog:
         self.write(path, "---\n" + "\n".join(head) + "\n---\n" + ("\n" + body.lstrip("\n") if body.strip() else "\n\n"))
         print(f"Updated task {self.front(head, 'id')}\nFile: {path}")
         touched(self.front(head, "id"), list(o))
+
+    def start(self, ref):
+        """The card goes To Do -> In Progress; True if it did. Any other status, a card that is not on the board (archived,
+        gone), a board without one of the two statuses or with a list we cannot read - nothing changes, False. The file
+        keeps its time: a card file's time says when a person or a session last worked on the board (core/board.lag, the
+        "unknown who" mark), and a move made by the hub itself is not that."""
+        known = [] if statuses_unread(self.base) else self.statuses()
+        try:
+            path = self.task_path(ref)
+        except Fail:
+            return False
+        was = os.stat(path)
+        head, body = self.split(self.read(path))
+        if not {"To Do", "In Progress"} <= set(known) or canon(self.front(head, "status"), known) != "To Do":
+            return False
+        head = self.set_front(head, "status", ["status: In Progress"])
+        head = self.set_front(head, "updated_date", [f"updated_date: '{now()}'"], after="created_date")
+        self.write(path, "---\n" + "\n".join(head) + "\n---\n" + body, times=(was.st_atime_ns, was.st_mtime_ns))
+        return True
 
     @staticmethod
     def _in_labels(head, line):
@@ -496,10 +529,18 @@ def lock_path(folder):
     return os.path.join(d, f"backlog-{key}.lock")
 
 
-def writing(folder):
-    """A `with` block in which only one process or thread writes the backlog of this folder."""
-    from core import lock
-    return lock.exclusive(lock_path(folder))
+def writing(folder, timeout=None):
+    """A `with` block in which only one process or thread writes the backlog of this folder; the wait for the others is
+    at most timeout seconds, then TimeoutError (None: as long as it takes). Not through core.lock.exclusive: this file is
+    loaded late, and a hubd started before an update holds a core.lock that takes no timeout (its decision was lost)."""
+    return platforms.current.exclusive(lock_path(folder), timeout)
+
+
+def start(folder, ref, timeout=None, late=lambda: False):
+    """The hub raised an executor for the card (core/boardfiles.py): Backlog.start under the write lock. late() - asked once
+    the lock is ours: True - nobody would record the move any more, nothing is written."""
+    with writing(folder, timeout):
+        return not late() and Backlog(folder).start(ref)
 
 
 def main(argv, cwd):

@@ -53,6 +53,9 @@ S = [
     # after an answer to a card in the owner's own words the session asks no new card in that turn (core/reducer.
     # card_after_words); off by default: a session may ask the next card at once; the core reads it on the fly
     ("no_card_after_words", "hub", "bool", False, SESSIONS, False, "no_card_after_words", True, None),
+    # an executor raised for a card of a direction's board moves it To Do -> In Progress (core/boardfiles.py); off by
+    # default: the core writes into the card's file; the core reads it on the fly
+    ("board.start_cards", "hub", "bool", False, SESSIONS, False, "board_start_cards", True, None),
     # an "FYI" goes to a free session by itself (core/fyifree.py); off by default: it changes delivery; the core reads
     # it on the fly
     ("fyi_when_free", "hub", "bool", False, SESSIONS, False, "fyi_when_free", True, None),
@@ -208,6 +211,7 @@ def texts(lang):
         "codex_effort": (t("web.settings.session_codex_effort"), t("web.settings.session_codex_fit")),
         "park_after_hours": (t("web.settings.park_after_hours"), t("web.settings.park_after_hours_hint")),
         "no_card_after_words": (t("web.settings.no_card_after_words"), t("web.settings.no_card_after_words_hint")),
+        "board_start_cards": (t("web.settings.board_start_cards"), t("web.settings.board_start_cards_hint")),
         "fyi_when_free": (t("web.settings.fyi_when_free"), t("web.settings.fyi_when_free_hint")),
         "compact_on_wake": (t("web.settings.compact_on_wake"), t("web.settings.compact_on_wake_hint")),
         "compact_after_minutes": (t("web.settings.compact_after_minutes"), t("web.settings.compact_after_minutes_hint")),
