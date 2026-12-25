@@ -40,10 +40,6 @@ attaches to each session's next message only what it has not seen yet; the page 
   (by `hub send liaison --to <contact>`), such as "check the prices first" or a question to it, now reach that session —
   the liaison closes the request with them as the reason, up to 300 characters. Before, they stayed with the liaison. A
   change of the text still comes back as a new form. Needs `hub restart` — thanks: @eniwito (PR #284)
-- The critic on Codex answers again. With Codex signed in to ChatGPT every request of `hub critic` ended with "failed to
-  load workspace requirements: invalid input parameter": since the critic reads only what it was given, Codex refused the
-  settings of its conversation before each call of the model. Until the update the critic works with a Claude model
-  (Settings, "Critic", "Model"). Needs `hub restart`
 - A critic at work when the hub restarts gives its answer: it gets the request again after the restart and answers it
   whole. Before, its answer or its error was not passed on, and `hub critic` ended with "did not answer in 15 min".
   Needs `hub restart`
