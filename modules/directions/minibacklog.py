@@ -520,9 +520,9 @@ def lock_path(folder):
 
 def writing(folder, timeout=None):
     """A `with` block in which only one process or thread writes the backlog of this folder; the wait for the others is
-    at most timeout seconds, then TimeoutError (None: as long as it takes)."""
-    from core import lock
-    return lock.exclusive(lock_path(folder), timeout)
+    at most timeout seconds, then TimeoutError (None: as long as it takes). Not through core.lock.exclusive: this file is
+    loaded late, and a hubd started before an update holds a core.lock that takes no timeout (its decision was lost)."""
+    return platforms.current.exclusive(lock_path(folder), timeout)
 
 
 def start(folder, ref, timeout=None):

@@ -26,7 +26,6 @@ def hold(path):
     return True
 
 
-def exclusive(path, timeout=None):
-    """File lock for the duration of a `with` block; if another process holds it — wait (task record: core/taskrec), at
-    most timeout seconds, then TimeoutError (None: as long as it takes)."""
-    return platforms.current.exclusive(path, timeout)
+def exclusive(path):
+    """File lock for the duration of a `with` block; if another process holds it — wait (task record: core/taskrec)."""
+    return platforms.current.exclusive(path)
