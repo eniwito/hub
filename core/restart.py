@@ -24,7 +24,8 @@ wait for it.
 """
 import re
 
-from core import chain, coretext, cutout, cutturn, enginenote, forms, guards, langdata, modrun, parking
+from core import (chain, coretext, cutout, cutturn, enginenote, forms, guards, langdata, modrun, parking,
+                  queuebatch)
 from core.coretext import T
 from core.tools import Rejected
 
@@ -265,16 +266,24 @@ def asker(st, data, now):
     hub = st["sessions"].get(data.get("sender") or "") if data.get("channel") == "session" else None
     if not hub or hub.get("kind") != "hub" or hub["state"] not in ("busy", "dialog"):
         return []
-    # only the message that started the hub's turn: those taken in the same turn (turn_also) did not ask for a restart,
-    # nor did a notice inserted mid-turn (turn_head stays the turn's start)
-    mid = hub.get("turn_head", hub.get("turn_marker"))
+    # only what started the hub's turn: those taken in the same turn (turn_also) did not ask for a restart, nor did a
+    # notice inserted mid-turn (turn_head stays the turn's start). Of a batch of its queue in one input
+    # (core/queuebatch.py) any may have asked: the head as before, the others when they wait for an answer
+    out, head = {}, hub.get("turn_head", hub.get("turn_marker"))
+    for mid in queuebatch.with_head(st, head):
+        who = _wrote(st, mid)
+        if who and who["name"] != hub["name"] and (who.get("turn_seq") or 0) < _seq(mid):
+            from core import executors
+            waits = {"waits": True} if executors.awaits(st, who["name"], who, now) else {}
+            if mid == head or waits:
+                out.setdefault(who["name"], {"session": who["name"], "turn": who.get("turn_seq"), **waits})
+    return list(out.values())
+
+
+def _wrote(st, mid):
+    """The session that wrote message mid, or None."""
     frm = ((st["messages"].get(mid or "") or {}).get("from")) or {}
-    who = st["sessions"].get(frm.get("name") or "") if frm.get("kind") == "session" else None
-    if who and who["name"] != hub["name"] and (who.get("turn_seq") or 0) < _seq(mid):
-        from core import executors
-        waits = {"waits": True} if executors.awaits(st, who["name"], who, now) else {}
-        return [{"session": who["name"], "turn": who.get("turn_seq"), **waits}]
-    return []
+    return st["sessions"].get(frm.get("name") or "") if frm.get("kind") == "session" else None
 
 
 def awaited(st, name):

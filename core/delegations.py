@@ -7,7 +7,7 @@ task is the answer to the owner's message, and `REPLIED` for the hub; a turn wit
 """
 import re
 
-from core import askexpired, busstate, chain, coretext, forms, langdata, liaison, minihub, owner, specmode, taskabout
+from core import askexpired, busstate, chain, coretext, forms, langdata, liaison, minihub, owner, queuebatch, specmode, taskabout
 from core.coretext import T
 from core.guards import checker
 from core.machines import DELEGATION, ENDED, decide
@@ -575,7 +575,7 @@ def on_turn(st, name, marker, head=None, fresh=True, now=None, also=None, ended=
         _also_woke(sess, woke, fresh)
         return
     _expect_answer(st, sess, msg, fresh)
-    # the riders of the core's batch (reducer._batch) route as the head, so each asker waits for this turn too. Not any
+    # the riders of the core's batch (queuebatch) route as the head, so each asker waits for this turn too. Not any
     # line read along (Claude Code glues stdin lines): a letter read with an answer that makes the turn a task's is
     # answered by the task's result (test_followup_once)
     for mid in msg.get("batch") or ():
@@ -602,7 +602,7 @@ def on_turn(st, name, marker, head=None, fresh=True, now=None, also=None, ended=
         if msg["delegation"] not in also:
             also.append(msg["delegation"])
         return
-    if not forms.is_core(msg):  # a core service message ("finish CLAUDE.md") does not change what the session works on
+    if queuebatch.brings_work(st, msg):  # a core service message ("finish CLAUDE.md") does not change what the session works on
         sess["last_task"] = None
     if did and cur and cur["id"] != did and cur["state"] in ("working", "waiting-owner", "spec"):
         # the answer was inserted mid-turn of another delegation: the turn stays its (2026-10-04: the analysis

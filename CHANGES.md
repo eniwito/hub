@@ -47,6 +47,11 @@ attaches to each session's next message only what it has not seen yet; the page 
 - A critic at work when the hub restarts gives its answer: it gets the request again after the restart and answers it
   whole. Before, its answer or its error was not passed on, and `hub critic` ended with "did not answer in 15 min".
   Needs `hub restart`
+- What waited in the queue of the hub session comes to it in one turn, not a turn per message: the core's notes (a
+  session is asleep, a working copy is kept, a task has its answer) and letters of sessions, up to 10 at a time, in
+  their order. After a restart held the queue, four such lines took four turns, and your next words stood behind them.
+  Your words, a task, an answer to a card, urgent messages, words of other hubs and a message of another conversation
+  still get a turn of their own; every session that waits for an answer gets it. Needs `hub restart`
 - Messages that stand above the input field because the hub is about to restart now say so: "The hub is about to restart:
   messages go right after it, by 22:20 at the latest". While a restart waits for running turns, a free session starts no
   new one for up to ten minutes; before, the queue stood there with no reason. The line is there on a phone too, with the
