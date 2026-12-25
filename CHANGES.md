@@ -29,6 +29,11 @@ attaches to each session's next message only what it has not seen yet; the page 
   `cmd.exe` cut it at the first line break, and the sender still read "accepted". Where the rest cannot be put back, the
   command now refuses and names `--file` and stdin instead of sending a part. The `claude -p` of a session gets the same.
   Works right after the update, with no reinstall
+- A core that crashes soon after every start no longer fills the disk. Each start after a crash wrote the whole state
+  into the journal, and every second one moved the journal to the archive with nothing new in it, a copy of up to
+  hundreds of megabytes each time. Now such a start writes the state once, and the journal goes to the archive only when
+  it really grew; no event is lost. If a hub has already been through such a night: `hub journal compact --apply`
+  removes what the archives repeat. Takes effect after `hub restart`
 - A secret that cannot go to another hub now says why at once, both to a session (`hub send liaison --to … --secret …`) and
   on "Give to a hub…" in Settings → Secrets. A site with a pattern (`https://*.stage.example.org`) is named, with what to
   do: a separate secret with the exact address. So are a secret an earlier version saved, one without a value, and a field

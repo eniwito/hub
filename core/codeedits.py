@@ -53,7 +53,7 @@ ZONES = (
                 "core/testlock.py", "core/testsel.py", "core/testtmp.py", "core/ownsrc.py", "modules/testchrome/")),
     # ^ what checks the edits, and the working copy of the core they are made in (a hub from the one-line install)
     ("journal", ("core/journal.py", "core/reducer.py", "core/routes.py", "core/carry.py", "core/dispatch.py", "core/repocard.py", "core/machines.py", "core/daemon.py", "core/corewrite.py",
-                 "core/scrub.py", "core/pathmap.py", "core/archivefile.py", "core/archivepass.py",
+                 "core/scrub.py", "core/pathmap.py", "core/archivefile.py", "core/archivepass.py", "core/startsnap.py",
                  "core/journalcli.py", "core/taskabout.py", "core/fyifree.py", "core/ownerlang.py", "core/ownturns.py")),   # the record of facts and the state folded from it
     ("prompts", ("plugins/", "hosts/streamjson.py", "core/minihub.py", "core/modprompt.py", "core/execprofile.py",
                  "core/codexwindow.py",   # the maximum-window catalog copies each model's base_instructions

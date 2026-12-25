@@ -22,7 +22,7 @@ import platforms
 from core import admit, appwatch, askexpired, board, budget, busd, busgate, busstate, catalog, codexslot, configwatch, coretext, corewrite, cutout, delegations, engines, executors, forms, i18n, journal, limitresume, lock, mcplogin, \
     mcpwatch, minihub, modrun, modstate, modules, news, oldlayout, owner, parking, profcap, profiles, providers, redact, reducer, repocard, restart, specmode, spool, \
     statemark, system, taskrec, workspace, zones
-from core import archivepass, fyifree, keptcopies, keptfiles, machines, ownclaude, questions, routes, runjobs, sessionrows
+from core import archivepass, fyifree, keptcopies, keptfiles, machines, ownclaude, questions, routes, runjobs, sessionrows, startsnap
 from core.machines import LIVE
 # getattr: a process of v1.4.0 (the stats report, the watchdog) may import this file during the update's self-check with
 # its own core.machines in memory, without SLEEP (tests/test_old_page_server)
@@ -169,7 +169,9 @@ class Hub:
                                   else lambda: False)
         self.dark_asked = self.dark_since = None
         self.pulsed = float("-inf")   # when (self.mono) an event write last touched the pulse (pulse)
-        self.after_crash = False   # start(): the previous hubd left with no clean shutdown (until the start-up steps are done)
+        # start(): the previous hubd left with no clean shutdown (until the start-up steps are done); the fold's code of this
+        # process, read before the journal: the snapshots and core.started carry it (core/startsnap.py)
+        self.after_crash, self.code = False, startsnap.mark()
         self.state_retry = self.rotate_retry = None   # when a refused state file write / journal rotation is tried again
         self.spool_dir = os.path.join(state_dir, "spool")
         os.makedirs(self.spool_dir, exist_ok=True)
@@ -303,7 +305,7 @@ class Hub:
             print("hubd: the spare fold state diverged from the live one — copying again (an edit outside an event?)", flush=True)
         state = {k: v for k, v in self.state.items() if not k.startswith("_")}
         # the feed routes go on from it (core/routes.py)
-        ev = self.journal.append("core.snapshot", data={"why": why, "state": state, **routes.of(self)}, ts=self.clock())
+        ev = self.journal.append("core.snapshot", data={"why": why, **self.code, "state": state, **routes.of(self)}, ts=self.clock())
         self.state["seq"] = ev["seq"]
         self.spare_of = None   # the spare is re-copied once per snapshot: a divergence from the live one (should not happen) lives no longer
         self.since_snapshot = 0
@@ -1387,12 +1389,13 @@ class Hub:
                       and p not in self.taken and req_key(e) not in self.recorded_reqs)
         self.corewrite.new_pass()
         self.after_crash = self.unclean(head)
-        if self.after_crash and self.stopped_head is None:
+        if self.after_crash and self.stopped_head is None and not startsnap.covered(self.journal.path, self.code):
             # the previous hubd was killed without a snapshot (Mac reboot 10-02): journal readers would rebuild the state from
             # the last snapshot with the new code and see what the core never did — a core snapshot for them. A rotation at
-            # this start has written it already: the "rotate" snapshot is the state folded by this code
+            # this start has written it already: the "rotate" snapshot is the state folded by this code. Nor is one more
+            # needed after a snapshot of this same code: a crash loop filled the disk with them (core/startsnap.py)
             self.snapshot("start")
-        self.record("core.started", data={**self.started_data(), "down_since": down, "spooled": spooled})
+        self.record("core.started", data={**self.started_data(), **self.code, "down_since": down, "spooled": spooled})
         self.take_import()   # before reconcile: the sessions come up in this machine's folders
         self.load_news()
         self.load_catalog()
@@ -2256,7 +2259,7 @@ class Hub:
         before = journal.identity(path)
         try:
             archived = archivepass.rotate(self.state_dir, state, self.journal_settings(), scrub=scrub,   # + compression
-                                          compact_previous=self.journal_settings().get("compact_on_rotate") is True, feeds=self.feeds)
+                                          compact_previous=self.journal_settings().get("compact_on_rotate") is True, feeds=self.feeds, code=self.code)
             self.carried = self.snapshot_end = os.path.getsize(path)
         except OSError as e:
             if journal.identity(path) == before:
