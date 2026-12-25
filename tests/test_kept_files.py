@@ -340,10 +340,12 @@ class Kept(unittest.TestCase):
     def test_a_name_that_only_begins_as_an_xcode_cache_is_data(self):
         path, data, files = self.kept_of("/DerivedData-*\nwork/\n", [
             "DerivedData-export.csv", "DerivedData-tests/Build/app.o", "DerivedData-2024/table.csv",
-            "work/DerivedData-2024/table.csv", "work/DerivedData-ui/Build/app.o"])
+            "work/DerivedData-2024/table.csv", "work/DerivedData-2024/build/a.csv", "work/study/DerivedData/table.csv",
+            "work/DerivedData-ui/Build/app.o"])
         self.assertTrue(data["ok"], data)
         self.assertFalse(os.path.exists(path))
-        for rel in ("DerivedData-export.csv", "DerivedData-2024/table.csv", "work/DerivedData-2024/table.csv"):
+        for rel in ("DerivedData-export.csv", "DerivedData-2024/table.csv", "work/DerivedData-2024/table.csv",
+                    "work/study/DerivedData/table.csv"):
             self.assertTrue(os.path.isfile(os.path.join(files, rel)), rel)
         self.assertFalse(os.path.exists(os.path.join(files, "DerivedData-tests")))
         self.assertFalse(os.path.exists(os.path.join(files, "work", "DerivedData-ui")))
@@ -363,14 +365,17 @@ class Kept(unittest.TestCase):
     def test_a_repository_loses_nothing_wherever_it_lies(self):
         path, data, files = self.kept_of("work/\n", [
             "work/venv/src/pkg/.git/HEAD", "work/venv/lib/a.py",             # a package installed for editing
+            "work/a/venv/m.git/HEAD", "work/a/venv/m.git/objects/aa/b", "work/a/venv/m.git/refs/heads/x",
             "work/Pods/.git/HEAD",                                             # a clone with the name of a cache
             "work/mirror.git/HEAD", "work/mirror.git/objects/aa/b", "work/mirror.git/refs/heads/venv/fix",   # a bare one
             "work/DerivedData/SourcePackages/checkouts/lib/.git/HEAD",         # Xcode's own clone: made again
+            "work/DerivedData/Build/app.o",
             "work/node_modules/i.js"])
         self.assertTrue(data["ok"], data)
-        for rel in ("venv/src/pkg/.git/HEAD", "Pods/.git/HEAD", "mirror.git/refs/heads/venv/fix"):
+        for rel in ("venv/src/pkg/.git/HEAD", "Pods/.git/HEAD", "a/venv/m.git/refs/heads/x",
+                    "mirror.git/refs/heads/venv/fix"):
             self.assertTrue(os.path.isfile(os.path.join(files, "work", rel)), rel)
-        self.assertEqual(sorted(os.listdir(os.path.join(files, "work"))), ["Pods", "mirror.git", "venv"])
+        self.assertEqual(sorted(os.listdir(os.path.join(files, "work"))), ["Pods", "a", "mirror.git", "venv"])
 
     @unittest.skipUnless(platforms.current.APP_OS == "linux", "a name that is not UTF-8: Linux only")
     def test_a_name_that_is_not_utf8_is_kept(self):
@@ -416,7 +421,7 @@ class Kept(unittest.TestCase):
         root = os.path.join(self.state, keptfiles.FOLDER)
         (folder,) = os.listdir(root)
         self.assertIn(folder, why)
-        self.assertTrue(os.path.isfile(os.path.join(root, folder, keptfiles.FILES, ".build", "shots", "one.png")))
+        self.assertEqual(os.listdir(os.path.join(root, folder, keptfiles.FILES, ".build")), ["shots"])
 
     def test_a_copy_git_cut_to_a_shell_leaves_the_files_in_the_folder_not_in_the_shell(self):
         # Windows: git erased the copy and its .git, a program holds the root: back in the shell they would keep it
