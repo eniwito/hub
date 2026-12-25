@@ -25,6 +25,11 @@ attaches to each session's next message only what it has not seen yet; the page 
   before. A turn that also took something else (your own message, a session's "for your information" that came along,
   a background job's notice), or one you came back during, is answered as before. Takes effect after `hub restart`
   — thanks: @visualpharm (PR #241)
+- A core that crashes soon after every start no longer fills the disk. Each start after a crash wrote the whole state
+  into the journal, and every second one moved the journal to the archive with nothing new in it, a copy of up to
+  hundreds of megabytes each time. Now such a start writes the state once, and the journal goes to the archive only when
+  it really grew; no event is lost. If a hub has already been through such a night: `hub journal compact --apply`
+  removes what the archives repeat. Takes effect after `hub restart`
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
