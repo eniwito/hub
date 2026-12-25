@@ -4503,7 +4503,7 @@ def _rename(st, ev, data, actions):
         # a free live session is renamed by a restart under the new name (an agent cannot be put to sleep, and the
         # process has the name in its environment)
         if sess.get("pending") or sess.get("background") or \
-                any(m["session"] == old and m["state"] in ("queued", "typing") for m in st["messages"].values()):
+                any(m["session"] == old and m["state"] in ("queued", "typing") for m in cutturn.on_its_way(st["messages"].values())):
             raise Rejected(T("core.reducer.rename_busy",
                              "the session has a question, background or a queue — it is renamed once it is free"))
     elif sess["state"] in ("starting", "busy", "dialog", "held"):

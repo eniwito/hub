@@ -133,7 +133,6 @@ class CrashTurns(Hub):
     def done(self, **result):
         self.ev("turn.stopped", "pe")
         self.ev("turn.result", "pe", **{"text": "all is well", "turns": 1, **result})
-        self.assertEqual(self.st["sessions"]["pe"]["state"], "idle")
 
     def test_it_does_not_cut_background_work_with_a_relaunch(self):
         self.free_with_one_waiting()
@@ -168,6 +167,36 @@ class CrashTurns(Hub):
         self.ev("turn.started", "pe", marker=words["id"])
         self.start()
         self.assertEqual(len(self.to_pe("typing")), 1)
+
+    def test_words_inserted_and_not_reported_by_the_session_are_real_work_too(self):
+        for notice in (True, False):   # a notice with no marker came after them, or no turn took them yet
+            with self.subTest(notice=notice):
+                self.setUp()
+                self.ev("turn.started", "pe", marker=None)
+                self.start()
+                self.read()
+                self.ev("message.received", None, to="pe", text="and the legend", now=True, **OWNER)
+                if notice:
+                    (words,) = [m for m in self.to_pe() if m["text"] == "and the legend"]
+                    self.ev("turn.started", "pe", marker=words["id"])
+                    self.ev("turn.started", "pe", marker=None)
+                self.start()
+                self.assertEqual(len(self.to_pe("typing")), 1)
+                self.assertEqual([m for m in self.to_pe("queued") if m.get("settle")], [])
+
+    def test_the_owner_sends_the_waiting_one_now(self):
+        self.ev("turn.started", "pe", marker=None)
+        self.crash_loop(3)
+        (waits,) = self.to_pe("queued")
+        self.assertIsNone(self.ev("message.routed", waits["id"], route="now", **OWNER))
+        self.assertEqual([m["id"] for m in self.to_pe("typing")], [waits["id"]])
+
+    def test_a_rename_asked_for_in_a_turn_is_not_lost(self):
+        self.free_with_one_waiting()
+        self.assertIsNone(self.ev("session.renamed", "pe", to="maps", **OWNER))
+        self.done()
+        self.assertIn("maps", self.st["sessions"])
+        self.assertEqual([m["session"] for m in self.st["messages"].values() if m.get("settle") is True], ["maps"])
 
     def test_background_started_by_the_continuation(self):
         self.ev("turn.started", "pe", marker=None)

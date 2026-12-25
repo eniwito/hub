@@ -39,11 +39,13 @@ def record(st, sess, data, ts, background):
 
 
 def _only_continued(st, sess, ts):
-    """The session's last turn took the core's word to continue and nothing else, less than SETTLE ago. A notice with no
-    marker in the middle of it is no other work: the continuation tells to look at its result."""
-    took = {sess.get("turn_head", sess.get("turn_marker")), sess.get("turn_marker"), *(sess.get("turn_also") or [])} - {None}
-    return bool(took) and ts - (sess.get("turn_ts") or 0) < SETTLE \
-        and all(_continuation(st["messages"].get(mid)) for mid in took)
+    """The session's last turn began on the core's word to continue less than SETTLE ago, and nothing else reached the
+    session since: no insertion, no "FYI" but the core's own (it may come at every start). A notice with no marker in the
+    middle of it is no other work: the continuation tells to look at its result."""
+    began = sess.get("turn_ts") or 0
+    return ts - began < SETTLE and _continuation(st["messages"].get(sess.get("turn_head") or "")) \
+        and all(_continuation(m) or forms.is_core(m) and m.get("fyi") for m in st["messages"].values()
+                if m["session"] == sess["name"] and (m.get("delivered_at") or 0) >= began)
 
 
 def _continuation(msg):
@@ -72,7 +74,8 @@ def waiting(st, sess, cut, bg, to):
 
 
 def waits(m):
-    return m.get("settle") is True and m["state"] == "queued"
+    """The line waits for the core to settle; one sent at once by hand (`hub route`: urgent) does not."""
+    return m.get("settle") is True and m["state"] == "queued" and not m.get("urgent")
 
 
 def _waiting(st):
