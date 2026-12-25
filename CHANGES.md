@@ -7,9 +7,9 @@ attaches to each session's next message only what it has not seen yet; the page 
 
 ## 2026-12-25
 - With the gate on the liaison's sends (`"bus": {"gate": "owner"}`): words you write on its form for the session that asked
-  ("check the prices first", a question to it) now reach that session — the liaison closes the request with them as the
-  reason, up to 300 characters. Before, they stayed with the liaison. A change of the text still comes back as a new form.
-  Needs `hub restart` — thanks: @eniwito (PR #284)
+  (by `hub send liaison --to <contact>`), such as "check the prices first" or a question to it, now reach that session —
+  the liaison closes the request with them as the reason, up to 300 characters. Before, they stayed with the liaison. A
+  change of the text still comes back as a new form. Needs `hub restart` — thanks: @eniwito (PR #284)
 - A plugin whose code did not come while the hub was restarting now starts by itself in older browsers too (seen in Chrome
   148 and 153) when it uses files of the page: it stayed out until the page was reloaded. Needs `hub restart web` and a
   reload of the page — thanks: @visualpharm
