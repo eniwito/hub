@@ -1,0 +1,195 @@
+"""Installed code and catalogs come back by themselves (core/storeheal.py, core/marketplaces.lost): the state folder came
+from a backup without the clones, or with a plugin's files spoiled — hub.json names the commits, and the start of the hub
+puts exactly them back; a session's launch, versions and rights are not touched."""
+import tests  # noqa: F401 — do not see the machine's settings
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+from unittest import mock
+
+from core import catalog, codestore, marketplace, marketplaces, modsrc, mpinstall, storeheal
+from tests.test_marketplace import Catalog
+from tests.test_modapi_sources import Hub, Source
+from tests.test_mpinstall import OWL, cat, owl
+
+FOREIGN = {"name": "skills", "plugins": [{"name": "maps", "source": "./maps"}]}
+CLAUDE = {".claude-plugin/marketplace.json": FOREIGN, "maps/skills/tiles/SKILL.md": "---\nname: tiles\n---\n# Tiles\n"}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.hub, self.said = Hub(self, {}), []
+        self.src = Catalog(self, cat(owl()), {"plugins/owl/hub-plugin.json": {**OWL, "run": ["python3", "main.py"]},
+                                              "plugins/owl/main.js": "export default function register() {}\n",
+                                              "plugins/owl/main.py": "print(1)\n"})
+        marketplaces.add(self.hub.state, self.hub.cfg_path, self.src.bare)
+        patch = mock.patch.dict(os.environ, {"HUB_CONFIG": self.hub.cfg_path})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def owl(self):
+        mpinstall.install(self.hub.state, self.hub.cfg_path, "owl@shop", accept=True)
+        return self.hub.cfg()["extensions"]["shop:owl"]["path"]
+
+    def raw(self):
+        with open(self.hub.cfg_path, "rb") as f:
+            return f.read()
+
+    def start(self):
+        with mock.patch.object(storeheal.subprocess, "Popen", side_effect=subprocess.Popen) as spawned:
+            storeheal.at_start(self.hub.state, self.said.append)
+        self.background = [c for c in spawned.call_args_list if c.args[0][-2:] == ["core.storeheal", "network"]]
+
+    def store(self):
+        return marketplace.plugins_store(self.hub.state)
+
+
+class Start(Base):
+    def test_spoiled_and_lost_files_come_back_at_the_same_commit_without_the_network(self):
+        path, before = self.owl(), self.raw()
+        with open(os.path.join(path, "main.js"), "w") as f:
+            f.write("****")
+        os.unlink(os.path.join(path, "main.py"))
+        with open(os.path.join(path, "seen.json"), "w") as f:
+            f.write("{}")                                                    # the plugin's own data
+        os.rename(self.src.bare, self.src.bare + ".gone")                     # the source does not answer
+        self.src.commit = None
+        self.start()
+        with open(os.path.join(path, "main.js")) as f:
+            self.assertIn("register", f.read())
+        self.assertTrue(os.path.isfile(os.path.join(path, "main.py")))
+        self.assertTrue(os.path.isfile(os.path.join(path, "seen.json")))
+        self.assertEqual(self.background, [])
+        self.assertEqual(self.raw(), before)
+        self.assertEqual(len(self.said), 1, self.said)
+
+    def test_a_whole_hub_starts_no_process(self):
+        self.owl()
+        with mock.patch.object(storeheal.platforms.current, "run", side_effect=AssertionError("a process")):
+            self.start()
+        self.assertEqual((self.said, self.background), ([], []))
+
+    def test_a_skill_set_entry_whose_folder_is_gone_comes_back(self):
+        src = Source(self, CLAUDE)
+        marketplaces.add(self.hub.state, self.hub.cfg_path, src.bare)
+        mpinstall.install(self.hub.state, self.hub.cfg_path, "maps@skills", accept=True)
+        path, before = self.hub.cfg()["sets"][0]["path"], self.raw()
+        shutil.rmtree(path)
+        self.start()
+        self.assertTrue(os.path.isfile(os.path.join(path, "skills", "tiles", "SKILL.md")), self.said)
+        self.assertEqual(self.raw(), before)
+
+    def test_a_folder_of_the_owner_and_a_record_without_a_commit_are_not_touched(self):
+        path = self.owl()
+        own = os.path.join(self.hub.state, "own")
+        shutil.copytree(path, own)
+        os.unlink(os.path.join(own, "main.js"))
+        with catalog.edit_settings(self.hub.cfg_path) as raw:
+            raw["extensions"]["shop:owl"]["path"] = own                       # someone else's folder, the same commit
+            raw["extensions"]["mine"] = {"path": own}
+            raw["extensions"]["typo"] = None
+            raw["sets"] = [{"name": "x", "path": own}, 7]
+        self.assertEqual(storeheal.installed(self.hub.state, self.hub.cfg()), {})
+        self.start()
+        self.assertEqual(self.said, [])
+        self.assertFalse(os.path.exists(os.path.join(own, "main.js")))
+
+    def test_broken_settings_do_not_stop_the_start(self):
+        with open(self.hub.cfg_path, "w") as f:
+            f.write("{")
+        self.start()
+        self.assertEqual(len(self.said), 1)
+
+
+class Download(Base):
+    def test_a_lost_clone_is_downloaded_at_the_installed_commit_not_the_new_one(self):
+        path, before = self.owl(), self.raw()
+        commit = self.hub.cfg()["extensions"]["shop:owl"]["commit"]
+        self.src.commit(cat(owl(version="2.0.0")), {"plugins/owl/main.js": "// 2\n"})
+        codestore.remove(self.store().base)
+        self.start()                                                        # not in the way of the start: a process apart
+        self.assertEqual(len(self.background), 1, self.said)
+        self.assertEqual(storeheal.heal(self.hub.state, network=True, say=self.said.append) in (["ext:shop:owl"], []), True)
+        with open(os.path.join(path, "main.js")) as f:
+            self.assertIn("register", f.read())
+        self.assertIn(commit, path)
+        self.assertEqual(self.raw(), before)
+
+    def test_its_process_is_asked_for_once_the_code_is_here(self):
+        self.owl()
+        codestore.remove(self.store().base)
+        with mock.patch("core.spool.put") as put:
+            storeheal.main(self.hub.state, "network")
+        self.assertEqual(put.call_args.args[1], "hub.restart_requested")
+        self.assertEqual(put.call_args.args[3]["parts"], ["ext:shop:owl"])
+
+    def test_one_that_does_not_download_does_not_hold_the_others(self):
+        path, src = self.owl(), Source(self)
+        modsrc.add(self.hub.state, self.hub.cfg_path, src.bare)
+        commit = self.hub.cfg()["modules"]["sources"][0]["commit"]
+        folder = modsrc.commit_dir(self.hub.state, src.bare, commit)
+        codestore.remove(self.store().base)
+        codestore.remove(os.path.join(self.hub.state, "modules"))
+        os.rename(self.src.bare, self.src.bare + ".gone")
+        self.assertEqual(storeheal.heal(self.hub.state, network=True, say=self.said.append), [src.bare])
+        self.assertIsNone(modsrc.damage(self.hub.state, src.bare, commit))
+        self.assertTrue(os.path.isfile(os.path.join(folder, "main.py")))
+        self.assertFalse(os.path.exists(path))
+        self.assertTrue(any("not restored" in x for x in self.said), self.said)
+
+
+class LostCatalog(Base):
+    def now(self):
+        return self.hub.cfg()["marketplaces"]["shop"]["updated"] + 60
+
+    def setUp(self):
+        super().setUp()
+        for name in ("OFFICIAL", "TEAM"):
+            patch = mock.patch.object(marketplaces, name, None)
+            patch.start()
+            self.addCleanup(patch.stop)
+        patch = mock.patch.object(marketplaces, "builtins", lambda: [])
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_a_catalog_without_its_clone_is_due_at_once_and_comes_back(self):
+        state, now = self.hub.state, self.now()
+        self.assertFalse(marketplaces.due(self.hub.cfg(), now, state))
+        codestore.remove(marketplace.store_root(state))
+        with mock.patch.object(marketplaces.subprocess, "Popen") as spawned:
+            marketplaces.kick(state, None, now)
+        self.assertEqual(spawned.call_count, 1)
+        lines, ok = marketplaces.update(state, self.hub.cfg_path, now=now, auto=True)
+        self.assertTrue(ok, lines)
+        self.assertNotIn("unreadable", "\n".join(marketplaces.listing(state, self.hub.cfg_path)))
+        self.assertFalse(marketplaces.due(self.hub.cfg(), now, state))
+
+    def test_a_clone_without_the_recorded_commit_is_lost_too(self):
+        with catalog.edit_settings(self.hub.cfg_path) as raw:
+            raw["marketplaces"]["shop"]["commit"] = "a" * 40
+        self.assertTrue(marketplaces.due(self.hub.cfg(), self.now(), self.hub.state))
+
+    def test_a_source_that_does_not_answer_is_asked_again_by_the_usual_period(self):
+        state, now = self.hub.state, self.now()
+        codestore.remove(marketplace.store_root(state))
+        os.rename(self.src.bare, self.src.bare + ".gone")
+        self.assertFalse(marketplaces.update(state, self.hub.cfg_path, now=now, auto=True)[1])
+        self.assertFalse(marketplaces.due(self.hub.cfg(), now + marketplaces.CHECK, state))
+        self.assertTrue(marketplaces.due(self.hub.cfg(), now + marketplaces.REFRESH, state))
+
+
+class HubUp(unittest.TestCase):
+    def test_the_core_starts_after_the_look(self):
+        from tests.test_hub_up_extensions import load_hub_up
+        hub_up = load_hub_up()
+        with mock.patch.object(hub_up, "drop_codex_restart"), mock.patch.object(storeheal, "at_start") as look, \
+                mock.patch.dict(os.environ):
+            os.environ.pop("HUB_UP_PARTS", None)
+            hub_up.before_core()
+        self.assertEqual(look.call_args.args[0], hub_up.default_state_dir())
+
+
+if __name__ == "__main__":
+    sys.exit(unittest.main())
