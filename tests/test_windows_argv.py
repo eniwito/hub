@@ -73,8 +73,15 @@ class CutArguments(unittest.TestCase):
         self.refused(["send", "maps", "1"], 'send maps "1', f'/c {HUB} send maps "%FOO%\nx"')         # cmd put a value in
         self.refused(["send", "maps", "1"], 'send maps "1', f'/c ""{HUB}" send maps "%FOO%\nx""')
         self.refused(["send", "maps", "one"], 'send maps "one', '/c C:\\x\\tell.cmd "one\ntwo"')      # another .cmd's %*
-        self.refused(["send", "maps", 'say "a'], 'send maps "say \\"a ',
-                     f'/c {HUB} send maps "say \\"a & b\\" z" --fyi')
+        self.refused(["send", "maps", "one"], "send maps one", '/c "C:\\my st\\hub.cmd" send maps one\ntwo')  # cmd /c from Python
+
+    def test_a_sign_of_the_text_that_cmd_took_for_its_own_is_refused(self):
+        for sign in "&|":
+            self.refused(["send", "maps", 'say "a '], 'send maps "say \\"a ', f'/c {HUB} send maps "say \\"a {sign} b\\" z" --fyi')
+        self.refused(["send", "maps", 'say "a c" z'], 'send maps "say \\"a c\\" z"', f'/c {HUB} send maps "say \\"a>b c\\" z"')
+        for line in ('send maps "a & b" > log', 'send maps "see C:\\dir\\" & echo done', 'send maps "say \\"a\\" z" | more',
+                     'status & echo "say \\"a\\" z"'):   # cmd's own, meant so
+            self.assertIsNone(self.whole(["send"], line, f"/c {HUB} {line}"), line)
 
     def test_what_was_not_cut_goes_on_as_it_came(self):
         for came, own, parent in (
@@ -84,6 +91,7 @@ class CutArguments(unittest.TestCase):
                 (["status"], "status", '/c "hub status\nhub send maps "two words""'),   # a job of several lines
                 (["send", "maps", "a b"], 'send maps "a b"', f'/c {HUB} send maps "a b"\n{HUB} list'),
                 (["send", "maps", "a b"], 'send maps "a b"', f'/c ""{HUB}" send maps "a b"\necho done"'),
+                (["status"], "status", f'/c "{HUB} status > log\necho x"'),
                 (["status"], "status", '/c "hub status & echo "a\nb""'),
                 (["status"], "status", f'/c "{HUB} status & echo "a\nb""'),
                 (["status"], "status", '/c C:\\x\\hub-report.cmd "one\ntwo"'),
@@ -181,9 +189,15 @@ class ThroughCmd(unittest.TestCase):
         self.assertIn(b"--file", r.stderr)
         for cmd in (self.cmd, self.spaced):   # Python gives a text without a space no quotes
             self.assertEqual(self.run_it([cmd, "send", "maps", "one\ntwo"]).returncode, 2)
-        r = self.run_it([self.cmd, "send", "maps", 'say "a & b" z'])
-        self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(r.stdout, b"")
+        for text in ('say "a & b" z', 'say "a | b" z'):
+            r = self.run_it([self.cmd, "send", "maps", text])
+            self.assertNotEqual(r.returncode, 0)
+            self.assertEqual(r.stdout, b"")
+            if "&" in text:   # with a pipe cmd fails on its right side first and may start nothing
+                self.assertIn(b"cmd.exe cuts", r.stderr)
+        r = self.run_it([self.cmd, "send", "maps", 'say "a>b c" z'], cwd=self.d)
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(self.run_it("hub status | findstr status", shell=True).returncode, 0)
 
     def test_a_shell_job_of_several_lines_and_plain_calls_go_on(self):
         for line, want in (("hub status\nhub list", ["status"]), ("hub status", ["status"]),

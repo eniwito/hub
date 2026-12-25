@@ -14,8 +14,11 @@ import sys
 CMD = re.compile(r'\s*(?:"[^"]*\\cmd(?:\.exe)?"|(?:[^\s"]*\\)?cmd(?:\.exe)?)\s+(?:/(?!c)\S+\s+)*/c\s*(.*)', re.I | re.S)
 NAME = re.compile(r"(?:.*[\\/])?(hub|claude|hub-[^\\/]+?)(\.cmd)?", re.I | re.S)   # hub-<name>.cmd: a second hub's
 DROPPED = re.compile(r"[\r\n][\s\"]*[^\s\"]")   # a line break with something after it
+SIGNS = re.compile(r"[&|<>]")
 REFUSED = ("cmd.exe cuts this command {where}, so its text does not arrive whole; nothing was done. Give the text through "
            "stdin or a file (hub send <to> --file PATH, claude -p < PATH).")
+
+AT_SIGN = "at an `&`, `|`, `<` or `>` after a quote"
 
 
 def split(line):
@@ -60,16 +63,29 @@ def _outside(line):
     return re.sub(r'"[^"]*(?:"|$)', "", line)
 
 
+def _ours(came, sent):
+    """The match of NAME if the line starts our .cmd. Another's hub-<something>.cmd counts only if it passed its
+    arguments on as they were."""
+    m = NAME.fullmatch(sent[0]) if sent else None
+    return m if m and (m[1].lower() in ("hub", "claude") or _begins(came, sent[1:])) else None
+
+
 def _in_arguments(came, sent, head):
     """The line of cmd.exe starts our .cmd (sent: its words), and the line break is in its arguments: head, the line up
     to the break, has a quote open there. Outside quotes it may be a shell string of several commands: `hub ...` is left
     alone; with the .cmd named and no quotes around the last argument it may as well be a program's text (Python gives
     none to one without a space). Another's hub-<something>.cmd counts only if it passed its arguments on as they were."""
-    m = NAME.fullmatch(sent[0]) if sent else None
-    if not m or re.search(r"[&|]", _outside(head)):
-        return False
+    m = _ours(came, sent)
     _, opened, start, _ = split(head)
-    return (opened or bool(m[2]) and '"' not in head[start:]) and (m[1].lower() in ("hub", "claude") or _begins(came, sent[1:]))
+    if not m or re.search(r"[&|]" if opened else r"[&|<>]", _outside(head)):
+        return False
+    return opened or bool(m[2]) and '"' not in head[start:]
+
+
+def _taken(came, sent, bare, opened, head):
+    """cmd took an `&`, `|`, `<` or `>` of the text for its own: it stands outside quotes as cmd counts them (an escaped
+    quote closes them too) and inside them for the program that wrote the line."""
+    return bool(_ours(came, sent)) and not opened and bool(SIGNS.search(_outside(head))) and not SIGNS.search(bare)
 
 
 def _back(came, sent, bare, head):
@@ -87,16 +103,16 @@ def whole(came, own, parent):
     if not m or not came:
         return None
     line = m[1]
-    if line.startswith('"'):   # cmd takes off the outer quotes
+    if line.startswith('"') and line.rstrip().endswith('"') and line.count('"') > 2:   # cmd takes off the outer quotes
         line = line.rstrip()[1:].removesuffix('"')
     _, opened, start, _ = split(own)
     tail = re.escape(own[start:].rstrip()) if opened else None   # the argument the cut left with an open quote
-    if tail and re.search(tail + r"\s*&", line):
-        return REFUSED.format(where="at an `&`")   # cmd ran the rest as a command: the caller gets its error too
+    sent, unclosed, _, bare = split(line)
+    head = re.split(r"[\r\n]", line)[0]
+    if _taken(came, sent, bare, unclosed, head):
+        return REFUSED.format(where=AT_SIGN)
     if not DROPPED.search(line):
         return None
-    sent, _, _, bare = split(line)
-    head = re.split(r"[\r\n]", line)[0]
     if _in_arguments(came, sent, head):
         return _back(came, sent, bare, head) or REFUSED.format(where="at a line break")
     if tail and re.search(tail + r"[ \t]*[\r\n]", line):   # another .cmd that passed the cut on to us
@@ -136,6 +152,8 @@ def restore():
         own, up = _line(os.getpid())
         parent, above = _line(up)
         if split(parent)[0][1:] == split(own)[0][1:]:   # python.exe of a venv starts the real one with the same words
+            parent, above = _line(above)
+        if re.search(r"/S /D /c", parent[:300]):   # the left side of a pipe: a cmd.exe of its own, with only that side
             parent, _ = _line(above)
         got = whole(sys.argv[1:], own, parent)
     except (OSError, ValueError, AttributeError):
@@ -161,5 +179,5 @@ def passes(argv):
     line = subprocess.list2cmdline(argv[1:])
     if re.search(r"[\r\n]", line):
         refuse(REFUSED.format(where="at a line break"))
-    if re.search(r"[&|<>]", _outside(line)):
-        refuse(REFUSED.format(where="at an `&`, `|`, `<` or `>`"))
+    if SIGNS.search(_outside(line)):
+        refuse(REFUSED.format(where=AT_SIGN))
