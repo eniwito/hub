@@ -27,7 +27,7 @@ class StartSnapshot(unittest.TestCase):
         self.path = os.path.join(self.dir, "journal.jsonl")
         hub = Hub(self.dir, NullHost(), registry_dir=self.dir)
         hub.record("session.requested", "s1", {"session_id": "id-1", "cwd": "/w", **OWNER})
-        for i in range(40):   # a state far heavier than the few facts of a start
+        for i in range(120):   # half the threshold is three times what the 16 starts of the crash loop write (~27 KB each)
             hub.record("message.received", None, {"to": "s1", "text": f"{i} " + "word " * 4000, **OWNER})
         hub.save_state()
         self.limit = os.path.getsize(os.path.join(self.dir, journal.STATE_FILE))   # a snapshot is over half the threshold
