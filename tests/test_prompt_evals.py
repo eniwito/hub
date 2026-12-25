@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "evals"))
@@ -65,6 +66,21 @@ class Source(unittest.TestCase):
         with self.assertRaises(SystemExit) as cm:
             prompts.prompt_at(self.repo, self.old, {"file": "nope.md"})
         self.assertIn("nope.md", str(cm.exception))
+
+
+class AnswersFile(unittest.TestCase):
+    def test_runs_started_in_the_same_second_write_to_files_of_their_own(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(prompts, "WORK", d), \
+                mock.patch.object(prompts.time, "strftime", return_value="20260102-030405"):
+            for n in range(3):
+                with prompts.answers_file() as out:
+                    out.write(f"{n}\n")
+            found = {}
+            for name in os.listdir(os.path.join(d, "prompt-runs")):
+                with open(os.path.join(d, "prompt-runs", name), encoding="utf-8") as f:
+                    found[name] = f.read()
+        self.assertEqual(found, {"20260102-030405.jsonl": "0\n", "20260102-030405-2.jsonl": "1\n",
+                                 "20260102-030405-3.jsonl": "2\n"})
 
 
 class Checks(unittest.TestCase):

@@ -775,6 +775,17 @@ def lang_words(repo, rev):
     return {w: words[c] for w, c in codes.items() if c in words}
 
 
+def answers_file():
+    """This run's own new file for the answers, open for writing: a run started in the same second takes the next number."""
+    folder, stamp, n = os.path.join(WORK, "prompt-runs"), time.strftime("%Y%m%d-%H%M%S"), 1
+    os.makedirs(folder, exist_ok=True)
+    while True:
+        try:
+            return open(os.path.join(folder, f"{stamp}{f'-{n}' if n > 1 else ''}.jsonl"), "x", encoding="utf-8")
+        except FileExistsError:
+            n += 1
+
+
 def run_cases(a, cases, codex):
     sha = lambda rev: subprocess.run(["git", "-C", a.repo, "rev-parse", "--short", rev], capture_output=True,  # noqa: E731
                                      text=True, check=True).stdout.strip()
@@ -835,10 +846,8 @@ def run_cases(a, cases, codex):
                 rows[(f"{case['id']}/{turn['id']}", variant)] = {"sha": sha(rev), "pass": 0, "na": 0, "fail": set()}
                 jobs += [(case, turn, variant, system, schema, user, n, a.model, codex, items, tree)
                          for n in range(1, a.trials + 1)]
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    os.makedirs(os.path.join(WORK, "prompt-runs"), exist_ok=True)
-    log = os.path.join(WORK, "prompt-runs", f"{stamp}.jsonl")
-    with ThreadPoolExecutor(a.jobs) as pool, open(log, "w", encoding="utf-8") as out:
+    with ThreadPoolExecutor(a.jobs) as pool, answers_file() as out:
+        log = out.name
         for job, ok, results, answer in pool.map(one, jobs):
             case, turn, variant = job[0], job[1], job[2]
             row = rows[(f"{case['id']}/{turn['id']}", variant)]
