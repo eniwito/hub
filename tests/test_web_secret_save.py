@@ -88,7 +88,7 @@ class SecretSave(E.PageInChrome):
     def test_the_pin_s_time_ending_before_save_says_the_change_is_not_saved(self):
         # the window closed the same way as after a save, and only the PIN's form was there: "done", thought the owner
         said = "[document.querySelector('.sec-pin-said')?.textContent || '', !!document.querySelector('.sec-dlg')]"
-        want = i18n.tr("en", "web.secrets.pin_not_saved", name=NAME)
+        want = i18n.tr("en", "web.secrets.pin_not_saved")
         for theme in ("core:classic", "core:clean"):
             for how in ("save", "clock"):
                 with self.subTest(theme=theme, how=how):
@@ -101,6 +101,42 @@ class SecretSave(E.PageInChrome):
                                     {"sleep": 300}, {"eval": said}, *self.shot(f"pin-{theme[5:]}-{how}"))
                     self.assertEqual(got[3]["eval"], [want, False])
                     self.assertFalse(self.allowed())
+
+    def locked(self, *steps):
+        """The PIN's form after steps: what it says over itself."""
+        return self.page(*steps, {"until": "!!document.querySelector('.sec-pin-locked')", "ms": 8000}, {"sleep": 1500},
+                         {"eval": "[document.querySelector('.sec-pin-said')?.textContent || '', window.__old === true]"})[-1]["eval"]
+
+    def test_the_words_about_the_loss_stay_through_an_update_and_go_with_the_pin(self):
+        want = i18n.tr("en", "web.secrets.pin_not_saved")
+        self.window({"eval": "(window.__old = true, 1)"}, TICK, pin=True)
+        self.web.version = lambda: "another"
+        self.ev("session.requested", "maps", session_id="s-maps", cwd="/w")
+        secretpin._open.clear()   # the restart forgot who had opened it
+        self.assertEqual(self.locked(SAVE), [want, True])
+        self.ev("session.started", "maps", session_id="s-maps")   # one more snapshot: the page still does not reload
+        self.assertEqual(self.locked({"sleep": 1500}), [want, True])
+
+    def test_a_later_lock_with_nothing_lost_says_nothing(self):
+        lock = {"eval": "(new BroadcastChannel('hub-secrets').postMessage('lock'), 1)"}
+        self.window({"eval": "(window.__old = true, 1)"}, TICK, pin=True)
+        kept = dict(secretpin._open)
+        secretpin._open.clear()
+        self.assertTrue(self.locked(lock)[0])
+        secretpin._open.update(kept)   # the PIN entered in another tab of this browser
+        self.page({"eval": "(new BroadcastChannel('hub-secrets').postMessage('open'), 1)"},
+                  {"until": "!!document.querySelector('.sec-card')", "ms": 8000})
+        secretpin._open.clear()
+        self.assertEqual(self.locked(lock), ["", True])
+
+    def test_a_save_on_its_way_when_the_tab_locks_is_not_called_lost(self):
+        slow = ("(() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o);"
+                " if (String(u) === '/api/secrets/save') { window.__sent = true; await new Promise((ok) => setTimeout(ok, 2500)); }"
+                " return r; }; return 1; })()")
+        self.window({"eval": "(window.__old = true, 1)"}, {"eval": slow}, TICK, SAVE, {"until": "window.__sent === true", "ms": 8000}, pin=True)
+        self.assertTrue(self.allowed())
+        secretpin._open.clear()
+        self.assertEqual(self.locked({"eval": "(new BroadcastChannel('hub-secrets').postMessage('lock'), 1)"}, {"sleep": 2000}), ["", True])
 
     def test_an_updated_page_does_not_reload_away_a_tick_not_saved(self):
         # a tick is no text: with no sites and no words typed the tab reloaded on the hub's update, the window was gone

@@ -60,9 +60,10 @@ function shut(tell = true) {
 }
 
 // the window under the PIN's end closes as it does after "Save": what was changed in it and is not saved is said over the
-// PIN's form (the values typed go, as everything shown)
+// PIN's form (the values typed go, as everything shown; no name: the lock hides those). A save on its way: its answer
+// says (submit)
 function closeLocked() {
-  if (win.dirty) pinSaid = t(win.isNew ? "web.secrets.pin_not_added" : "web.secrets.pin_not_saved", { name: win.m.name });
+  pinSaid = win.dirty && !win.saving ? t("web.secrets.pin_not_saved") : "";
   win.dirty = false;
   win.dlg.close();
 }
@@ -107,6 +108,7 @@ async function load(force = false) {
   asked = Date.now();
   const was = info?.pin;
   info = await fetchInfo();
+  if (was !== "open" && info?.pin === "open") pinSaid = "";   // opened, maybe from another tab: what the lock's form said is over
   clockPin();
   if (was === "open" && info && info.pin !== "open") {   // the time ran out, or the PIN changed elsewhere
     gen += 1;
@@ -690,7 +692,14 @@ async function submit(form) {
   if (empty) return say(t("web.secrets.field_needs_value", { name: empty.label || empty.key }), true);
   const has = (key) => win.rows.some((r) => r.key === key && r.main && (r.hasValue || r.typed));
   if (body.login && !has("password")) return say(t("web.secrets.login_needs_password"), true);
+  const w = win;
+  w.saving = true;
   const r = await post("/api/secrets/save", body);
+  w.saving = false;
+  if (win !== w) {   // locked before the answer: the window is gone, a refusal is said over the PIN's form
+    if (r.error) { pinSaid = t("web.secrets.pin_not_saved"); draw(); }
+    return;
+  }
   if (pinGone(r)) return;
   if (r.error) {
     if (r.data?.key === "cli.secrets.changed_meanwhile") await takeIn();
@@ -886,6 +895,7 @@ function pinForm(kind) {
   if (text) {
     const p = el("p", "hint warn sec-pin-said", text);
     p.setAttribute("role", "alert");
+    if (text === t("web.secrets.pin_not_saved")) p.dataset.unsaved = "";   // an updated page does not reload it away
     form.append(p);
   }
   form.addEventListener("submit", async (e) => {

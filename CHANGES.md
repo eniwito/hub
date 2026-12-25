@@ -56,8 +56,8 @@ attaches to each session's next message only what it has not seen yet; the page 
   catches a slip in a plain command, not a script or an intent. Temporary files and a session's own folders are deleted as
   before. Works for running sessions right after the update
 - Settings → Secrets: a change you did not get to save no longer disappears without a word. When the PIN's time ran out
-  with a secret's window open, the window closed the same way as after "Save"; now the PIN form says that the changes to
-  that secret were not saved. And a page that updates itself waits while such a window has an unsaved tick ("into
+  with a secret's window open, the window closed the same way as after "Save"; now the PIN form says that your
+  changes were not saved. And a page that updates itself waits while such a window has an unsaved tick ("into
   commands"), as it already did for typed text. Needs `hub restart web` and a reload of the page
 - The hub's log says why a secret was not saved: a refused "Save" (400, 409) leaves a line with the reason's code and the
   secret's name, without its value or note. Needs `hub restart web`
