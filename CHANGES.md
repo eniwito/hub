@@ -55,6 +55,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   `rm -r` and its kin on the hub's state or settings folder, on a folder above them, or on a whole folder of the state. It
   catches a slip in a plain command, not a script or an intent. Temporary files and a session's own folders are deleted as
   before. Works for running sessions right after the update
+- On a phone in Classic the schedule under a session's name ends with "…" instead of being cut mid-letter, and "Waiting for
+  you" (with the tasks over it, if there are any) no longer sticks to the line you are reading. Reload the page
+  — thanks: @kalimullin (PR #283)
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the

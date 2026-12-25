@@ -12220,7 +12220,7 @@ class PageInChrome(test_web.WebTest):
         self.assertNotEqual(col["ask"], col["red"])
         self.assertTrue(col["w"])
 
-    def phone_classic_waiting(self, probe):
+    def phone_classic_waiting(self, probe, todos=()):
         # a phone in the app, Classic: a chat with a schedule under its name and two open questions above the field
         self.ev("session.requested", "a", session_id="s-a", cwd="/w", channel="cli", owner=True)
         self.ev("session.started", "a", session_id="s-a")
@@ -12228,13 +12228,16 @@ class PageInChrome(test_web.WebTest):
         self.ev("turn.started", "a", marker=None, prompt_head="x")
         for i in range(8):
             self.ev("session.said", "a", text=f"{i}. A line of the answer, long enough to take a couple of rows on a phone screen.")
+        if todos:
+            self.ev("turn.tool", "a", id="t1", name="TodoWrite", input={"todos": [{"content": x, "status": "pending"} for x in todos]})
         for r in ("r1", "r2"):
             self.ev("permission.requested", "a", request_id=r, tool="AskUserQuestion", interactive=True, input={
                 "questions": [{"question": f"Question {r}?", "options": [{"label": "A"}, {"label": "B"}]}]})
         got = self.page({"size": [390, 741]}, {"touch": True}, {"go": "about:blank"}, {"local": {"hub.theme": json.dumps({"id": "core:classic"})}},
                         {"go": f"http://127.0.0.1:{self.port}/#/s/a", "init": self.IN_APP},
                         {"until": "!!document.querySelector('.head .chip.sched') && document.querySelectorAll('.strip-host .strip-row').length == 2", "ms": 10000},
-                        {"sleep": 500}, {"eval": probe})   # the strip fades in from 4px lower: measured when it has settled
+                        {"sleep": 500},   # the strip fades in from 4px lower: measured when it has settled
+                        {"key": "Tab"}, {"eval": probe})   # a headless page on Linux has no focus (no :focus-visible) before its first key
         return got[-1]["eval"]
 
     def test_a_phone_in_classic_ends_the_schedule_chip_under_the_name_with_an_ellipsis(self):
@@ -12251,6 +12254,13 @@ class PageInChrome(test_web.WebTest):
         got = self.phone_classic_waiting("Math.round(document.querySelector('.strip-host .strip').getBoundingClientRect().top"
                                          " - document.querySelector('.feed').getBoundingClientRect().bottom)")
         self.assertEqual(got, 8)
+
+    def test_a_phone_in_classic_keeps_the_tasks_over_the_waiting_strip_off_the_feed(self):
+        # the tasks stand above the strip: the distance is between them and the feed, not a second one between them and the strip
+        got = self.phone_classic_waiting("(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), t = r('.dock .todos');"
+                                         " return [t.top - r('.feed').bottom, r('.strip-host .strip').top - t.bottom].map(Math.round); })()",
+                                         todos=("Check the map", "Draw the pier"))
+        self.assertEqual(got, [8, 8])
 
     def ask_session(self, n, scroll=False):
         """Session "a" with n open questions r1..rn (and, with scroll, a long feed above them)."""
