@@ -48,8 +48,15 @@ attaches to each session's next message only what it has not seen yet; the page 
 - `hub show qN` finds the cards the core itself puts up: a secret to another hub, a secret a session asks you for, "make the
   folder a repository". It said there was nothing in the journal while the card was open, and a session could take it for
   gone. The card's text and state are shown, never a secret's value. Works right after the update
+- Files to another hub: a file whose copy is no longer on the sending hub's disk does not hold up the others any more. The
+  two hubs tried it again every minute until its letter expired, and such files took all the places for transfers. Takes
+  effect after `hub restart` on the sending hub
+- A session's command that would delete the hub itself by mistake is refused before it runs, with Claude and with Codex:
+  `rm -r` and its kin on the hub's state or settings folder, on a folder above them, or on a whole folder of the state. It
+  catches a slip in a plain command, not a script or an intent. Temporary files and a session's own folders are deleted as
+  before. Works for running sessions right after the update
 - A direction's board can say "In Progress" as soon as work on a card starts. Off by default: turn it on in Settings →
-  Sessions, "A board card moves to In Progress by itself". Then the hub moves a card from "To Do" when an executor raised
+  General, "Sessions": "A board card moves to In Progress by itself". Then the hub moves a card from "To Do" when an executor raised
   for it gets its task (`hub task run … --board TASK-N`, or a single TASK-N in the first line of the task); without it, the
   card waits for the direction's session. Only a "To Do" card moves, once per launch: one put back stays there until the
   next launch. A task that waits in the queue moves nothing until its executor is raised. With no executor left on the
@@ -63,6 +70,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   value, a field's label): the command's answer is the reason, no card went to the owner.
 - `hub session cwd <name> <folder>` (the owner, the hub) also takes a crashed or closed session; then
   `hub session revive <name>` starts it there.
+- `rm -r`, `find -delete`, `rsync --delete`, `mv` or `Remove-Item -Recurse` on the hub's own folders is refused. A variable
+  does not live until the next Bash call: `$HUB_STATE_DIR` there is the live hub again. Remove a temporary folder by its
+  literal path, or make it (`mktemp -d`) and remove it within one call.
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page

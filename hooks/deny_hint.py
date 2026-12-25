@@ -20,6 +20,7 @@
 - `sleep N` of 30 s or more in the foreground: the whole command or its first link, possibly after `cd <folder> &&`,
   or inside a for/while/until loop (SLEEP_HINT; 2026-10-17: sessions waited with a loop around `sleep 40`). Shorter, or
   in the background (run_in_background, `&` anywhere in the command): let through.
+- a command that would delete the hub's own state or settings folder: hooks/rm_guard.py.
 
 Called for every Bash and Monitor call (Monitor runs a shell script too, without the sleep rule: waiting is what it is for)
 and every call of the PowerShell tool: one entry in the settings (hosts/common.write_hook_settings).
@@ -69,6 +70,12 @@ def mentions(low, word, lead=()):
     return False
 
 
+def deletes(low):
+    """A program that deletes or moves folders stands in the lowercase text: hooks/rm_guard.py reads the command."""
+    return any(mentions(low, w) for w in ("rm", "mv", "rsync", "delete", "remove-item")) \
+        or "powershell" in low and any(mentions(low, w) for w in ("ri", "rd", "rmdir", "del", "erase"))
+
+
 def on_codex():
     """The hook is called by a Codex session of the hub. The mark is HUB_ON_CODEX=1 in the session's environment
     (hosts/codex.py ON_CODEX_ENV, set at every spawn whatever the CODEX_HOME is: the hub's Codex folder or an account
@@ -90,11 +97,13 @@ def quiet(raw):
     if on_codex() or os.environ.get("HUB_NESTED_DENY", "[]") != "[]" or "\\u" in raw:
         return False
     low = raw[max(raw.find('"tool_name"'), 0):].lower()   # from the tool's name: not the words of cwd and transcript_path
-    for escape in ("\\n", "\\r", "\\t"):   # a line break in the JSON is `\n`: its letter is not a part of the word after it
+    # a line break in the JSON is `\n`: its letter is not a part of the word after it; a backslash first: `\\rm` is `\` and rm
+    for escape in ("\\\\", "\\n", "\\r", "\\t"):
         low = low.replace(escape, " ")
     if mentions(low, "hub") and "`" in low:   # the text of hub send in double quotes: see hub_text_runs
         return False
-    return not (any(word in low for word in KEYWORDS) or mentions(low, "kill", ("p", "task")) or mentions(low, "sleep"))
+    return not (any(word in low for word in KEYWORDS) or mentions(low, "kill", ("p", "task")) or mentions(low, "sleep")
+                or deletes(low))
 
 
 def read_input():
@@ -624,6 +633,13 @@ def minihub_reason(tool, tool_input, cwd, rules, shell_writes=False, codex=False
     return None
 
 
+def deletes_hub(command, cwd, shell):
+    if not deletes(f"{shell} {command.lower()}"):
+        return None
+    from hooks import rm_guard
+    return rm_guard.reason(command, cwd, shell == "powershell")
+
+
 def reason(tool_input, tool="Bash", cwd=None, rules=(), shell_writes=False, codex=False):
     monitor = tool == "Monitor"   # a shell script like Bash's: the same rules, but no sleep rule (waiting is its job)
     why = minihub_reason("Bash" if monitor else tool, tool_input, cwd, rules, shell_writes, codex)
@@ -637,6 +653,10 @@ def reason(tool_input, tool="Bash", cwd=None, rules=(), shell_writes=False, code
         return current.KILL_HINT
     if kills_hub(command, shell):
         return HUB_PID_HINT
+    # Codex on Windows calls its shell Bash too, and it is PowerShell
+    why = deletes_hub(command, cwd, "powershell" if codex and current.APP_OS == "windows" else shell)
+    if why:
+        return why
     if shell != "bash":
         return None
     if hub_text_runs(command):

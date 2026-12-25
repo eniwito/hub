@@ -2718,7 +2718,7 @@ hub stops, both read with the settings (no `hub restart`), macOS and Linux:
 ## A board card starts with its executor: `hub.json` → `board`
 
 `"board": {"start_cards": true}` — off unless it is exactly `true` (`"true"`, `1`, `null`, a typo — off), read with the
-settings (no `hub restart`); on the page — Settings → Sessions, "A board card moves to In Progress by itself". With it on, an executor raised for a direction's card (`hub task run … --board TASK-N`, or a
+settings (no `hub restart`); on the page — Settings → General, "A board card moves to In Progress by itself". With it on, an executor raised for a direction's card (`hub task run … --board TASK-N`, or a
 single TASK-N in the first line of its task) moves the card from `To Do` to `In Progress` when it gets its task
 (`core/boardfiles.py`):
 

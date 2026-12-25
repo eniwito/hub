@@ -240,6 +240,32 @@ class TransportWants(unittest.TestCase):
             t.serve_pull({"serve": []}, {"to": to, "id": fid, "at": 0, "try": 0})
         self.assertEqual((len(gone), [a[:4] for a in put]), (2, [(to, fid, 0, 0)]))
 
+    def test_a_pull_of_a_file_whose_sealed_copy_is_not_on_the_disk_drops_its_want(self):
+        """The core names the file, its serve/<id>/data is gone from the disk: the relay hears «gone» and the log says it
+        once; another error of the disk may pass — the want stays."""
+        import tempfile
+        import platforms
+        from modules.bus_relay.run import Transport
+        state = tempfile.mkdtemp(prefix="tw-")
+        self.addCleanup(platforms.current.rmtree, state)
+        said, gone, put = [], [], []
+        t = Transport(state, put=lambda kind, data: None, log=said.append)
+        client = mock.Mock()
+        client.pipe_gone = lambda to, fid: gone.append((to, fid)) or {"gone": 1}
+        client.pipe_put = lambda *a: put.append(a)
+        t.client = lambda v: client
+        to, fid = "hb1-" + "b" * 26, "cd" * 16
+        v = {"serve": [{"id": fid, "to": to, "padded": busfiles.PART, "exp": int(time.time()) + 600}]}
+        pull = {"to": to, "id": fid, "at": 0, "try": 0}
+        with mock.patch("builtins.open", side_effect=PermissionError(13, "busy")):
+            self.assertRaises(PermissionError, t.serve_pull, v, pull)
+        self.assertEqual((gone, said), ([], []))
+        t.serve_pull(v, pull)
+        t.serve_pull(v, pull)                                                    # its receiver asked again
+        self.assertEqual((gone, put), ([(to, fid)] * 2, []))
+        self.assertEqual(len(said), 1, said)
+        self.assertIn(fid, said[0])
+
     def test_an_unsigned_answer_on_a_pipe_is_logged_as_the_proxys_not_the_relays(self):
         """A pipe that ends with an answer the relay did not sign (a CDN's 502 in front of it) says so in the log:
         before, the line was the bare code, and the cause was not found from it."""
