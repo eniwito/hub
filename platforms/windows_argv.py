@@ -73,19 +73,25 @@ def _ours(came, sent):
 def _in_arguments(came, sent, head):
     """The line of cmd.exe starts our .cmd (sent: its words), and the line break is in its arguments: head, the line up
     to the break, has a quote open there. Outside quotes it may be a shell string of several commands: `hub ...` is left
-    alone; with the .cmd named and no quotes around the last argument it may as well be a program's text (Python gives
-    none to one without a space). Another's hub-<something>.cmd counts only if it passed its arguments on as they were."""
+    alone; with the .cmd named and the last argument not closed by a quote it may as well be a program's text (Python
+    gives no quotes to one without a space, Windows PowerShell does not escape those in it). A lone word is no text."""
     m = _ours(came, sent)
-    _, opened, start, _ = split(head)
+    _, opened, _, _ = split(head)
     if not m or re.search(r"[&|]" if opened else r"[&|<>]", _outside(head)):
         return False
-    return opened or bool(m[2]) and '"' not in head[start:]
+    return opened or bool(m[2]) and len(came) > 1 and not head.rstrip().endswith('"')
 
 
-def _taken(came, sent, bare, opened, head):
+def _taken(came, sent, tail, line, head):
     """cmd took an `&`, `|`, `<` or `>` of the text for its own: it stands outside quotes as cmd counts them (an escaped
-    quote closes them too) and inside them for the program that wrote the line."""
-    return bool(_ours(came, sent)) and not opened and bool(SIGNS.search(_outside(head))) and not SIGNS.search(bare)
+    quote closes them too) and inside them for the program that wrote the line. Not when it came all the same (`^&`)."""
+    if split(line)[1]:   # a quote open to the end: not a line a program wrote
+        return False
+    if tail and re.search(tail + r"\s*[&|]", head):
+        return True
+    more = len(SIGNS.findall(_outside(head))) > len(SIGNS.findall(split(head)[3]))
+    plain = [[a.replace("^", "") for a in words] for words in (came, sent[1:])]
+    return more and bool(_ours(came, sent)) and plain[0] != plain[1]
 
 
 def _back(came, sent, bare, head):
@@ -103,13 +109,13 @@ def whole(came, own, parent):
     if not m or not came:
         return None
     line = m[1]
-    if line.startswith('"') and line.rstrip().endswith('"') and line.count('"') > 2:   # cmd takes off the outer quotes
+    if line.startswith('"') and line.rstrip().endswith('"'):   # cmd takes off the outer quotes
         line = line.rstrip()[1:].removesuffix('"')
     _, opened, start, _ = split(own)
     tail = re.escape(own[start:].rstrip()) if opened else None   # the argument the cut left with an open quote
-    sent, unclosed, _, bare = split(line)
+    sent, _, _, bare = split(line)
     head = re.split(r"[\r\n]", line)[0]
-    if _taken(came, sent, bare, unclosed, head):
+    if _taken(came, sent, tail, line, head):
         return REFUSED.format(where=AT_SIGN)
     if not DROPPED.search(line):
         return None
@@ -177,7 +183,7 @@ def passes(argv):
     if not argv[0].lower().endswith((".cmd", ".bat")):
         return
     line = subprocess.list2cmdline(argv[1:])
-    if re.search(r"[\r\n]", line):
+    if DROPPED.search(line):
         refuse(REFUSED.format(where="at a line break"))
     if SIGNS.search(_outside(line)):
         refuse(REFUSED.format(where=AT_SIGN))

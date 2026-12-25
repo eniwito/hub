@@ -53,8 +53,9 @@ class CutArguments(unittest.TestCase):
     def test_a_break_outside_quotes_is_refused_never_glued(self):
         """A text Python gave no quotes, or the next line of a shell string: the same line for both."""
         for parent in (f"/c {HUB} send maps one\ntwo --fyi", f'/c ""{HUB}" send maps one\ntwo --fyi"',
-                       "/c hub.cmd send maps one\ntwo"):
+                       "/c hub.cmd send maps one\ntwo", f'/d /s /c "{HUB} send maps one\ntwo"'):
             self.refused(["send", "maps", "one"], "send maps one", parent)
+        self.refused(["send", "maps", "fix a"], 'send maps "fix "a', f'/c ""{HUB}" send maps "fix "a\nb"""')   # PowerShell
         for parent in ('/c "hub send maps "one\ntwo"\necho done"', '/c "hub send maps "one\ntwo" > log"',
                        f'/c {HUB} send maps "one\ntwo" & echo done'):
             self.refused(["send", "maps", "one"], 'send maps "one', parent)
@@ -79,6 +80,10 @@ class CutArguments(unittest.TestCase):
         for sign in "&|":
             self.refused(["send", "maps", 'say "a '], 'send maps "say \\"a ', f'/c {HUB} send maps "say \\"a {sign} b\\" z" --fyi')
         self.refused(["send", "maps", 'say "a c" z'], 'send maps "say \\"a c\\" z"', f'/c {HUB} send maps "say \\"a>b c\\" z"')
+        for line in (f'{HUB} send maps "say \\"a & b\\" z" 2>&1', 'cd /d C:\\x && hub send maps "say \\"a & b\\" z"'):
+            self.refused(["send", "maps", 'say "a '], 'send maps "say \\"a ', f'/c "{line}"')
+        self.assertIsNone(self.whole(["send", "maps", 'say "a & b" z'], 'send maps "say \\"a & b\\" z"',
+                                     '/c "hub send maps "say \\"a ^^^& b\\" z""'))
         for line in ('send maps "a & b" > log', 'send maps "see C:\\dir\\" & echo done', 'send maps "say \\"a\\" z" | more',
                      'status & echo "say \\"a\\" z"'):   # cmd's own, meant so
             self.assertIsNone(self.whole(["send"], line, f"/c {HUB} {line}"), line)
@@ -87,6 +92,7 @@ class CutArguments(unittest.TestCase):
         for came, own, parent in (
                 (["status"], "status", "/c hub status"),
                 (["status"], "status", f"/c {HUB} status\n"),
+                (["status"], "status", f'/c "{HUB} status\necho done"'),
                 (["send", "maps", "a"], 'send maps "a"', f'/c {HUB} send maps "a\n"'),
                 (["status"], "status", '/c "hub status\nhub send maps "two words""'),   # a job of several lines
                 (["send", "maps", "a b"], 'send maps "a b"', f'/c {HUB} send maps "a b"\n{HUB} list'),
@@ -125,7 +131,7 @@ class CutArguments(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()):
             for argv, code, calls in ((["C:\\npm\\claude.CMD", "-p", "one\ntwo", *deny], 2, 0),
                                       (["C:\\npm\\claude.cmd", "-p", 'fix "a || b" in x', *deny], 2, 0),
-                                      (["C:\\npm\\claude.cmd", "-p", "one & two", *deny], 0, 1),
+                                      (["C:\\npm\\claude.cmd", "-p", "one & two\n"], 0, 1),
                                       (["C:\\bin\\claude.exe", "-p", "one\ntwo", *deny], 0, 2)):
                 with self.assertRaises(SystemExit) as e:
                     windows.exec_instead(argv)
@@ -195,6 +201,10 @@ class ThroughCmd(unittest.TestCase):
             self.assertEqual(r.stdout, b"")
             if "&" in text:   # with a pipe cmd fails on its right side first and may start nothing
                 self.assertIn(b"cmd.exe cuts", r.stderr)
+        with open(os.path.join(self.d, "q.ps1"), "w", encoding="utf-8-sig", newline="") as f:
+            f.write("hub send maps 'fix \"a\nb\"'\nexit $LASTEXITCODE\n")
+        r = self.run_it(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f.name])
+        self.assertEqual((r.returncode, r.stdout), (2, b""))
         r = self.run_it([self.cmd, "send", "maps", 'say "a>b c" z'], cwd=self.d)
         self.assertEqual(r.returncode, 2)
         self.assertEqual(self.run_it("hub status | findstr status", shell=True).returncode, 0)
