@@ -1309,7 +1309,7 @@ def _turn_result(st, ev, kind, data, actions, ctx):
                 took = [m for m in _messages_of(st, hook_sess["name"]) if m["state"] == "typing"]
             # the reason is without the script path ("[/path/hook.sh]: ", exit 2) and without the prompt echo ("Original prompt: ...")
             why = re.sub(r"^\s*\[[^\]\n]*\]:\s*", "", re.split(r"\n\s*Original prompt:", blocked.group(1))[0]).strip()
-            failed = set()
+            failed = queuebatch.split(st, took, ev["ts"], _msg_move)   # a batch: back to the queue, one at a time
             for m in took:
                 if m and m["session"] == hook_sess["name"] and m["state"] in ("typing", "delivered"):
                     _msg_move(m, "_blocked", ev["ts"])
@@ -4031,16 +4031,16 @@ def _merged_into(st, sess, did, data, now):
     # (not any of SLEEP: a parked one is raised by a message as an asleep one is)
     if not who or who == name or not up or up["state"] in (gone if replied else (*gone, *SLEEP)):
         return None
-    if replied and _more_than_told(st, sess, up, replied, (note or d)["id"]):
+    if replied and _more_than_told(st, sess, up, replied):
         return None
     return who if told or _told(st, sess, who, data) else None
 
 
-def _more_than_told(st, sess, up, replied, did):
-    """The hub's result on task did, answered at seq replied by session up, says what the owner has not heard: the
-    answer did not reach him (a mini-hub's executor answers on the bus, or it was folded), or the turn was on other
-    messages too (a batch of its queue, core/queuebatch.py)."""
-    return (up.get("owner_out") or 0) < replied or queuebatch.mixed(st, sess, _head(sess), did)
+def _more_than_told(st, sess, up, replied):
+    """The hub's result on a task that session up answered at seq replied says what the owner has not heard: the answer
+    did not reach him (a mini-hub's executor answers on the bus, or it was folded), or the turn was on other messages
+    too (a batch of its queue, core/queuebatch.py)."""
+    return (up.get("owner_out") or 0) < replied or queuebatch.mixed(st, sess, _head(sess))
 
 
 def _keep_lessons(sess, data):

@@ -7,7 +7,7 @@ task is the answer to the owner's message, and `REPLIED` for the hub; a turn wit
 """
 import re
 
-from core import askexpired, busstate, chain, coretext, forms, langdata, liaison, minihub, owner, specmode, taskabout
+from core import askexpired, busstate, chain, coretext, forms, langdata, liaison, minihub, owner, queuebatch, specmode, taskabout
 from core.coretext import T
 from core.guards import checker
 from core.machines import DELEGATION, ENDED, decide
@@ -602,7 +602,7 @@ def on_turn(st, name, marker, head=None, fresh=True, now=None, also=None, ended=
         if msg["delegation"] not in also:
             also.append(msg["delegation"])
         return
-    if not forms.is_core(msg):  # a core service message ("finish CLAUDE.md") does not change what the session works on
+    if queuebatch.brings_work(st, msg):  # a core service message ("finish CLAUDE.md") does not change what the session works on
         sess["last_task"] = None
     if did and cur and cur["id"] != did and cur["state"] in ("working", "waiting-owner", "spec"):
         # the answer was inserted mid-turn of another delegation: the turn stays its (2026-10-04: the analysis

@@ -179,6 +179,7 @@ class HubQueue(Stand):
         self.busy()
         self.letter("a", to="hub", sender="geo")
         self.letter("restart the hub, please", to="hub", sender="maps")
+        self.letter("Done: nothing runs here", to="hub", sender="tiles")   # asked for nothing: not told to continue
         self.ev("session.waiting", "maps", text="the restart", **by("maps"))
         self.free()
         head = self.typed("hub")[-1]
@@ -186,6 +187,62 @@ class HubQueue(Stand):
         self.ev(kind, "hub", **data)
         asked = restart.asker(self.st, by("hub"), 1000 + self.seq)
         self.assertEqual([(a["session"], bool(a.get("waits"))) for a in asked], [("geo", False), ("maps", True)])
+
+    def test_a_hook_that_refuses_the_batch_judges_its_messages_one_by_one(self):
+        self.busy()
+        four = self.four()
+        self.free()
+        for refused in (True, False, True, False, False):   # the whole input, then of the four the second alone
+            (typed,) = self.typed("hub")
+            self.used = len(self.acts)
+            kind, data = catchup.hub_hook.translate({"hook_event_name": "UserPromptSubmit", "prompt": typed["text"]})
+            self.ev(kind, "hub", **data)
+            self.ev("turn.result", "hub", turns=0, text="UserPromptSubmit operation blocked by hook:\n[/x/hook.sh]: a banned word\n"
+                    "\nOriginal prompt: " + typed["text"]) if refused else self.ev("turn.result", "hub", text="noted")
+            self.ev("turn.stopped", "hub")
+        self.assertEqual([self.state(m) for m in four], ["delivered", "failed", "delivered", "delivered"])
+        self.assertEqual(self.typed("hub"), [])
+
+    def test_letters_behind_a_note_are_another_matter_than_the_hubs_last_task(self):
+        for letters in (False, True):
+            self.st["sessions"]["hub"]["last_task"] = "d1"
+            self.busy()
+            self.asleep("zones") if not letters else self.kept("bluebird")
+            if letters:
+                self.letter("a", to="hub", sender="geo")
+            self.free()
+            self.st["sessions"]["hub"]["last_task"] = "d1"
+            self.turn("hub", text="noted")
+            self.assertEqual(self.st["sessions"]["hub"].get("last_task"), None if letters else "d1")
+
+    def test_the_watchdog_checks_a_promise_of_a_turn_with_letters_behind_a_note(self):
+        from modules.watch import watch
+        self.busy()
+        note = self.asleep("zones")
+        look = mock.Mock(state=self.st)
+        self.free()
+        self.assertFalse(watch.Watcher.own_turn(look, {"data": {"marker": note}}))
+        self.turn("hub")
+        self.busy()
+        note, _ = self.kept("bluebird"), self.letter("a", to="hub", sender="geo")
+        self.free()
+        look.state = self.st
+        self.assertTrue(watch.Watcher.own_turn(look, {"data": {"marker": note}}))
+
+    def test_two_answers_the_owner_has_are_retold_to_nobody(self):
+        tasks = []
+        for n in ("maps", "geo"):   # from his terminal: no chain
+            self.assertIsNone(self.ev("delegation.created", None, session=n, context="redraw", **OWNER))
+            tasks.append(self.st["delegations"][f"d{self.seq}"])
+        self.busy()
+        for d in tasks:
+            self.ev("turn.started", d["session"], marker=d["message"], prompt_head="x")
+            self.ev("turn.result", d["session"], text="the tiles are redrawn")
+            self.ev("turn.stopped", d["session"])
+        self.free()
+        self.assertEqual(len(self.st["messages"][self.typed("hub")[-1]["message"]]["batch"]), 1)
+        self.turn("hub", text="maps and geo are done")
+        self.assertEqual(self.st["sessions"]["hub"]["merged"]["seq"], self.seq - 1)
 
     def test_a_result_on_more_than_a_tasks_answer_is_shown_as_the_hubs_own(self):
         own = self.letter("redraw the tiles", to="hub", sender="owner")

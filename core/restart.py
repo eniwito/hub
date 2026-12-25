@@ -265,16 +265,17 @@ def asker(st, data, now):
     hub = st["sessions"].get(data.get("sender") or "") if data.get("channel") == "session" else None
     if not hub or hub.get("kind") != "hub" or hub["state"] not in ("busy", "dialog"):
         return []
-    # only what started the hub's turn — its head and the batch of the queue in the same input (core/queuebatch.py): those
-    # taken in the same turn (turn_also) did not ask for a restart, nor did a notice inserted mid-turn (turn_head stays
-    # the turn's start)
-    out = {}
-    for mid in queuebatch.with_head(st, hub.get("turn_head", hub.get("turn_marker"))):
+    # only what started the hub's turn: those taken in the same turn (turn_also) did not ask for a restart, nor did a
+    # notice inserted mid-turn (turn_head stays the turn's start). Of a batch of its queue in one input
+    # (core/queuebatch.py) any may have asked: the head as before, the others when they wait for an answer
+    out, head = {}, hub.get("turn_head", hub.get("turn_marker"))
+    for mid in queuebatch.with_head(st, head):
         who = _wrote(st, mid)
         if who and who["name"] != hub["name"] and (who.get("turn_seq") or 0) < _seq(mid):
             from core import executors
             waits = {"waits": True} if executors.awaits(st, who["name"], who, now) else {}
-            out.setdefault(who["name"], {"session": who["name"], "turn": who.get("turn_seq"), **waits})
+            if mid == head or waits:
+                out.setdefault(who["name"], {"session": who["name"], "turn": who.get("turn_seq"), **waits})
     return list(out.values())
 
 

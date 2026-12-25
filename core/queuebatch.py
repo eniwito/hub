@@ -9,9 +9,10 @@ The hub's queue is given the same way since 26.12 (the owner: "send all of this 
 hand-ins, a kept folder and letters held by a restart took a turn each). Most of it is the core's notes about other
 sessions (reducer._notify_hub), which another session does not get: such a note carries NOTE and rides. One that
 decides its turn has no NOTE and goes alone: the economy card (budget.card_of: a turn exactly on it) and the cards of an
-owner who is away (ownturns: that turn is quiet). What else the hub's turn reads of more than its head: whose answer it
-retells (reducer._merged_into: one) and who asked for a restart (restart.asker: every one of the batch). By a core that
-says so in core.started (MARK): a journal of an earlier core typed the hub's messages one at a time, and folds so.
+owner who is away (ownturns: that turn is quiet). What read the head alone reads the batch: whose answer the turn retells
+(mixed), who asked for a restart (restart.asker), whether it is on another matter (brings_work), whether it promised
+something to a session (the watchdog's own_turn). By a core that says so in core.started (MARK): a journal of an earlier
+core typed the hub's messages one at a time, and folds so.
 The liaison reads one at a time: its turns are on whose words went out (busstate.turn_marks)."""
 from core import chain, delegations, forms, liaison
 
@@ -23,9 +24,10 @@ CHARS = 20000        # and the riders' texts together no longer than this
 # `hub send`, 8/8 with no line at all): the line names the way a session's message is answered
 HEAD = ("More messages waited in your queue behind this one. Answer each as if it came alone: a session's message "
         "— with `hub send <session>`.")
+SPLIT = "batch_split"   # on a message whose batch a hook refused: typed alone from then on (split)
 # a message with one of these decides the turn by itself (key)
 ALONE = ("urgent", "held", "handover", "builtin", "delegation", "for_delegation", "answers_question", "worded", "re",
-         "from_owner", "hubbus", "about", "attachments", "attach_failed")
+         "from_owner", "hubbus", "about", "attachments", "attach_failed", SPLIT)
 ANY = "any"   # a core note about another session's hand-in (lessons): it rides with any head (key)
 
 
@@ -163,9 +165,36 @@ def with_head(st, mid):
     return [mid, *((st["messages"].get(mid or "") or {}).get("batch") or ())]
 
 
-def mixed(st, sess, head, did):
-    """The hub's turn began with a batch in which something is not the verdict on task did: its result is not only a
-    retelling of that task's answer (reducer._merged_into), it may be the only word on the rest."""
+def brings_work(st, msg):
+    """Does the turn that msg began bring the session another matter: a message that is not the core's own
+    (delegations.on_turn). Behind a core note the batch may hold letters."""
+    return any(not forms.is_core(st["messages"].get(m) or {}) for m in with_head(st, msg.get("id"))) if on(st) \
+        else not forms.is_core(msg)
+
+
+def _he_heard(st, m):
+    """A core note on a task whose answer has reached the owner."""
+    d = st["delegations"].get(m.get("task") or "") or {}
+    who = st["sessions"].get(d.get("session") or "") or {}
+    return bool(forms.is_core(m) and d.get("replied_seq")) and d["state"] in ("replied", "done") \
+        and who.get("state", "removed") not in ("removed", "closed", "failed") \
+        and (who.get("owner_out") or 0) >= d["replied_seq"]
+
+
+def mixed(st, sess, head):
+    """The hub's turn began with a batch in which something is not the note on a task's answer the owner has: its result
+    is not only a retelling (reducer._merged_into), it may be the only word on the rest."""
     batch = with_head(st, head)
-    return _is_hub(sess) and len(batch) > 1 \
-        and any((st["messages"].get(m) or {}).get("task") != did for m in batch)
+    return _is_hub(sess) and len(batch) > 1 and not all(_he_heard(st, st["messages"].get(m) or {}) for m in batch)
+
+
+def split(st, took, ts, move):
+    """A session's hook refused the input took came in. Of several one may be at fault: a batch goes back to the queue,
+    each to be typed alone, and the hook judges them one by one. Returns the ids put back."""
+    together = {x for m in took if m and m.get("batch") for x in with_head(st, m["id"])} if on(st) else ()
+    back = [m for m in took if m and m["id"] in together and m["state"] in ("typing", "delivered")]
+    for m in back:
+        move(m, "_split", ts)
+        m[SPLIT] = True
+        m.pop("delivered_at", None)
+    return {m["id"] for m in back}
