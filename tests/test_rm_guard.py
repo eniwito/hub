@@ -24,12 +24,14 @@ REFUSED = (
     "cd /tmp/x; rm \\\n -rf ~/.hub-core 2>/dev/null", "cat > /tmp/f <<'E'\nit's\nE\nrm -rf ~/.hub-core",
     "# don't\nrm -rf ~/.hub-core", "find ~/.hub-core -mindepth 1 -delete", 'find "$HUB_STATE_DIR" -type f -exec rm {} +',
     "rsync -a --delete /tmp/e/ ~/.hub-core/", "rsync -a --delete /tmp/agents ~/.hub-core", "mv ~/.hub-core /tmp/old",
-    "mv ~/.hub-core/agents /tmp/ 2>&1")
+    "mv ~/.hub-core/agents /tmp/ 2>&1", 'rm -rf "$HUB_STATE_DIR">/dev/null 2>&1', "cat <<< hi\nrm -rf ~/.hub-core",
+    ". venv/bin/activate; rm -rf ~/.hub-core", "x=$((1 << 2))\nrm -rf ~/.hub-core", "cat > /tmp/f <<E && rm -rf ~/.hub-core\nx\nE",
+    'export HUB_STATE_DIR; rm -rf "$HUB_STATE_DIR"', "find ~/.hub-core -exec /usr/bin/rm -rf {} +")
 PASSES = (
     'T=$(mktemp -d); rm -rf "$T"', 'export HUB_STATE_DIR=$(mktemp -d); python3 x; rm -rf "$HUB_STATE_DIR"',
     'export HUB_STATE_DIR="$(mktemp -d)" HUB_CONFIG_DIR=/tmp/c; rm -rf "$HUB_STATE_DIR" "$HUB_CONFIG_DIR"',
     'for HUB_STATE_DIR in /tmp/a; do rm -rf "$HUB_STATE_DIR"; done', 'rm -rf "$NOWHERE"/*', "rm -rf ~/.hub-core/sandbox/$(date)",
-    "rm -rf ~/.hub-core/sandbox/maps", "rm -rf ~/.hub-core/sandbox/maps/*", "rm -rf ~/.hub-core/runs/r1 /tmp/x",
+    "export HOME=/tmp/z; rm -rf ~/.hub-core $HOME", '. ./env.sh; rm -rf "$HUB_STATE_DIR"', "rm -rf ~/.hub-core/sandbox/maps", "rm -rf ~/.hub-core/sandbox/maps/*", "rm -rf ~/.hub-core/runs/r1 /tmp/x",
     "rm -f ~/.hub-core/journal.jsonl", "rm -rf ./build node_modules", "cd /tmp/x && rm -rf *", "find ~ -name '*.pyc' -delete",
     "find ~ -maxdepth 1 -type f -delete", "rsync -a --delete ~/.hub-core/ /tmp/copy/", "rsync -a --delete src ~/",
     "rsync -an --delete a/ ~/.hub-core/", "rsync -a --delete a/ host:.hub-core/", "mv /tmp/a ~/.hub-core/ 2>/dev/null",
@@ -37,9 +39,11 @@ PASSES = (
     "hub send maps 'do not\nrm -rf ~/.hub-core'", 'git commit -m "a; rm -rf ~/.hub-core"',
     "cat > f <<'EOF'\nrm -rf ~/.hub-core\nEOF\nls")
 POWERSHELL = ("Remove-Item -Recurse -Force $env:HUB_STATE_DIR", 'ri "$env:HUB_STATE_DIR" -r', "rd /s /q ~/.hub-core",
-              "ls; Remove-Item -Path /tmp/x, ~/.hub-core/agents -Recurse")
+              "ls; Remove-Item -Path /tmp/x, ~/.hub-core/agents -Recurse",
+              "ri -r /tmp/x,~/.hub-core", 'Remove-Item -Recurse "$HOME/.hub-core"')
 POWERSHELL_PASSES = ("Remove-Item -Recurse $env:HUB_STATE_DIR/sandbox/maps", "Remove-Item ~/.hub-core/journal.jsonl",
-                     "$env:HUB_STATE_DIR = '/tmp/q'; Remove-Item -Recurse $env:HUB_STATE_DIR", "Remove-Item -Recurse $d")
+                     "$env:HUB_STATE_DIR = '/tmp/q'; Remove-Item -Recurse $env:HUB_STATE_DIR", "Remove-Item -Recurse $d",
+                     '$env:HUB_STATE_DIR="/tmp/q"; Remove-Item -Recurse $env:HUB_STATE_DIR')
 
 
 def raw(command, tool, cwd):

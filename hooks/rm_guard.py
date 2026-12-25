@@ -6,24 +6,27 @@ a word is read only as `$X`/`${X}` of the session's environment, `~` and a last 
 or -exec rm, `rsync --delete` into the folder, `mv` of it, PowerShell's `Remove-Item -Recurse` and `rd /s`, on the state or
 the settings folder, a folder above them or a whole first-level folder of the state. Anything deeper passes.
 
-Doubt is silence. A name the command itself sets (`X=…`, export, read, for) is unknown; `X=1 rm "$X"` has the environment's X,
-as in the shell (after `X=$(…) command` it counts as set: passes); after `cd` a relative path is unknown. Not read: a script in quotes (`bash -c`, eval, trap, `hub run`,
-`cmd /c`) or in a heredoc, xargs, functions' arguments, other `${…}` forms, a name set nowhere, braces and other wildcards,
-`rm` without -r, the narrower finds (-name, -mtime…), other languages. Nothing is run or written here."""
+Doubt is silence. A name the command itself sets (`X=…`, export, read, for; in `( … )` and as `X=$(…) command` too) is
+unknown, after `source` or eval every name but HOME is; `X=1 rm "$X"` has the environment's X, as in the shell; after `cd` a relative
+path is unknown. Not read: a script in quotes (`bash -c`, trap, `hub run`, `cmd /c`) or in a heredoc, what follows a quoted
+`"#…"` in its line, xargs, functions' arguments, other `${…}` forms, a name set nowhere, braces and other wildcards, `timeout 5
+rm`, `sudo -n rm`, `rm` without -r, `mv -t`, Move-Item, rsync's options after the folder, a find narrowed by -name, -mtime… or
+with a second -exec, other languages. A link counts as the folder it leads to. Nothing is run or written here."""
 import os
 import re
 import shlex
 
 from platforms import current
 
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(?:.*?\n)??[ \t]*\2[ \t]*(?=\n|$)|<<-?\s*['\"]?\w+['\"]?[^\n]*\n.*\Z", re.S)
+# the operator with the rest of its line, then the body up to its end line (without one — to the end of the text)
+HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*(['\"]?)([A-Za-z_]\w*)\1([^\n]*)\n(?:(?:.*?\n)??[ \t]*\2[ \t]*(?=\n|$)|.*\Z)", re.S)
 COMMENT = re.compile(r"(?:^|(?<=\s))#[^\n]*", re.M)
 SEPARATORS = ";&|()\n"
-ASSIGN = re.compile(r"(\w+)\+?=")
+ASSIGN = re.compile(r"(?:\$(?:env:)?)?(\w+)\+?=", re.I)
 VARIABLE = re.compile(r"\$(?:env:)?(?:(\w+)|\{(?:env:)?(\w+)(?::?\?[^}]*)?\})", re.I)
 REDIRECT = re.compile(r"\d*(?:>>?|<{1,3})(.*)", re.S)
 LEADS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "time", "sudo", "nohup", "command", "exec", "env"}
-SETS = {"export", "read", "for", "local", "declare", "typeset", "readonly", "unset", "mapfile", "readarray", "getopts"}
+SETS = {"export", "read", "for", "local", "declare", "printf", "typeset", "readonly", "unset", "mapfile", "readarray", "getopts"}
 CMDLETS = {"remove-item", "ri", "rd", "rmdir", "del", "erase", "rm"}
 # find's words that leave the whole folder to its -delete
 WIDE = {"-delete", "-mindepth", "-maxdepth", "-type", "-depth", "-xdev", "-mount", "-print", "-print0"}
@@ -52,11 +55,11 @@ def simple(command, powershell):
         elif REDIRECT.fullmatch(word):
             skip = not REDIRECT.fullmatch(word).group(1)
         else:
-            words.append(word)
+            words.append(re.split(r"[<>]", word)[0])   # `path>/dev/null`
 
 
 def split(command, powershell):
-    text = HEREDOC.sub("\n", command.replace("\\\n", " "))
+    text = HEREDOC.sub(r"\3\n", command.replace("\\\n", " "))
     try:
         return list(simple(text, powershell))
     except ValueError:   # an apostrophe in a comment
@@ -67,7 +70,7 @@ def find_targets(args):
     n = next((i for i, w in enumerate(args) if w[:1] in "-!"), len(args))
     runs = next((i for i, w in enumerate(args) if w in ("-exec", "-execdir")), len(args))
     tests = {w for w in args[n:runs] if w[:1] in "-!"}
-    removes = "-delete" in tests or args[runs + 1:runs + 2] in (["rm"], ["/bin/rm"])
+    removes = "-delete" in tests or args[runs + 1:runs + 2] and args[runs + 1].split("/")[-1] == "rm"
     if not removes or tests - WIDE or "-type" in tests and ("-maxdepth" in tests or "l" in args[n:runs]):
         return []
     return args[:n] or ["."]
@@ -87,7 +90,7 @@ def targets(words, powershell):
     opts, rest = [w for w in args if w.startswith("-")], [w for w in args if not w.startswith("-")]
     if powershell and name in CMDLETS:
         gone = any(re.match(r"-r|/s$", w, re.I) for w in args)
-        return [w.strip(",") for w in rest if not re.fullmatch(r"/\w", w)] if gone else []
+        return [p for w in rest if not re.fullmatch(r"/\w", w) for p in w.split(",") if p] if gone else []
     if name == "rm":
         return rest if any(re.fullmatch(r"-\w*[rR]\w*|--recursive", o) for o in opts) else []
     if name == "find":
@@ -101,12 +104,14 @@ def targets(words, powershell):
 
 def expanded(word, unknown):
     """The word as a path, None — not known."""
-    names = [a or b for a, b in VARIABLE.findall(word)]
-    if any(n in unknown or n not in os.environ for n in names) or re.search(r"[$`]", VARIABLE.sub("", word)):
+    home = os.path.expanduser("~")
+    env = {**os.environ, "HOME": home}   # PowerShell has its $HOME without the environment's
+    names = [a or b for a, b in VARIABLE.findall(word)] + ["HOME"] * word.startswith("~")
+    if any(n in unknown or n not in env for n in names) or re.search(r"[$`]", VARIABLE.sub("", word)):
         return None
-    word = VARIABLE.sub(lambda m: os.environ[m.group(1) or m.group(2)], word)
+    word = VARIABLE.sub(lambda m: env[m.group(1) or m.group(2)], word)
     if re.match(r"~(?=[/\\]|$)", word):
-        word = os.path.expanduser("~") + word[1:]
+        word = home + word[1:]
     if word.endswith("/*") or word == "*":
         word = word[:-1] or "."
     if current.APP_OS == "windows":   # Git Bash writes C:\x as /c/x
@@ -122,11 +127,13 @@ def deleted(command, cwd, powershell=False):
             words = words[1:]
         n = next((i for i, w in enumerate(words) if not ASSIGN.match(w)), len(words))
         if n == len(words) or words[1:2] == ["="]:   # `X=1`; PowerShell's `$env:X = 1`
-            unknown |= {re.sub(r"^\$(?:env:)?", "", re.split(r"\+?=", w)[0], flags=re.I) for w in words}
+            unknown |= {re.sub(r"^\$(?:env:)?", "", w.split("=")[0].rstrip("+"), flags=re.I) for w in words}
             continue
         words = words[n:]
-        if words[0] in SETS:
-            unknown |= {re.split(r"\+?=", w)[0] for w in words[1:]}
+        if words[0] in SETS:   # `export X` keeps the value
+            unknown |= {w.split("=")[0].rstrip("+") for w in words[1:] if "=" in w or words[0] != "export"}
+        if words[0] in ("source", ".", "eval"):
+            unknown |= set(os.environ) - {"HOME"}
         moved = moved or words[0].lower() in ("cd", "pushd", "popd", "set-location", "sl")
         for path in (expanded(w, unknown) for w in targets(words, powershell)):
             if path and (os.path.isabs(path) or not moved):
