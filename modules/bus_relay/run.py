@@ -78,6 +78,7 @@ class Transport:
         self.wants = {}            # (from, id) -> {at, try, sent}: the relay holds our want of that file
         self.piping = set()        # the pipes under way
         self.served = set()        # (to, id) of the files we give: one that leaves the view — the relay forgets it
+        self.lost = set()          # ids of the files we give whose sealed copy is not on the disk: said in the log once
         self.put_parts = None      # PIPE_PARTS once the relay's proxy refused a longer pipe (this relay, this process)
 
     # what the core says
@@ -347,9 +348,8 @@ class Transport:
                     self.piping.discard(key)
         threading.Thread(target=run, name="bus-relay-pipe", daemon=True).start()
 
-    def serve_pull(self, v, p):
-        """The receiver wants our file from part `at`: its sealed bytes from serve/<id>/data, only to the hub the core
-        named for it."""
+    def serve_job(self, v, p):
+        """The file a pull names, as the core gives it to that hub → (the view it was looked up in, its job or None)."""
         def job_in(v):
             return next((s for s in v.get("serve") or [] if s.get("id") == p.get("id") and s.get("to") == p.get("to")),
                         None)
@@ -357,6 +357,27 @@ class Transport:
         if job is None:   # the poll's view may be older than the letter that offered it (the hand loop sent it since)
             v = self.view() or v
             job = job_in(v)
+        return v, job
+
+    def sealed_copy(self, v, job):
+        """The file's sealed bytes, open; None — they are not on the disk any more, and the relay heard «gone» (as of a
+        file that is not ours to give). They are written whole before the core knows of the file (busfiles.prepare), so
+        a missing copy never means "not written yet". Another error of the disk may pass: it is raised, the want
+        stays."""
+        try:
+            return open(busfiles.serve_path(self.state_dir, job["id"]), "rb")
+        except FileNotFoundError:
+            self.client(v).pipe_gone(job["to"], job["id"])
+        if job["id"] not in self.lost:   # its receiver asks again every WANT_EVERY till the letter's term
+            self.lost.add(job["id"])
+            self.log(f"pipe {job['id']}: the file's sealed copy is not on the disk any more — it cannot be sent; "
+                     f"the relay is told it is gone")
+        return None
+
+    def serve_pull(self, v, p):
+        """The receiver wants our file from part `at`: its sealed bytes from serve/<id>/data, only to the hub the core
+        named for it."""
+        v, job = self.serve_job(v, p)
         if job is None and isinstance(p.get("to"), str) and isinstance(p.get("id"), str):
             # not ours to give that hub (gone while this transport was down, or an id nobody offered): its want goes,
             # or the relay pairs it again each minute for days and it takes a pipe's place of both hubs
@@ -373,7 +394,10 @@ class Transport:
             # whole parts at most: the receiver keeps them and asks from the next one
             length = min(whole, cap * busfiles.SEALED) if cap else whole
             started = self.clock()
-            with open(busfiles.serve_path(self.state_dir, job["id"]), "rb") as f:
+            f = self.sealed_copy(v, job)
+            if f is None:
+                return
+            with f:
                 f.seek(at * busfiles.SEALED)
                 try:
                     self.client(v).pipe_put(job["to"], job["id"], at, p["try"], _limited(f, length), length)
