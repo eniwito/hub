@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 
-from platforms import windows_console
+from platforms import windows_argv, windows_console
 
 STOP = "HUB_UP_STOP"     # hub-up sets it for the core: the reading end of the stop pipe (handle)
 INNER = "HUB_UP_INNER"   # this hub-up is under the supervisor (run_hub_up)
@@ -973,13 +973,14 @@ def _wrappers(d, files):
 
 def nested_args():
     """First thing in what a Git Bash wrapper starts (bin/hub, hosts/nested/claude): the caller's MSYS2_ARG_CONV_EXCL
-    back (nested), so the switch for the wrapper's own call does not reach the programs started further on."""
-    if "HUB_NESTED_ARGS" in os.environ:
-        was = os.environ.pop("HUB_NESTED_ARGS")
-        if was:
-            os.environ["MSYS2_ARG_CONV_EXCL"] = was
-        else:
-            os.environ.pop("MSYS2_ARG_CONV_EXCL", None)
+    back (nested), so the switch for the wrapper's own call does not reach the programs started further on. And the arguments
+    cmd.exe cut on the way through a .cmd: back whole, or the command is refused (windows_argv)."""
+    was = os.environ.pop("HUB_NESTED_ARGS", None)
+    if was:
+        os.environ["MSYS2_ARG_CONV_EXCL"] = was
+    elif was is not None:
+        os.environ.pop("MSYS2_ARG_CONV_EXCL", None)
+    windows_argv.restore()
 
 
 def exec_instead(argv):

@@ -25,6 +25,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   before. A turn that also took something else (your own message, a session's "for your information" that came along,
   a background job's notice), or one you came back during, is answered as before. Takes effect after `hub restart`
   — thanks: @visualpharm (PR #241)
+- Windows: a text of several lines sent through `hub.cmd` (from Git Bash, PowerShell, Python or Node) arrives whole.
+  `cmd.exe` cut it at the first line break, and the sender still read "accepted". Where the rest cannot be put back, the
+  command now refuses and names `--file` and stdin instead of sending a part. The hub's own `claude -p` wrapper gets the
+  same. Works for new `hub` commands right after the update
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page

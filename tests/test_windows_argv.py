@@ -1,0 +1,152 @@
+"""The text of a `hub` command that cmd.exe cut on its way through hub.cmd (platforms/windows_argv.py): the lines are
+those a Windows 11 machine gave for each way to start it; the live class starts them there."""
+import json
+import os
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import platforms
+from platforms import windows
+
+try:
+    from platforms import windows_argv
+except ImportError:   # the code before it: the live class is red there, not an import error
+    windows_argv = None
+
+CMD = "C:\\WINDOWS\\system32\\cmd.exe "
+HUB = "C:\\hubs\\st\\bin\\hub.cmd"
+OWN = '"C:\\Python312\\python.exe"  "C:\\hubs\\core\\bin\\hub" '
+
+
+class CutArguments(unittest.TestCase):
+    def whole(self, came, own, parent):
+        return windows_argv.whole(came, OWN + own, CMD + parent)
+
+    def refused(self, *a):
+        got = self.whole(*a)
+        self.assertIsInstance(got, str)
+        self.assertIn("--file", got)
+
+    def test_a_program_that_starts_the_cmd_gets_its_text_through_whole(self):
+        want = ["send", "maps", "one two\nthree", "--fyi"]
+        for parent in (f'/c {HUB} send maps "one two\nthree" --fyi',             # Git Bash, Python
+                       f'/c ""{HUB}" send maps "one two\nthree" --fyi"'):        # PowerShell, a quoted path
+            self.assertEqual(self.whole(["send", "maps", "one two"], 'send maps "one two', parent), want)
+        self.assertEqual(self.whole(["send", "maps", "one"], "send maps one", f"/c {HUB} send maps one\ntwo --fyi"),
+                         ["send", "maps", "one\ntwo", "--fyi"])                  # Python quotes no text without a space
+
+    def test_a_shell_string_with_the_text_in_quotes_is_whole_too(self):
+        for flags in ("/c", "/d /s /c"):
+            self.assertEqual(self.whole(["send", "maps", "one"], 'send maps "one', f'{flags} "hub send maps "one\ntwo" --fyi"'),
+                             ["send", "maps", "one\ntwo", "--fyi"])
+
+    def test_quotes_backslashes_breaks_and_flags_after_the_text(self):
+        for came, sent, want in ((['say "a'], '"say \\"a\nb\\" z"', ['say "a\nb" z']),
+                                 (["dir\\"], '"dir\\\nend\\\\"', ["dir\\\nend\\"]),
+                                 (["a"], '"a\r\nb"', ["a\nb"]),
+                                 ([""], '"\na"', ["\na"]),
+                                 (["a"], '"a\n" --fyi', ["a\n", "--fyi"]),
+                                 (["a & b"], '"a & b\nc & d"', ["a & b\nc & d"])):
+            self.assertEqual(self.whole(["send", "maps", *came], "send maps " + sent.splitlines()[0],
+                                        f"/c {HUB} send maps {sent}"), ["send", "maps", *want], sent)
+
+    def test_a_proven_cut_that_cannot_be_put_back_is_refused(self):
+        self.refused(["send", "maps", "1"], 'send maps "1', f'/c {HUB} send maps "%FOO%\nx"')         # cmd put a value in
+        self.refused(["send", "maps", "1"], 'send maps "1', f'/c ""{HUB}" send maps "%FOO%\nx""')
+        self.refused(["send", "maps", "one"], 'send maps "one', '/c C:\\x\\tell.cmd "one\ntwo"')      # another .cmd's %*
+        self.refused(["send", "maps", 'say "a'], 'send maps "say \\"a ',
+                     f'/c {HUB} send maps "say \\"a & b\\" z" --fyi')
+
+    def test_what_was_not_cut_goes_on_as_it_came(self):
+        for came, own, parent in (
+                (["status"], "status", "/c hub status"),
+                (["status"], "status", f"/c {HUB} status\n"),
+                (["send", "maps", "a"], 'send maps "a"', f'/c {HUB} send maps "a\n"'),
+                (["status"], "status", '/c "hub status\nhub send maps "two words""'),   # a job of several lines
+                (["status"], "status", '/c "hub status & echo "a\nb""'),
+                (["status"], "status", '/c C:\\x\\report.cmd "one\ntwo"'),              # its own arguments were cut
+                (["send", "maps", '5" pipe'], 'send maps "5\\" pipe', f'/c {HUB} send maps "5\\" pipe'),
+                (["send", "maps", "hi"], 'send maps "hi', '/k'),
+                (["status"], "status", '/c "C:\\x\\job.bat"')):
+            self.assertIsNone(self.whole(came, own, parent), parent)
+        self.assertIsNone(windows_argv.whole(["send", "maps", "a"], OWN + 'send maps "a', "bash.exe -c 'a\nb'"))
+        self.assertIsNone(windows_argv.whole(["send"], OWN + "send", ""))
+
+    def test_split_reads_a_line_as_a_c_program_does(self):
+        words = ["", "a b", 'q"q', "end\\", "a\\\\b", "x\\\\\"y", "tab\tz", "\u03b1\n\u03b2"]
+        self.assertEqual(windows_argv.split(subprocess.list2cmdline(["hub", *words]))[0], ["hub", *words])
+        self.assertEqual(windows_argv.split('x "a""b" c')[0], ["x", 'a"b', "c"])
+
+
+@unittest.skipUnless(os.name == "nt", "the cmd.exe of Windows")
+class ThroughCmd(unittest.TestCase):
+    """A real hub.cmd, started from each shell: what comes out of the hub's first steps."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.d = tempfile.mkdtemp(prefix="hub-cut-")
+        cls.addClassCleanup(shutil.rmtree, cls.d, True)
+        root = os.path.dirname(os.path.dirname(os.path.abspath(platforms.__file__)))
+        core = os.path.join(cls.d, "core")
+        os.makedirs(os.path.join(core, "bin"))
+        with open(os.path.join(core, "bin", "hub"), "w", encoding="utf-8") as f:
+            f.write(f"import json, sys\nsys.path.insert(0, {root!r})\nimport platforms\nplatforms.current.nested_args()\n"
+                    "print(json.dumps(sys.argv[1:]))\n")
+        setup = runpy.run_path(os.path.join(root, "deploy", "windows", "setup.py"))   # the hub.cmd the installer writes
+        cls.cmd, _ = setup["scripts"](core, os.path.join(cls.d, "state"), sys.executable)
+        cls.spaced, _ = setup["scripts"](core, os.path.join(cls.d, "my state"), sys.executable)   # started in quotes
+        cls.env = {**os.environ, "PATH": os.path.dirname(cls.cmd) + os.pathsep + os.environ["PATH"], "FOO": "1"}
+
+    def run_it(self, args, **kw):
+        return subprocess.run(args, env=self.env, capture_output=True, timeout=60, **kw)
+
+    def arrives(self, text, args, **kw):
+        r = self.run_it(args, **kw)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), ["send", "maps", text, "--fyi"])
+
+    TEXTS = ("one\ntwo", "one two\n\nthree", "say \"a\nb\" z", "\u03b1\u03b2 100%\nx & y ^ ! | > z", "\nlast\\")
+
+    def test_python_with_and_without_a_shell(self):
+        for text in self.TEXTS:
+            for cmd in (self.cmd, self.spaced):
+                self.arrives(text, [cmd, "send", "maps", text, "--fyi"])
+        self.arrives("one two\nthree", 'hub send maps "one two\nthree" --fyi', shell=True)
+
+    def test_git_bash(self):
+        bash = windows._git_bash()
+        if not bash:
+            self.skipTest("no Git Bash")
+        for text in self.TEXTS:
+            with mock.patch.dict(self.env, HUB_TEST_TEXT=text):
+                self.arrives(text, [bash, "-c", 'hub.cmd send maps "$HUB_TEST_TEXT" --fyi'])
+
+    def test_powershell(self):
+        script = os.path.join(self.d, "p.ps1")
+        for text in ("one\ntwo", "one two\n\nthree", "\u03b1\u03b2 100%\nx & y"):
+            with open(script, "w", encoding="utf-8-sig", newline="") as f:
+                f.write(f"hub send maps '{text}' --fyi\nexit $LASTEXITCODE\n")
+            self.arrives(text, ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script])
+
+    def test_a_cut_that_cannot_be_put_back_is_refused(self):
+        r = self.run_it([self.cmd, "send", "maps", "a %FOO% b\nc"])
+        self.assertEqual((r.returncode, r.stdout), (2, b""))
+        self.assertIn(b"--file", r.stderr)
+        r = self.run_it([self.cmd, "send", "maps", 'say "a & b" z'])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, b"")
+
+    def test_a_shell_job_of_several_lines_and_plain_calls_go_on(self):
+        for line, want in (("hub status\nhub list", ["status"]), ("hub status", ["status"]),
+                           ('hub send maps "a & b" c^d', ["send", "maps", "a & b", "cd"])):
+            r = self.run_it(line, shell=True)
+            self.assertEqual((r.returncode, json.loads(r.stdout)), (0, want), r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

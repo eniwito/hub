@@ -1,0 +1,132 @@
+"""The arguments cmd.exe cut on the way to `hub` (and to the nested `claude`): put back whole, or the command refused.
+
+A .cmd is run by cmd.exe, and cmd.exe reads its command line up to the first line break: `hub.cmd send maps "a<newline>b"`
+from Git Bash, PowerShell, Python or Node reached the hub as "a", and the sender read "accepted". The whole call is
+still there, in the command line of the cmd.exe that waits for us. It is used only when it proves the cut: what came
+is the beginning of what was sent. A cut that is proven but cannot be put back ends the command with code 2. Anything
+else goes on as it came. Everything but `_line` is text work, the same on any OS (tests/test_windows_argv.py).
+"""
+import os
+import re
+import sys
+
+CMD = re.compile(r'\s*(?:"[^"]*\\cmd(?:\.exe)?"|(?:[^\s"]*\\)?cmd(?:\.exe)?)\s+(?:/(?!c)\S+\s+)*/c\s*(.*)', re.I | re.S)
+OURS = re.compile(r"(?:.*[\\/])?(?:hub|claude)(?:\.cmd)?", re.I | re.S)
+PROGRAM = re.compile(r"[a-z]:[\\/].*\.cmd|[\\/]{2}.*\.cmd", re.I | re.S)   # an absolute path
+DROPPED = re.compile(r"[\r\n][\s\"]*[^\s\"]")   # a line break with something after it
+REFUSED = ("hub: cmd.exe cut this command {where}, so the text did not arrive whole; nothing was done. Give the text "
+           "through a file (--file PATH) or stdin (`-`), or call `hub` from a session's Bash.")
+
+
+def split(line):
+    """A command line -> (its arguments as a C program gets them, whether a quote is left open, where the last
+    argument starts)."""
+    out, cur, quoted, i, start = [], None, False, 0, 0
+    while i < len(line):
+        c = line[i]
+        if c in " \t" and not quoted:
+            if cur is not None:
+                out.append(cur)
+            cur, i = None, i + 1
+            continue
+        if cur is None:
+            cur, start = "", i
+        run = len(line[i:]) - len(line[i:].lstrip("\\"))
+        if line[i + run:i + run + 1] == '"':
+            cur += "\\" * (run // 2)
+            i += run + 1
+            if run % 2:
+                cur += '"'
+            elif quoted and line[i:i + 1] == '"':   # "" inside quotes is a quote
+                cur, i = cur + '"', i + 1
+            else:
+                quoted = not quoted
+        else:
+            cur, i = cur + (line[i:i + run] or c), i + (run or 1)
+    return (out if cur is None else out + [cur]), quoted, start
+
+
+def _begins(came, sent):
+    """What came is the beginning of what was sent: whole arguments, the last one perhaps cut."""
+    n = len(came)
+    return bool(n) and n <= len(sent) and came[:-1] == sent[:n - 1] and sent[n - 1].startswith(came[-1])
+
+
+def _syntax(line):
+    """Whether cmd's own syntax stands outside the quotes, as cmd counts them (each `"` opens or closes)."""
+    return bool(re.search(r"[&|<>^]", re.sub(r'"[^"]*(?:"|$)', "", line)))
+
+
+def _ours(sent, line):
+    """The line of cmd.exe starts our .cmd and the line break is in its arguments. An absolute path to the .cmd is how
+    Windows starts it as a program (Git Bash, PowerShell, Python and Node without a shell): all of the line is its
+    arguments. `hub ...` is a shell string, perhaps of several commands: only a quote open at the break proves it."""
+    if not sent or not OURS.fullmatch(sent[0]):
+        return False
+    return bool(PROGRAM.fullmatch(sent[0])) or not _syntax(line) and split(re.split(r"[\r\n]", line)[0])[1]
+
+
+def whole(came, own, parent):
+    """came: the arguments that came; own: this process's command line; parent: that of the process that started it.
+    -> None (nothing was cut, or nothing proves it), a list (the arguments as they were sent), or a str (the refusal)."""
+    m = CMD.fullmatch(parent or "")
+    if not m or not came:
+        return None
+    line = m[1]
+    if line.startswith('"'):   # cmd takes off the outer quotes
+        line = line.rstrip()[1:].removesuffix('"')
+    _, opened, start = split(own)
+    tail = re.escape(own[start:].rstrip()) if opened else None   # the argument the cut left with an open quote
+    if tail and re.search(tail + r"\s*&", line):
+        return REFUSED.format(where="at an `&`")   # cmd ran the rest as a command: the caller gets its error too
+    if not DROPPED.search(line):
+        return None
+    sent, _, _ = split(line)
+    if _ours(sent, line):
+        if _begins(came, sent[1:]) and not _syntax(re.split(r"[\r\n]", line)[0]):
+            return [a.replace("\r\n", "\n") for a in sent[1:]]
+    elif not (tail and re.search(tail + r"[ \t]*[\r\n]", line)):   # another .cmd that passed the cut on to us
+        return None
+    return REFUSED.format(where="at a line break")
+
+
+def _line(pid):
+    """(command line, parent pid) of a process of this user, read from the process itself; ("", 0) if it cannot be."""
+    import ctypes
+    from ctypes import wintypes
+    kernel, nt = ctypes.WinDLL("kernel32"), ctypes.WinDLL("ntdll")
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    ask = nt.NtQueryInformationProcess
+    ask.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.ULONG, ctypes.c_void_p)
+    handle = kernel.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return "", 0
+    try:
+        basic = (ctypes.c_void_p * 6)()   # PROCESS_BASIC_INFORMATION: the last field is the parent's pid
+        text = ctypes.create_string_buffer(1 << 17)   # a UNICODE_STRING and its text, at most 64 KB
+        if ask(handle, 0, basic, ctypes.sizeof(basic), None) or ask(handle, 60, text, len(text), None):
+            return "", 0
+        size = ctypes.c_ushort.from_buffer(text).value
+        at = ctypes.c_void_p.from_buffer(text, ctypes.sizeof(ctypes.c_void_p)).value
+        return (ctypes.string_at(at, size).decode("utf-16-le", "replace") if at else ""), basic[5] or 0
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def restore():
+    """sys.argv as the caller sent it; a cut that cannot be put back ends the command with code 2."""
+    try:
+        own, up = _line(os.getpid())
+        parent, above = _line(up)
+        if split(parent)[0][1:] == split(own)[0][1:]:   # python.exe of a venv starts the real one with the same words
+            parent, _ = _line(above)
+        got = whole(sys.argv[1:], own, parent)
+    except (OSError, ValueError, AttributeError):
+        return
+    if isinstance(got, str):
+        sys.stderr.write(got + "\n")
+        sys.exit(2)
+    if got:
+        sys.argv[1:] = got
