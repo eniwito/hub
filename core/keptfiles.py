@@ -7,7 +7,8 @@ the first move: a hub stopped in the middle leaves a folder that names its copy,
 fact session.worktree_removed names the folder (kept_files) and whoever raised the session gets a line (an "FYI": it
 rides with that session's next message, it does not wake it). What comes
 back by itself goes with the copy as before: build junk and environments an install makes again (REBUILT), the repo's
-own ignored files (.env from .worktreeinclude: the same bytes in the main checkout), its CLAUDE.local.md. The copy
+own ignored files (.env from .worktreeinclude: the same bytes in the main checkout), its CLAUDE.local.md. A folder
+ignored whole (.build/) moves whole, and such junk in it is erased once the copy is gone (_prune). The copy
 stays where it is (the reason says why) when it has changes or untracked files (as before), its ignored files have no
 folder on their disk, cannot be moved, or hold a working copy of a repository (moving it would cut that copy from its
 repo, erasing it loses its work). A removal git refuses after the move puts the files back, never over a file made
@@ -35,6 +36,11 @@ NAMES = 3   # paths named in a reason
 REBUILT = worktree.JUNK | {".venv", "venv", ".tox", ".nox", ".eggs", ".terraform", ".ipynb_checkpoints", ".hypothesis",
                            "htmlcov", ".pnpm-store", "bower_components", ".angular", ".dart_tool", ".expo", "Pods",
                            "DerivedData"}
+# the ones told by the name alone inside a folder ignored whole: "build" or "dist" in a folder of data may be data
+INSIDE = REBUILT - worktree.SOURCE_TOO
+XCODE = "DerivedData"
+XCODE_LAYS = {"Build", "ModuleCache.noindex"}   # without them a folder of that name may be data
+CLONES = {".terraform"}   # its modules are clones it made itself, no one's work (as the packages of an Xcode cache)
 
 MOVED = T("core.keptfiles.moved", "the files git ignores in it ({names}) were moved to {path}")
 OTHER_DISK = T("core.keptfiles.other_disk", "{path} holds files git ignores ({names}), and neither the hub's state nor "
@@ -57,6 +63,8 @@ def remove(info, state_dir, name, owner=None, foreign=None):
     ok, why = _remove_moving(info, state_dir, name, owner, foreign)   # this pass's folder first: field takes it
     for dest in earlier:
         if ok or not os.path.isdir(info.get("path") or ""):
+            if not _prune(dest):   # the stop came before the junk was erased, and nothing else is there
+                continue
             _finish(dest)
         why += _said(dest, _files(dest))
     return ok, why
@@ -109,7 +117,9 @@ def _remove_moving(info, state_dir, name, owner, foreign):
     except Exception as e:   # noqa: BLE001 — the files go back first; the reason as the daemon would give it
         return False, FAILED.format(path=path, error=f"{type(e).__name__}: {e}") + _settle(path, dest, name, info, moved)
     if ok or not os.path.lexists(_here(path, ".git")):   # removed, or git cut the copy and left a shell (it had .git):
-        _write_info(dest, name, info, moved, True)              # the files stay in the folder, not in the shell
+        if not _prune(dest):                                    # the files stay in the folder, not in the shell
+            return ok, why
+        _write_info(dest, name, info, moved, True)
         return ok, why + _said(dest, moved)
     return ok, why + _settle(path, dest, name, info, moved)
 
@@ -163,6 +173,62 @@ def _to_move(repo, path, out):
         if why is None:
             found.append(rel)
     return found
+
+
+def _prune(dest):
+    """The junk inside the folders moved whole goes once the copy is gone (git names .build/ alone, and an Xcode project
+    keeps DerivedData in it: gigabytes). After the removal, never before: a copy that stays gets its folders back as they
+    were. -> whether anything a person may need is left; False — dest is gone. What cannot be erased stays."""
+    files, erased = platforms.current.long_path(os.path.join(dest, FILES)), False
+    for d, dirs, names in os.walk(files):
+        if _is_repo(dirs, names):
+            dirs[:] = []   # stays whole: node_modules in it may be a branch or a source
+            continue
+        dirs[:] = _own_dirs(d, dirs)
+        for x in [x for x in dirs if _is_cache(os.path.join(d, x))]:
+            dirs.remove(x)
+            try:
+                platforms.current.cut_junctions(os.path.join(d, x))   # as before git worktree remove
+                platforms.current.rmtree(os.path.join(d, x))
+                erased = True
+            except (OSError, RecursionError):
+                pass
+    if not erased or not worktree.only_folders(os.path.join(dest, FILES)):
+        return True
+    try:
+        os.remove(os.path.join(dest, INFO))
+    except OSError:
+        pass
+    return not worktree.erase_empty(dest)
+
+
+def _is_repo(dirs, names):
+    """A folder with these in it is a repository, a bare one too."""
+    return ".git" in dirs or ".git" in names or {"objects", "refs"} <= set(dirs) and "HEAD" in names
+
+
+def _own_dirs(d, dirs):
+    """The folders of d that are its own: os.walk enters a junction, and what it leads to is another's."""
+    return [x for x in dirs if not os.path.islink(os.path.join(d, x)) and not os.path.isjunction(os.path.join(d, x))]
+
+
+def _is_cache(path):
+    """A folder inside a moved one that an install or a build makes again: by its name (INSIDE), an Xcode one by what
+    Xcode lays in it too. One with a repository in it (a package installed for editing) is not, unless CLONES."""
+    name = os.path.basename(path)
+    if name == XCODE or name.startswith(XCODE + "-"):   # DerivedData-tests: a second cache next to the first one
+        try:
+            return not XCODE_LAYS.isdisjoint(os.listdir(path))   # not isdir: macOS takes build for Build
+        except OSError:
+            return False
+    if name not in INSIDE or name in CLONES:
+        return name in CLONES
+    unread = []
+    for d, dirs, names in os.walk(path, onerror=unread.append):
+        if _is_repo(dirs, names):
+            return False
+        dirs[:] = _own_dirs(d, dirs)
+    return not unread   # a clone may be in what cannot be read
 
 
 def _comes_back(repo, path, rel):

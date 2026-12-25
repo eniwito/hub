@@ -9,6 +9,11 @@ attaches to each session's next message only what it has not seen yet; the page 
 - The session list on a hub with hundreds of sessions is put together with less work: under whom an executor stands is
   worked out once per redraw, not again for every row and group. The list looks the same. Reload the page, no restart
   needed — thanks: @visualpharm (PR #278)
+- Removing an executor no longer keeps gigabytes of build caches. The files git ignores in its working copy move to the
+  `kept` folder of the hub's state, and caches such as `node_modules` or Xcode's `DerivedData` are left out; but when a
+  repo ignores the folder around them (`.build/`), the caches moved along and the disk space did not come back. Now they
+  go with the copy, and the rest of that folder is kept as before. Folders already in `kept` are not changed. Takes
+  effect after `hub restart` — thanks: @ManyLattice (PR #279)
 
 ## 2026-12-25
 - A plugin whose code did not come while the hub was restarting now starts by itself in older browsers too (seen in Chrome
