@@ -97,6 +97,9 @@ def thread(params, dirs, state_dir, codex):
     roots = criticscope.readable(params["cwd"], dirs, state_dir)
     out = {k: v for k, v in params.items() if k != "sandbox"}
     out["config"] = {**(params.get("config") or {}), "permissions": permissions(roots, _binary(codex)),
+                     # named here too: with a ChatGPT sign-in Codex reads the thread's config again before each request to
+                     # the model, without the thread's own parameters, and refuses profiles none of which is picked
+                     "default_permissions": PROFILE,
                      "shell_environment_policy": {"inherit": "none", "set": shell_env()},
                      "allow_login_shell": False, "project_doc_max_bytes": 0, "web_search": "disabled", "mcp_servers": {}}
     return {**out, "approvalPolicy": "never", "permissions": PROFILE}
