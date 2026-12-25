@@ -3228,8 +3228,10 @@ class PageInChrome(test_web.WebTest):
         self.assertEqual(got[-1]["eval"], 200, got)   # the new file, not the one the page loaded for the first question
 
     # the card option has settled: its top did not move for 300 ms. Right after load the feed is still scrolling to the
-    # bottom, and a click at the old coordinates lands beside the option (with no redraw at all; under load 1–2 of 6)
-    OPT_STEADY = {"until": "(() => { const o = document.querySelector('.ask-card label.opt'); if (!o) return false;"
+    # bottom, and a click at the old coordinates lands beside the option (with no redraw at all; under load 1–2 of 6).
+    # And it takes a press: while the feed loads the card stands in its place unseen, pointer-events: none (dock.css .feed-loading)
+    OPT_STEADY = {"until": "(() => { const o = document.querySelector('.ask-card label.opt');"
+                           "if (!o || getComputedStyle(o).pointerEvents === 'none') return false;"
                            "const t = Math.round(o.getBoundingClientRect().top), now = Date.now();"
                            "if (window.__ot !== t) { window.__ot = t; window.__otAt = now; } return now - window.__otAt > 300; })()", "ms": 8000}
 
@@ -12172,9 +12174,10 @@ class PageInChrome(test_web.WebTest):
         now = {"eval": self.CARD_NOW}
         say = lambda text: {"eval": self.CARD_TYPE % json.dumps(text)}
         got = self.page_until({"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": "!!document.querySelector('.ask-card')", "ms": 15000},
+                              self.OPT_STEADY,
                               say("abc"), pick, say("[Image #1]"), now, {"mclick": ".ask-card label.opt"}, now,
                               pick, say("other words"), say(""), pick, {"mclick": ".ask-card label.opt"}, now)
-        self.assertEqual([got[i]["eval"] for i in (5, 7, 13)],
+        self.assertEqual([got[i]["eval"] for i in (6, 8, 14)],
                          [["[Image #1]", ["Browser 1"]], ["abc [Image #1]", []], ["", []]])
 
     def test_answered_card_folds_at_once_and_is_not_sent_twice(self):
