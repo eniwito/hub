@@ -5,6 +5,11 @@ An item from someone else's PR ends with thanks: "— thanks: @login".
 The "### For sessions" subsection under a date is what changed for the sessions themselves (commands, rules): the core
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
+## 2026-12-26
+- The session list on a hub with hundreds of sessions is put together with less work: under whom an executor stands is
+  worked out once per redraw, not again for every row and group. The list looks the same. Reload the page, no restart
+  needed — thanks: @visualpharm (PR #278)
+
 ## 2026-12-25
 - A plugin whose code did not come while the hub was restarting now starts by itself in older browsers too (seen in Chrome
   148 and 153) when it uses files of the page: it stayed out until the page was reloaded. Needs `hub restart web` and a
