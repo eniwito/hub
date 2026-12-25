@@ -25,7 +25,7 @@ decision about trust — only in showing and in finding a contact by a person's 
 import re
 import unicodedata
 
-from core import busfilesfold, busgate, bussecret, coretext, forms, langdata
+from core import busfilesfold, busgate, busletters, bussecret, coretext, forms, langdata
 from core.bustext import own_words, verbatim as _verbatim   # the liaison's words as text (moved from here; own_words is read here)
 from core.coretext import T
 
@@ -1862,7 +1862,7 @@ def _close(st, ev, data, key, item, actions):
     # hub's own matter — the other hub asked nothing, and the reason is for the session (even in the request's thread)
     if decline and key in bus["inbox"]:
         _decline_notice(bus, {**item, **gate}, ev, actions)
-    elif decline:
+    elif decline and not busletters.declined(st, ev, key, why):   # the owner's words reached it already: with its next message
         _say(st, ev, item.get("session"), (REQUEST_DECLINED if why else REQUEST_DECLINED_BARE).format(
             id=key, contact=item.get("contact"), why=why), "s")
     return None
@@ -2898,8 +2898,9 @@ def _waits_owner(st, item):
 
 
 def _clock(st, item, now):
-    """From when an item's 30 minutes count: None — not now (the liaison's question to the owner about it is open)."""
-    if _waits_owner(st, item):
+    """From when an item's 30 minutes count: None — not now (the liaison's question to the owner about it is open, or a
+    session's letter has gone by its card: `went`, core/busletters.py)."""
+    if item.get("went") or _waits_owner(st, item):
         return None
     return item.get("since") or (_asked_since(st, item) if item.get("asked") else None) or item.get("ts") or now
 
@@ -3157,7 +3158,7 @@ def view(st):
     b = st.get("bus") or {}
     me = b.get("me") or {}
     owned = owners(st)
-    return {"enabled": bool(b.get("enabled")),
+    return {"enabled": bool(b.get("enabled")), **busletters.view(st),
             "contacts": {n: {"status": c.get("status"), "label": shown(c), "stated": c.get("label"), "person": c.get("person"),
                              "agents": sorted((c.get("agents") or {}).keys()),
                              # a session's words go straight from the core (`bus.direct_requested`): written by a core

@@ -9,7 +9,7 @@ import re
 import time
 import unicodedata
 import uuid
-from core import appwatch, budget, carry, coretext, corewrite, deputies, deputyroute, executors, filerows, flow, forms, hubrun, i18n, journal, minihub, modprompt, reducer, schedule, tools
+from core import appwatch, budget, busletters, carry, coretext, corewrite, deputies, deputyroute, executors, filerows, flow, forms, hubrun, i18n, journal, minihub, modprompt, reducer, schedule, tools
 from core import langdata, limitresume, machines, mcpwatch, owner, parking, questions, refusals, secretfold, sessionrows, snapcut, specmode, spoken, system, toolsuggest
 # getattr: a process of v1.4.0 ("Files" during the update's self-check) imports this file with its own core.machines
 # in memory, without these names (tests/test_old_page_server)
@@ -1820,7 +1820,7 @@ def entry(state_dir, ref, reader=None, tz=None, now=None):
             out.append(i18n.t("cli.show.for_message", ref=data["for"]))
         if data.get("quote"):
             out.append(i18n.t("cli.show.in_reply_to", text=_whole(data["quote"])))
-        return out + ["", str(data.get("text") or "").strip()]
+        return out + busletters.rows(_with_removed(reader), ref) + ["", str(data.get("text") or "").strip()]
     msg = ((reader.state.get("messages") or {}).get(ref) if reader and kind == "m" else None)
     if msg:   # a message the core created (a task, a result, a card answer): its event is not message.received
         who, name = _from(msg)
@@ -1837,7 +1837,7 @@ def entry(state_dir, ref, reader=None, tz=None, now=None):
     if kind == "q" and ev["type"] == "permission.requested":
         out = [i18n.t("cli.show.entry_head", ref=ref, when=when, frm=ev.get("entity") or "?", to=i18n.t("cli.show.owner"))]
         card = card_state(state_dir, ev, _with_removed(reader), time.time() if now is None else now)
-        out.append(_card_line(card, tz))   # right after the first line: `| head` does not hide it
+        out += [_card_line(card, tz), *busletters.rows(_with_removed(reader), ref)]   # right after the first line: `| head` does not hide it
         inp = data.get("input") or {}
         asked = inp.get("questions") if data.get("tool") == "AskUserQuestion" else None
         if not asked:

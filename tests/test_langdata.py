@@ -94,6 +94,7 @@ RECOGNISED = {
     "ru.watch.status_q": "4d5b886e049319be9d692e75d404184c62077dd2a9aac83da59f7ec34da27288",
     "ru.watch.surrender": "ecfb9844fae7b6a43aeab41132fa5b13b69711287a4e9b66919e0eb691532bf4",
     "ru.words.bus_ack": "2c6e5c3017ac4e30dbc9c27960c72fa806d9523eb42e1268ad214511819a3419",
+    "ru.words.bus_dont": "1b632a554921be8c382fdd54dc6d007c8d77c42e646a49a771e3ad7dcb884bdb",
     "ru.words.bus_send": "d870e1dae22ce4842471f5712641fbf32c3444240477a95dde24492b9d1499f1",
     "ru.words.bus_to": "c385121c90c70cfca0f713f407f7c683358d0c767556a3b7f7e73a8f83e0cc43",
     "ru.words.gate": "964e4ae2a5e0518f03951fb5e1b475cd6bdec91ef1f57486e211796e7f7b984b",

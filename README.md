@@ -341,6 +341,12 @@ alone typed to a session) the liaison asks you by a form. A contact you removed 
 are two hubs: your word for the first does not hold for the second. A file goes only if the form named it when you were asked. The
 gate does not hold your own "Tell the hub", a card to your deputy, or words to the hub's own owners in remote mode.
 
+Only the liaison sees your answer on its form. With `"bus": {"letter_status": true}` in `hub.json` (then `hub restart`) the
+session that wrote the letter knows it too: `hub show mN` of its letter says which card decides it, whether you have
+answered and whether it has gone; the same line comes with the session's next message, without a turn for it. If you answer in
+your own words or choose an option that is neither «Send» nor «Don't send», the session gets that answer at once, word for
+word (this starts a turn). What goes out, and on what ground, does not change.
+
 On Windows, schedule command jobs (`hub schedule add --command`) and the pre-checks of session jobs run in cmd.exe. With
 `"schedule": {"shell": "bash"}` in `hub.json` they run in Git Bash (the one `CLAUDE_CODE_GIT_BASH_PATH` names, or
 `bash.exe` in the `bin` folder next to `git`), with `hub` in `PATH`: write them as in Bash, with pipes, `$(...)` and single quotes. If

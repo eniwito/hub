@@ -5,6 +5,18 @@ An item from someone else's PR ends with thanks: "— thanks: @login".
 The "### For sessions" subsection under a date is what changed for the sessions themselves (commands, rules): the core
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
+## 2026-12-25
+- A session that wrote to another hub through the liaison can know which card of yours decides its letter and what came of
+  it. Off by default: add `"bus": {"letter_status": true}` to `hub.json` and run `hub restart`. Until now only the liaison
+  heard your answer on its form: the author named no card in its reports, called an answered one open, and your words meant
+  for it stopped at the liaison. With it, `hub show mN` of the letter and `hub show qN` of the form say where the letter
+  stands: the card, your answer, whether it has gone. The author reads the same line with its next message, with no turn
+  spent on it. When you answer in your own words, or choose an option that is neither «Send» nor «Don't send», the author
+  gets that answer at once, word for word: this is one more turn of that session. A letter that has gone no longer comes
+  back as "The liaison has not handled your request". What goes out and on what ground, the forms and the liaison's
+  instructions do not change. If the status itself breaks, your answer and the letter go on as without it, and the hub is
+  told once
+
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
 - ChatGPT's voice recognition can go through your proxy: in a build that offers ChatGPT as the voice, if the service is

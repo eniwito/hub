@@ -10,7 +10,7 @@ import os
 import re
 import traceback
 
-from core import (appcode, appwatch, askexpired, backbone, board, budget, busgate, busstate, cardresults, catalog, chain, chats, codeedits, configwatch, coretext, corewrite, critic, criticflow, delegations, deputies, deputyroute, enginenote, engines, executors, gitaccess, guards, hubrun, identity, journal, layout,
+from core import (appcode, appwatch, askexpired, backbone, board, budget, busgate, busletters, busstate, cardresults, catalog, chain, chats, codeedits, configwatch, coretext, corewrite, critic, criticflow, delegations, deputies, deputyroute, enginenote, engines, executors, gitaccess, guards, hubrun, identity, journal, layout,
                   keptfiles, langdata, i18n, lessons, liaison, forms, fyifree, limitresume, mcpwatch, minihub, modelrule, modprompt, modrun, modstate, news, owner, ownerlang, parking, pathmap, poolbusy, profcap, questions, redact, refusals, repocard, restart, routes, schedran, schedule, secretcard, secretfold, sessionrows, specmode, spoken, system,
                   taskabout, tools, toolsuggest)
 from core.coretext import T
@@ -530,6 +530,7 @@ def _apply(st, ev, actions):
     out = APPLY.run(kind, st, ev, kind, data, actions, ctx)
     if out is NEXT:
         raise Rejected("unknown event type")
+    busletters.follow(st, ev, new_message)   # what it changed for the sessions' letters to other hubs (core/busletters.py)
     return toolsuggest.follow(st, ev, actions, out)   # the hub's advice on tools it starts or ends (core/toolsuggest.py)
 
 
@@ -2288,6 +2289,7 @@ def _core_facts(st, ev, kind, data, actions, ctx):
                 st[mark] = True
             else:
                 st.pop(mark, None)
+        busletters.fold(st, data)   # hub.json bus.letter_status: which card decides a session's letter (core/busletters.py)
         busgate.fold(st, data)   # the gate of the liaison's sends (hub.json bus.gate, core/busgate.py); none — as before
         appwatch.fold_release(st, data)   # the release of the app's code layer this core runs; none — a hub from git
         restart_taken(st, start=True)
@@ -9358,6 +9360,7 @@ def _ride(st, msg):
     msg.pop("fyi_note", None)
     msg.pop("batch", None)   # the riders of an earlier typing went back to the queue with it (_pump): _batch picks anew
     msg.pop("batch_note", None)
+    busletters.tell(st, msg)   # what became of the session's letters to other hubs since the last word about them
     for m in st["messages"].values():
         if m.get("with") == msg["id"]:
             m.pop("with")
@@ -10130,7 +10133,7 @@ def _typed(msg, ts, actions, note=""):
         text = mark + note + forms.quote_labels(msg["text"])
     tail = (("\n\nThe core's service note:\n" + msg["routing_note"] if msg.get("routing_note") else "")
             + attachments_note(files) + failed_note(msg.get("attach_failed"))
-            + (msg.get("cards") or "") + (msg.get("news") or "") + _stale_text(msg) + _owed_text(msg)
+            + (msg.get("cards") or "") + (msg.get("news") or "") + _stale_text(msg) + _owed_text(msg) + busletters.tail(msg)
             + (msg.get("reacts") or "") + (msg.get("fyi_note") or "")
             + ("\n\n" + (ASK_IN_THREAD if msg.get("comment") else ASK_BY_FORM)
                if msg.get("from_owner") and not msg.get("command") else ""))

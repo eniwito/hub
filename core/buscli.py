@@ -52,8 +52,8 @@ import sys
 import time
 
 import platforms
-from core import bus, busd, busfilesfold, busflow, busrelay, bussecretcli, bussessions, busstate, catalog, coretext, i18n, \
-    journal, langdata, liaison
+from core import bus, busd, busfilesfold, busflow, busletters, busrelay, bussecretcli, bussessions, busstate, catalog, \
+    coretext, i18n, journal, langdata, liaison
 
 WAIT = 20   # seconds for the core's decision (keys are made, the card is checked)
 
@@ -576,7 +576,7 @@ class Cli:
             print(coretext.human(busstate.THREAD_DROPPED_KEPT.format(
                 thread=req["dropped"], line=busstate.THREAD_IN.format(thread=busstate.thread_named(b, req["thread"]))
                 if req.get("thread") else busstate.THREAD_NEW)))
-        return 0
+        return busletters.say_where(busd.read_view(self.state_dir), f"m{seq}")   # hub.json bus.letter_status
 
     def attach(self, name, paths, ask=None):
         """The files of a request (spec bus-files §4.1): refused at once when they cannot go to this contact (off, the
