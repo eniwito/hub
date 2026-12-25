@@ -29,6 +29,11 @@ attaches to each session's next message only what it has not seen yet; the page 
   `cmd.exe` cut it at the first line break, and the sender still read "accepted". Where the rest cannot be put back, the
   command now refuses and names `--file` and stdin instead of sending a part. The `claude -p` of a session gets the same.
   Works right after the update, with no reinstall
+- On a phone the page of a linked hub has a header of one row: back, the contact's letters, the hub's name on one line.
+  "Rename", "Link to a contact" and "Unlink" stood in the same row and cut the name to a few letters; at 760 px and
+  narrower they are in a sheet under the "⋯" button, with the whole name as its heading. "Code checked" and what the hub
+  calls itself are under the name. On a wider screen nothing changes. Reload the page.
+  — thanks: @visualpharm (PR #260)
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
