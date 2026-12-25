@@ -307,6 +307,8 @@ def _fixed(tool, pattern):
     elif _elsewhere(pattern):
         return None
     fixed = re.split(r"[*?\[{]", pattern, maxsplit=1)[0]   # not at a "!": to Claude Code it is a letter of a name
+    if not _plain(os.path.dirname(fixed)):   # Claude Code trims the folder it cuts off a Glob pattern once more
+        return None
     return fixed if fixed == pattern else os.path.dirname(fixed)
 
 

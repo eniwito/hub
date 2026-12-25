@@ -534,6 +534,21 @@ class Guard(Folders):
                           ("Grep", {"pattern": "x", "path": "\ufeff" + self.at("work/tiles")})):
             self.assertEqual(self.call(tool, **inp), "deny", (tool, inp))   # and through the process
 
+    def test_a_blank_at_the_end_of_the_folder_a_pattern_starts_in_is_refused(self):
+        """Claude Code cuts that folder off the pattern of Glob and trims it once more: `out /*` lists what `out` leads to."""
+        from hooks import critic_guard
+        out, opened = os.path.join(self.own, "out"), []
+        for c in self.TRIMMED:
+            for start in (out, "out"):
+                for rest in ("/*", "/**/*", "/keys.txt", "//*", "/k[a-z]*"):
+                    if critic_guard.reason("Glob", {"pattern": start + c + rest}, self.own, [self.own]) is None:
+                        opened.append((start, hex(ord(c)), rest))
+        self.assertEqual(opened, [])
+        self.assertEqual(self.call("Glob", pattern=out + " /*"), "deny")   # and through the process
+        self.put("work/maps/my notes/a.md", "x")
+        for pattern in ("my notes/*.md", os.path.join(self.own, "my notes", "*"), "src/*.py", "* .md"):
+            self.assertEqual(self.call("Glob", pattern=pattern), "allow", pattern)   # a blank inside a name stays
+
     def test_a_name_claude_code_spells_another_way_is_judged_in_both(self):
         """It opens the composed letters; where the system tells the two spellings apart they are two names."""
         from hooks import critic_guard
