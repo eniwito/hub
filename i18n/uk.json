@@ -2298,6 +2298,7 @@
  "core.board.card_needs": "direction.card: потрібні slug напряму й card TASK-N",
  "core.board.card_who": "direction.card: невідомо, хто редагував",
  "core.board.handed": " · здали {handed} з {total}",
+ "core.board.hub": "хаб, під час запуску виконавця",
  "core.board.lag": "дошка відстає: після останньої правки карток {parts}, {age}",
  "core.board.lag_delegations": {
   "few": "{count} завдання без картки",
@@ -5621,6 +5622,7 @@
  "web.boards.copy_failed": "Не вдалося скопіювати список",
  "web.boards.empty": "порожньо",
  "web.boards.error_more": "Перевірте з’єднання з хабом і спробуйте ще раз",
+ "web.boards.fact_hub": "хаб, під час запуску виконавця",
  "web.boards.fact_idle": "виконавця немає",
  "web.boards.fact_last": "остання правка {when} ({by})",
  "web.boards.fact_last_file": "остання правка {when} UTC",

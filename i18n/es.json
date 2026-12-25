@@ -2270,6 +2270,7 @@
  "core.board.card_needs": "direction.card: se necesitan el slug de la línea y la tarjeta TASK-N",
  "core.board.card_who": "direction.card: no se sabe quién la editó",
  "core.board.handed": " · {handed} de {total} entregadas",
+ "core.board.hub": "el hub, al iniciar un ejecutor",
  "core.board.lag": "el tablero va con retraso: tras la última edición de tarjetas {parts}, {age}",
  "core.board.lag_delegations": {
   "many": "{count} de tareas sin tarjeta",
@@ -5554,6 +5555,7 @@
  "web.boards.copy_failed": "No se pudo copiar la lista",
  "web.boards.empty": "vacío",
  "web.boards.error_more": "Compruebe la conexión con el hub y vuelva a intentarlo",
+ "web.boards.fact_hub": "hub, al iniciar un ejecutor",
  "web.boards.fact_idle": "sin ejecutor",
  "web.boards.fact_last": "última edición {when} ({by})",
  "web.boards.fact_last_file": "última edición {when} UTC",

@@ -1204,7 +1204,7 @@ def _delegations(st, ev, kind, data, actions, ctx):
         if specmode.is_open(d):   # spec mode: the hook's projection before its first turn (core/specmode.py)
             actions.append({"do": "spec_mode", "session": d["session"], **specmode.projection(d)})
         if d.get("board"):   # the card also goes to the executor's record, held until the session ends (core/board.py)
-            st["sessions"][d["session"]]["board"] = dict(d["board"])
+            board.linked(st, d, actions)
         _born(st, st["sessions"][d["session"]], ev["seq"], mark=False)   # a mini-hub's task is in its own words from birth
         if data.get("now") and d["message"] in st["messages"]:
             _rush(st, st["messages"][d["message"]], ev["ts"], actions)

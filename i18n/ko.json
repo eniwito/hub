@@ -2235,6 +2235,7 @@
  "core.board.card_needs": "direction.card: 트랙의 slug와 카드 TASK-N이 필요합니다",
  "core.board.card_who": "direction.card: 누가 수정했는지 알 수 없음",
  "core.board.handed": " · {total}개 중 {handed}개 제출됨",
+ "core.board.hub": "허브, 실행자 시작 시",
  "core.board.lag": "보드가 뒤처짐: 마지막 카드 수정 이후 {parts}, {age}",
  "core.board.lag_delegations": {
   "other": "카드 없는 작업 {count}개"
@@ -5471,6 +5472,7 @@
  "web.boards.copy_failed": "목록을 복사하지 못했습니다",
  "web.boards.empty": "비어 있음",
  "web.boards.error_more": "허브 연결을 확인하고 다시 시도하세요",
+ "web.boards.fact_hub": "허브, 실행자 시작 시",
  "web.boards.fact_idle": "실행자 없음",
  "web.boards.fact_last": "마지막 수정 {when} ({by})",
  "web.boards.fact_last_file": "마지막 수정 {when} UTC",

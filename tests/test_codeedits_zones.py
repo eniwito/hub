@@ -12,7 +12,7 @@ FOLDERS = ("core", "hosts", "bin", "platforms", ":(glob)modules/files/*.py", ":(
 PLAIN = {
     "modules/web/diveweb.py", "modules/web/spokenweb.py",   # voice control: the way to its ears; the mark of words said aloud
     "bin/hub", "bin/hub-browser", "bin/hub-telegram", "bin/hub-up", "bin/hub-watch", "bin/hubd", "bin/hubsched",
-    "core/__init__.py", "core/agentbase.py", "core/askexpired.py", "core/backbone.py", "core/board.py", "core/budget.py",
+    "core/__init__.py", "core/agentbase.py", "core/askexpired.py", "core/backbone.py", "core/board.py", "core/boardfiles.py", "core/budget.py",
     "core/buscards.py", "core/buscli.py", "core/busflow.py", "core/bussessions.py", "core/cardentry.py", "core/cardresults.py", "core/catalog.py","core/chain.py",
     "core/claudeauth.py", "core/cliexit.py", "core/clihelp.py", "core/codexcli.py", "core/criticroute.py", "core/codexmodel.py", "core/codexthreads.py", "core/coretext.py", "core/delegations.py", "core/deputycli.py", "core/desktop.py", "core/engines.py", "core/enginescli.py",
     "core/dev.py", "core/engineplugins.py", "core/executors.py", "core/filerows.py", "core/flow.py", "core/forms.py", "core/gitaccess.py", "core/history.py", "core/hold.py",

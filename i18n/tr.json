@@ -2256,6 +2256,7 @@
  "core.board.card_needs": "direction.card: iş kolunun slug'ı ve TASK-N kartı gerekli",
  "core.board.card_who": "direction.card: kimin düzenlediği bilinmiyor",
  "core.board.handed": " · {total} görevden {handed} teslim edildi",
+ "core.board.hub": "hub, bir yürütücü başlatılırken",
  "core.board.lag": "pano geride: son kart düzenlemesinden sonra {parts}, {age}",
  "core.board.lag_delegations": {
   "one": "kartı olmayan {count} görev",
@@ -5521,6 +5522,7 @@
  "web.boards.copy_failed": "Liste kopyalanamadı",
  "web.boards.empty": "boş",
  "web.boards.error_more": "Hub bağlantısını kontrol edip tekrar deneyin",
+ "web.boards.fact_hub": "hub, bir yürütücü başlatılırken",
  "web.boards.fact_idle": "yürütücü yok",
  "web.boards.fact_last": "son düzenleme {when} ({by})",
  "web.boards.fact_last_file": "son düzenleme {when} UTC",

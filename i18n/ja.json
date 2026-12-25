@@ -2235,6 +2235,7 @@
  "core.board.card_needs": "direction.card: ワークストリームの slug とカード TASK-N が必要です",
  "core.board.card_who": "direction.card: 編集者が不明です",
  "core.board.handed": " · {total} 件中 {handed} 件提出済み",
+ "core.board.hub": "ハブ、実行役の起動時",
  "core.board.lag": "ボードが遅れています: 最後のカード編集以降 {parts}、{age}",
  "core.board.lag_delegations": {
   "other": "カードのないタスク {count} 件"
@@ -5471,6 +5472,7 @@
  "web.boards.copy_failed": "リストをコピーできませんでした",
  "web.boards.empty": "空",
  "web.boards.error_more": "ハブへの接続を確認して、もう一度お試しください",
+ "web.boards.fact_hub": "ハブ、実行役の起動時",
  "web.boards.fact_idle": "実行役なし",
  "web.boards.fact_last": "最終編集 {when}（{by}）",
  "web.boards.fact_last_file": "最終編集 {when} UTC",

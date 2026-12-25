@@ -2262,6 +2262,7 @@
  "core.board.card_needs": "direction.card : il faut le slug de l'axe et la carte TASK-N",
  "core.board.card_who": "direction.card : auteur de la modification inconnu",
  "core.board.handed": " · {handed} sur {total} rendues",
+ "core.board.hub": "le hub, au lancement d'un exécutant",
  "core.board.lag": "le tableau est en retard : depuis la dernière modification de carte, {parts}, {age}",
  "core.board.lag_delegations": {
   "many": "{count} de tâches sans carte",
@@ -5541,6 +5542,7 @@
  "web.boards.copy_failed": "Impossible de copier la liste",
  "web.boards.empty": "vide",
  "web.boards.error_more": "Vérifiez la connexion au hub et réessayez",
+ "web.boards.fact_hub": "hub, au lancement d'un exécutant",
  "web.boards.fact_idle": "aucun exécutant",
  "web.boards.fact_last": "dernière modification {when} ({by})",
  "web.boards.fact_last_file": "dernière modification {when} UTC",

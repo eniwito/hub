@@ -2235,6 +2235,7 @@
  "core.board.card_needs": "direction.card：需要方向的 slug 和卡片 TASK-N",
  "core.board.card_who": "direction.card：不知道是谁编辑的",
  "core.board.handed": " · 已交付 {handed}/{total}",
+ "core.board.hub": "Hub，启动执行者时",
  "core.board.lag": "看板滞后：上次编辑卡片后 {parts}，{age}",
  "core.board.lag_delegations": {
   "other": "{count} 个任务没有卡片"
@@ -5471,6 +5472,7 @@
  "web.boards.copy_failed": "无法复制列表",
  "web.boards.empty": "空",
  "web.boards.error_more": "请检查与 Hub 的连接，然后重试",
+ "web.boards.fact_hub": "Hub，启动执行者时",
  "web.boards.fact_idle": "无执行者",
  "web.boards.fact_last": "最后编辑于 {when}（{by}）",
  "web.boards.fact_last_file": "最后编辑于 {when} UTC",

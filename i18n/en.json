@@ -2393,6 +2393,7 @@
  "core.board.card_needs": "direction.card: needs the direction's slug and card TASK-N",
  "core.board.card_who": "direction.card: unknown who edited it",
  "core.board.handed": " · {handed} of {total} handed in",
+ "core.board.hub": "the hub, for a raised executor",
  "core.board.lag": "the board lags: after the last card edit {parts}, {age}",
  "core.board.lag_delegations": {
   "one": "{count} task without a card",
@@ -6036,6 +6037,7 @@
  "web.boards.copy_failed": "Could not copy the list",
  "web.boards.empty": "empty",
  "web.boards.error_more": "Check the connection to the hub and try again",
+ "web.boards.fact_hub": "the hub, for a raised executor",
  "web.boards.fact_idle": "no executor",
  "web.boards.fact_last": "last edit {when} ({by})",
  "web.boards.fact_last_file": "last edit {when} UTC",

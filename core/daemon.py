@@ -19,7 +19,7 @@ import time
 import uuid
 
 import platforms
-from core import admit, appwatch, askexpired, board, budget, busd, busgate, busstate, catalog, codexslot, configwatch, coretext, corewrite, cutout, delegations, engines, executors, forms, i18n, journal, limitresume, lock, mcplogin, \
+from core import admit, appwatch, askexpired, board, boardfiles, budget, busd, busgate, busstate, catalog, codexslot, configwatch, coretext, corewrite, cutout, delegations, engines, executors, forms, i18n, journal, limitresume, lock, mcplogin, \
     mcpwatch, minihub, modrun, modstate, modules, news, oldlayout, owner, parking, profcap, profiles, providers, redact, reducer, repocard, restart, specmode, spool, \
     statemark, system, taskrec, workspace, zones
 from core import archivepass, fyifree, keptcopies, keptfiles, machines, ownclaude, questions, routes, runjobs, sessionrows, startsnap
@@ -566,37 +566,8 @@ class Hub:
             except Exception as e:  # noqa: BLE001 — a write must not crash the core
                 print(f"hubd: task record {action.get('delegation')}: {e!r}", flush=True)
             return
-        if do == "board_decision":   # hub decided in a direction's work — into decisions/ of its backlog (core/board.py)
-            def write():   # in its own thread: the backlog lock is held by a session command — the core does not wait for it
-                try:
-                    from modules.directions import direction
-                    direction.record_decision(direction.path_of(action["slug"], direction.root(state=self.state_dir)),
-                                              action["seq"], action["text"], action["by"], action["ts"])
-                except Exception as e:  # noqa: BLE001 — a write must not crash the core
-                    print(f"hubd: decision #{action.get('seq')} to backlog {action.get('slug')}: {e!r}", flush=True)
-            self.writers = [t for t in getattr(self, "writers", []) if t.is_alive()]
-            self.writers.append(threading.Thread(target=write, name=f"decision-{action.get('seq')}", daemon=True))
-            self.writers[-1].start()
-            return
-        if do == "board_decision_revoke":   # hub decided undo: the decision's file leaves the direction's backlog
-            # the file of the same decision may still be on its way (its writer waits for the backlog lock): the drop
-            # goes after it, or it would find nothing and the file would appear after the withdrawal
-            pending = [t for t in getattr(self, "writers", []) if t.name == f"decision-{action.get('seq')}"]
-
-            def drop():
-                for t in pending:
-                    t.join(30)
-                try:
-                    from modules.directions import direction
-                    direction.drop_decision(direction.path_of(action["slug"], direction.root(state=self.state_dir)),
-                                            action["seq"])
-                except Exception as e:  # noqa: BLE001 — a write must not crash the core
-                    print(f"hubd: withdraw decision #{action.get('seq')} in backlog {action.get('slug')}: {e!r}",
-                          flush=True)
-            self.writers = [t for t in getattr(self, "writers", []) if t.is_alive()]
-            self.writers.append(threading.Thread(target=drop, name=f"decision-drop-{action.get('seq')}", daemon=True))
-            self.writers[-1].start()
-            return
+        if do in boardfiles.WRITES:   # a decision's file, a card's status in a direction's backlog (core/boardfiles.py)
+            return boardfiles.execute(self, action)
         if do == "spec_mode":   # spec mode (core/specmode.py): the hook's projection; a dropped spec is put aside
             # the projection first, each step on its own: a failed rename must not keep the edits closed
             for step in (lambda: specmode.write_projection(self.state_dir, action["session"], action),
@@ -2103,6 +2074,7 @@ class Hub:
                      self.resume_cut,   # sessions cut by a limit go before the executors queue
                      self.forward_folders,   # before the executors: one raised from a lead's folder starts from the fresh base
                      self.run_tasks,   # executors for a task (spec, release 2)
+                     lambda: boardfiles.tick(self),   # the board cards moved for them, as facts
                      self.runs_tick,   # `hub run`: start, pick up, outcome, stop (core/runjobs.py)
                      self.check_merged,   # experiment, slice C: before retirement — a reminder wakes one not asleep yet
                      self.retire_executors, self.clean_worktrees, self.watch_disk, self.prune_due, self.reload_catalog_if_due,

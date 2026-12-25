@@ -2340,6 +2340,7 @@
  "core.board.card_needs": "direction.card: يلزم slug المحور والبطاقة TASK-N",
  "core.board.card_who": "direction.card: لا يُعرف من عدّلها",
  "core.board.handed": " · تم تسليم {handed} من {total}",
+ "core.board.hub": "المركز، عند تشغيل منفّذ",
  "core.board.lag": "اللوحة متأخرة: بعد آخر تعديل للبطاقات {parts}، {age}",
  "core.board.lag_delegations": {
   "few": "{count} مهام بلا بطاقة",
@@ -5721,6 +5722,7 @@
  "web.boards.copy_failed": "تعذّر نسخ القائمة",
  "web.boards.empty": "فارغة",
  "web.boards.error_more": "تحقق من الاتصال بالمركز وحاول مرة أخرى",
+ "web.boards.fact_hub": "المركز، عند تشغيل منفّذ",
  "web.boards.fact_idle": "لا منفّذ",
  "web.boards.fact_last": "آخر تعديل {when} ({by})",
  "web.boards.fact_last_file": "آخر تعديل {when} UTC",
