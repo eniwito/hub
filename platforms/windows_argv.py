@@ -11,23 +11,22 @@ import re
 import sys
 
 CMD = re.compile(r'\s*(?:"[^"]*\\cmd(?:\.exe)?"|(?:[^\s"]*\\)?cmd(?:\.exe)?)\s+(?:/(?!c)\S+\s+)*/c\s*(.*)', re.I | re.S)
-OURS = re.compile(r"(?:.*[\\/])?(?:hub|claude)(?:\.cmd)?", re.I | re.S)
-PROGRAM = re.compile(r"[a-z]:[\\/].*\.cmd|[\\/]{2}.*\.cmd", re.I | re.S)   # an absolute path
+NAME = re.compile(r"(?:.*[\\/])?(hub|claude|hub-[^\\/]+?)(\.cmd)?", re.I | re.S)   # hub-<name>.cmd: a second hub's
 DROPPED = re.compile(r"[\r\n][\s\"]*[^\s\"]")   # a line break with something after it
-REFUSED = ("hub: cmd.exe cut this command {where}, so the text did not arrive whole; nothing was done. Give the text "
-           "through a file (--file PATH) or stdin (`-`), or call `hub` from a session's Bash.")
+REFUSED = ("cmd.exe cut this command {where}, so its text did not arrive whole; nothing was done. Give the text through "
+           "stdin or a file (hub send <to> --file PATH, claude -p < PATH).")
 
 
 def split(line):
     """A command line -> (its arguments as a C program gets them, whether a quote is left open, where the last
-    argument starts)."""
-    out, cur, quoted, i, start = [], None, False, 0, 0
+    argument starts, the line with what is in quotes taken out)."""
+    out, cur, quoted, i, start, bare = [], None, False, 0, 0, ""
     while i < len(line):
         c = line[i]
         if c in " \t" and not quoted:
             if cur is not None:
                 out.append(cur)
-            cur, i = None, i + 1
+            cur, i, bare = None, i + 1, bare + c
             continue
         if cur is None:
             cur, start = "", i
@@ -41,9 +40,12 @@ def split(line):
                 cur, i = cur + '"', i + 1
             else:
                 quoted = not quoted
+                bare += '"'
         else:
-            cur, i = cur + (line[i:i + run] or c), i + (run or 1)
-    return (out if cur is None else out + [cur]), quoted, start
+            got = line[i:i + run] or c
+            cur, i = cur + got, i + len(got)
+            bare += "" if quoted else got
+    return (out if cur is None else out + [cur]), quoted, start, bare
 
 
 def _begins(came, sent):
@@ -52,18 +54,28 @@ def _begins(came, sent):
     return bool(n) and n <= len(sent) and came[:-1] == sent[:n - 1] and sent[n - 1].startswith(came[-1])
 
 
-def _syntax(line):
-    """Whether cmd's own syntax stands outside the quotes, as cmd counts them (each `"` opens or closes)."""
-    return bool(re.search(r"[&|<>^]", re.sub(r'"[^"]*(?:"|$)', "", line)))
+def _outside(line):
+    """The line without what is in quotes as cmd counts them (each `"` opens or closes)."""
+    return re.sub(r'"[^"]*(?:"|$)', "", line)
 
 
-def _ours(sent, line):
-    """The line of cmd.exe starts our .cmd and the line break is in its arguments. An absolute path to the .cmd is how
-    Windows starts it as a program (Git Bash, PowerShell, Python and Node without a shell): all of the line is its
-    arguments. `hub ...` is a shell string, perhaps of several commands: only a quote open at the break proves it."""
-    if not sent or not OURS.fullmatch(sent[0]):
+def _in_arguments(came, sent, head):
+    """The line of cmd.exe starts our .cmd (sent: its words), and the line break is in its arguments: head, the line up
+    to the break, has a quote open there. Outside quotes it may be a shell string of several commands: `hub ...` is left
+    alone; with the .cmd named it is how a program is started, with a text that got no quotes (Python gives none to one
+    without a space). Another's hub-<something>.cmd counts only if it passed its arguments on as they were."""
+    m = NAME.fullmatch(sent[0]) if sent else None
+    if not m or re.search(r"[&|]", _outside(head)):
         return False
-    return bool(PROGRAM.fullmatch(sent[0])) or not _syntax(line) and split(re.split(r"[\r\n]", line)[0])[1]
+    return (split(head)[1] or bool(m[2])) and (m[1].lower() in ("hub", "claude") or _begins(came, sent[1:]))
+
+
+def _back(came, sent, bare, head):
+    """The arguments as they were sent, or None: only when what came begins them, every line break is inside quotes and
+    no syntax of cmd stands outside them (the rest of the line is then arguments and nothing else)."""
+    if not _begins(came, sent[1:]) or re.search(r"[\r\n]\s*\S|[&|<>^]", bare) or re.search(r"[&|<>^]", _outside(head)):
+        return None
+    return [a.replace("\r\n", "\n") for a in sent[1:]]
 
 
 def whole(came, own, parent):
@@ -75,19 +87,19 @@ def whole(came, own, parent):
     line = m[1]
     if line.startswith('"'):   # cmd takes off the outer quotes
         line = line.rstrip()[1:].removesuffix('"')
-    _, opened, start = split(own)
+    _, opened, start, _ = split(own)
     tail = re.escape(own[start:].rstrip()) if opened else None   # the argument the cut left with an open quote
     if tail and re.search(tail + r"\s*&", line):
         return REFUSED.format(where="at an `&`")   # cmd ran the rest as a command: the caller gets its error too
     if not DROPPED.search(line):
         return None
-    sent, _, _ = split(line)
-    if _ours(sent, line):
-        if _begins(came, sent[1:]) and not _syntax(re.split(r"[\r\n]", line)[0]):
-            return [a.replace("\r\n", "\n") for a in sent[1:]]
-    elif not (tail and re.search(tail + r"[ \t]*[\r\n]", line)):   # another .cmd that passed the cut on to us
-        return None
-    return REFUSED.format(where="at a line break")
+    sent, _, _, bare = split(line)
+    head = re.split(r"[\r\n]", line)[0]
+    if _in_arguments(came, sent, head):
+        return _back(came, sent, bare, head) or REFUSED.format(where="at a line break")
+    if tail and re.search(tail + r"[ \t]*[\r\n]", line):   # another .cmd that passed the cut on to us
+        return REFUSED.format(where="at a line break")
+    return None
 
 
 def _line(pid):
@@ -116,7 +128,8 @@ def _line(pid):
 
 
 def restore():
-    """sys.argv as the caller sent it; a cut that cannot be put back ends the command with code 2."""
+    """sys.argv (and orig_argv, which utf8_mode counts the interpreter's flags by) as the caller sent it; a cut that
+    cannot be put back ends the command with code 2."""
     try:
         own, up = _line(os.getpid())
         parent, above = _line(up)
@@ -126,7 +139,19 @@ def restore():
     except (OSError, ValueError, AttributeError):
         return
     if isinstance(got, str):
-        sys.stderr.write(got + "\n")
-        sys.exit(2)
+        refuse(got)
     if got:
+        sys.orig_argv[len(sys.orig_argv) - len(sys.argv) + 1:] = got
         sys.argv[1:] = got
+
+
+def refuse(why):
+    sys.stderr.write(why + "\n")
+    sys.exit(2)
+
+
+def passes(argv):
+    """Before a program is started: a .cmd (npm's claude.cmd) would lose what stands after a line break, the denials
+    that follow the text among it (hosts/nested/claude compose). It is refused; other programs get the line whole."""
+    if argv[0].lower().endswith((".cmd", ".bat")) and any(re.search(r"[\r\n]", a) for a in argv[1:]):
+        refuse(REFUSED.format(where="at a line break"))

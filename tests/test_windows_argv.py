@@ -1,9 +1,10 @@
 """The text of a `hub` command that cmd.exe cut on its way through hub.cmd (platforms/windows_argv.py): the lines are
 those a Windows 11 machine gave for each way to start it; the live class starts them there."""
+import contextlib
+import io
 import json
 import os
 import runpy
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,13 +38,26 @@ class CutArguments(unittest.TestCase):
         for parent in (f'/c {HUB} send maps "one two\nthree" --fyi',             # Git Bash, Python
                        f'/c ""{HUB}" send maps "one two\nthree" --fyi"'):        # PowerShell, a quoted path
             self.assertEqual(self.whole(["send", "maps", "one two"], 'send maps "one two', parent), want)
-        self.assertEqual(self.whole(["send", "maps", "one"], "send maps one", f"/c {HUB} send maps one\ntwo --fyi"),
-                         ["send", "maps", "one\ntwo", "--fyi"])                  # Python quotes no text without a space
 
     def test_a_shell_string_with_the_text_in_quotes_is_whole_too(self):
         for flags in ("/c", "/d /s /c"):
             self.assertEqual(self.whole(["send", "maps", "one"], 'send maps "one', f'{flags} "hub send maps "one\ntwo" --fyi"'),
                              ["send", "maps", "one\ntwo", "--fyi"])
+
+    def test_the_command_of_a_second_hub_is_ours_too(self):
+        cmd = "C:\\hubs\\st\\cmd\\hub-beta.cmd"
+        self.assertEqual(self.whole(["send", "maps", "one"], 'send maps "one', f'/c {cmd} send maps "one\ntwo"'),
+                         ["send", "maps", "one\ntwo"])
+        self.refused(["send", "maps", "one"], "send maps one", f"/c {cmd} send maps one\ntwo")
+
+    def test_a_break_outside_quotes_is_refused_never_glued(self):
+        """A text Python gave no quotes, or the next line of a shell string: the same line for both."""
+        for parent in (f"/c {HUB} send maps one\ntwo --fyi", f'/c ""{HUB}" send maps one\ntwo --fyi"',
+                       "/c hub.cmd send maps one\ntwo"):
+            self.refused(["send", "maps", "one"], "send maps one", parent)
+        for parent in ('/c "hub send maps "one\ntwo"\necho done"', '/c "hub send maps "one\ntwo" > log"',
+                       f'/c {HUB} send maps "one\ntwo" & echo done'):
+            self.refused(["send", "maps", "one"], 'send maps "one', parent)
 
     def test_quotes_backslashes_breaks_and_flags_after_the_text(self):
         for came, sent, want in ((['say "a'], '"say \\"a\nb\\" z"', ['say "a\nb" z']),
@@ -69,6 +83,8 @@ class CutArguments(unittest.TestCase):
                 (["send", "maps", "a"], 'send maps "a"', f'/c {HUB} send maps "a\n"'),
                 (["status"], "status", '/c "hub status\nhub send maps "two words""'),   # a job of several lines
                 (["status"], "status", '/c "hub status & echo "a\nb""'),
+                (["status"], "status", f'/c "{HUB} status & echo "a\nb""'),
+                (["status"], "status", '/c C:\\x\\hub-report.cmd "one\ntwo"'),
                 (["status"], "status", '/c C:\\x\\report.cmd "one\ntwo"'),              # its own arguments were cut
                 (["send", "maps", '5" pipe'], 'send maps "5\\" pipe', f'/c {HUB} send maps "5\\" pipe'),
                 (["send", "maps", "hi"], 'send maps "hi', '/k'),
@@ -82,6 +98,28 @@ class CutArguments(unittest.TestCase):
         self.assertEqual(windows_argv.split(subprocess.list2cmdline(["hub", *words]))[0], ["hub", *words])
         self.assertEqual(windows_argv.split('x "a""b" c')[0], ["x", 'a"b', "c"])
 
+    def test_the_flags_of_python_stay_apart_from_the_text_put_back(self):
+        """windows.utf8_mode takes the interpreter's flags as orig_argv without the arguments."""
+        argv, orig = ["hub", "send", "one"], ["python", "-B", "hub", "send", "one"]
+        line = f'/c {HUB} send "one\ntwo" --a --b --c'
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "orig_argv", orig), \
+                mock.patch.object(windows_argv, "_line", side_effect=[(OWN + 'send "one', 7), (CMD + line, 8)]):
+            windows_argv.restore()
+        self.assertEqual(argv, ["hub", "send", "one\ntwo", "--a", "--b", "--c"])
+        self.assertEqual(orig[:len(orig) - len(argv)], ["python", "-B"])
+
+    def test_a_claude_cmd_is_not_started_with_a_text_it_would_lose(self):
+        """compose() puts the mini-hub's denials after the text: npm's claude.cmd would start without them."""
+        deny = ["--disallowedTools", "Bash(git push:*)"]
+        with mock.patch.object(windows.subprocess, "call", return_value=0) as call, mock.patch.object(windows.signal, "signal"), \
+                contextlib.redirect_stderr(io.StringIO()):
+            for argv, code, calls in ((["C:\\npm\\claude.CMD", "-p", "one\ntwo", *deny], 2, 0),
+                                      (["C:\\npm\\claude.cmd", "-p", "one two", *deny], 0, 1),
+                                      (["C:\\bin\\claude.exe", "-p", "one\ntwo", *deny], 0, 2)):
+                with self.assertRaises(SystemExit) as e:
+                    windows.exec_instead(argv)
+                self.assertEqual((e.exception.code, call.call_count), (code, calls))
+
 
 @unittest.skipUnless(os.name == "nt", "the cmd.exe of Windows")
 class ThroughCmd(unittest.TestCase):
@@ -90,17 +128,18 @@ class ThroughCmd(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.d = tempfile.mkdtemp(prefix="hub-cut-")
-        cls.addClassCleanup(shutil.rmtree, cls.d, True)
+        cls.addClassCleanup(platforms.current.rmtree, cls.d)
         root = os.path.dirname(os.path.dirname(os.path.abspath(platforms.__file__)))
         core = os.path.join(cls.d, "core")
         os.makedirs(os.path.join(core, "bin"))
         with open(os.path.join(core, "bin", "hub"), "w", encoding="utf-8") as f:
             f.write(f"import json, sys\nsys.path.insert(0, {root!r})\nimport platforms\nplatforms.current.nested_args()\n"
-                    "print(json.dumps(sys.argv[1:]))\n")
+                    "platforms.current.utf8_mode([__file__] + sys.argv[1:])\nprint(json.dumps(sys.argv[1:]))\n")
         setup = runpy.run_path(os.path.join(root, "deploy", "windows", "setup.py"))   # the hub.cmd the installer writes
         cls.cmd, _ = setup["scripts"](core, os.path.join(cls.d, "state"), sys.executable)
         cls.spaced, _ = setup["scripts"](core, os.path.join(cls.d, "my state"), sys.executable)   # started in quotes
-        cls.env = {**os.environ, "PATH": os.path.dirname(cls.cmd) + os.pathsep + os.environ["PATH"], "FOO": "1"}
+        cls.env = {**{k: v for k, v in os.environ.items() if k != "PYTHONUTF8"},   # utf8_mode starts it again
+                   "PATH": os.path.dirname(cls.cmd) + os.pathsep + os.environ["PATH"], "FOO": "1"}
 
     def run_it(self, args, **kw):
         return subprocess.run(args, env=self.env, capture_output=True, timeout=60, **kw)
@@ -108,15 +147,15 @@ class ThroughCmd(unittest.TestCase):
     def arrives(self, text, args, **kw):
         r = self.run_it(args, **kw)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(json.loads(r.stdout), ["send", "maps", text, "--fyi"])
+        self.assertEqual(json.loads(r.stdout), ["send", "maps", text, "--fyi", "--a", "b"])
 
-    TEXTS = ("one\ntwo", "one two\n\nthree", "say \"a\nb\" z", "\u03b1\u03b2 100%\nx & y ^ ! | > z", "\nlast\\")
+    TEXTS = ("one two\n\nthree", "say \"a\nb\" z", "\u03b1\u03b2 100%\nx & y ^ ! | > z", "\nthe last\\")
 
     def test_python_with_and_without_a_shell(self):
         for text in self.TEXTS:
             for cmd in (self.cmd, self.spaced):
-                self.arrives(text, [cmd, "send", "maps", text, "--fyi"])
-        self.arrives("one two\nthree", 'hub send maps "one two\nthree" --fyi', shell=True)
+                self.arrives(text, [cmd, "send", "maps", text, "--fyi", "--a", "b"])
+        self.arrives("one two\nthree", 'hub send maps "one two\nthree" --fyi --a b', shell=True)
 
     def test_git_bash(self):
         bash = windows._git_bash()
@@ -124,19 +163,21 @@ class ThroughCmd(unittest.TestCase):
             self.skipTest("no Git Bash")
         for text in self.TEXTS:
             with mock.patch.dict(self.env, HUB_TEST_TEXT=text):
-                self.arrives(text, [bash, "-c", 'hub.cmd send maps "$HUB_TEST_TEXT" --fyi'])
+                self.arrives(text, [bash, "-c", 'hub.cmd send maps "$HUB_TEST_TEXT" --fyi --a b'])
 
     def test_powershell(self):
         script = os.path.join(self.d, "p.ps1")
         for text in ("one\ntwo", "one two\n\nthree", "\u03b1\u03b2 100%\nx & y"):
             with open(script, "w", encoding="utf-8-sig", newline="") as f:
-                f.write(f"hub send maps '{text}' --fyi\nexit $LASTEXITCODE\n")
+                f.write(f"hub send maps '{text}' --fyi --a b\nexit $LASTEXITCODE\n")
             self.arrives(text, ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script])
 
     def test_a_cut_that_cannot_be_put_back_is_refused(self):
         r = self.run_it([self.cmd, "send", "maps", "a %FOO% b\nc"])
         self.assertEqual((r.returncode, r.stdout), (2, b""))
         self.assertIn(b"--file", r.stderr)
+        for cmd in (self.cmd, self.spaced):   # Python gives a text without a space no quotes
+            self.assertEqual(self.run_it([cmd, "send", "maps", "one\ntwo"]).returncode, 2)
         r = self.run_it([self.cmd, "send", "maps", 'say "a & b" z'])
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(r.stdout, b"")

@@ -987,8 +987,8 @@ def exec_instead(argv):
     """This process becomes the command argv (the hosts/nested/claude wrapper becomes the real claude). exec here is a new
     process, and this one would exit at once: the caller would get code 0 before the answer. As a child: its exit code is ours."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # the child gets Ctrl+C in the console too: when it exits, so do we
-    code = subprocess.call(argv)
-    sys.exit(_exit_code(code))
+    windows_argv.passes(argv)
+    sys.exit(_exit_code(subprocess.call(argv)))
 
 
 def spec_loader():
