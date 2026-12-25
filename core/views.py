@@ -515,7 +515,7 @@ class Reader:
             if item["seq"] < turn:
                 return   # this turn said nothing — the earlier result is not its
             if item["kind"] == "out" and not item.get("error"):
-                ownturns.told(sess, item)
+                ownturns.told(item, self.usage[name]["turns"])
                 self.touch(name, item)
                 return
 
