@@ -16,6 +16,7 @@ attaches to each session's next message only what it has not seen yet; the page 
   crashed or closed session too, and `hub session revive <name>` starts it in the new folder with the same conversation.
   It was refused as "unknown session", and a revive came up in the old folder and crashed again. Its other settings
   (model, level) say to revive it first. Needs `hub restart` — thanks: @parkjs1362 (issue #277)
+- Security: update. Needs `hub restart`
 - The critic (`hub critic`) now reads only what it was given: the draft, the `--evidence` files and one folder (`--dir`,
   without it your session's own). An evidence file opens itself, not the folder it lies in. The home folder, neighbour
   folders, the hub's data and what a link or `..` leads to are closed by the engine itself, not by a request in the

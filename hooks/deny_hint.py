@@ -101,6 +101,7 @@ def read_input():
     return sys.stdin.buffer.read().decode("utf-8", "replace")
 
 
+LIMIT = 120    # s of a call on Codex, as hooks/answer.LIMIT
 GIVEN = None   # the input read before the imports, for main()
 if __name__ == "__main__" and not on_codex():
     GIVEN = read_input()
@@ -124,8 +125,9 @@ def _refuse_uncaught(kind, e, tb):
     try:
         deny(f"The hub's ban hook failed ({kind.__name__}: {e}) — the call was not run. Retry; the refusal repeats — "
              "tell the hub.")
-    finally:
-        os._exit(0)
+    except BaseException:  # noqa: BLE001 — not said
+        os._exit(2)
+    os._exit(0)
 
 
 def core_model():
@@ -141,6 +143,10 @@ CORE_MODEL_HINT = ("The core's model has no tools: it only answers the question 
 
 if __name__ == "__main__" and on_codex():
     sys.excepthook = _refuse_uncaught   # before any import of the hub's code
+    import threading
+    _late = threading.Timer(LIMIT, _refuse_uncaught, (TimeoutError, f"{LIMIT} s", None))   # Codex's own limit is 600 s
+    _late.daemon = True
+    _late.start()
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
