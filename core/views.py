@@ -9,7 +9,7 @@ import re
 import time
 import unicodedata
 import uuid
-from core import appwatch, budget, carry, coretext, corewrite, deputies, deputyroute, executors, filerows, flow, forms, hubrun, i18n, journal, minihub, modprompt, reducer, schedule, tools
+from core import appwatch, budget, cardentry, carry, coretext, corewrite, deputies, deputyroute, executors, filerows, flow, forms, hubrun, i18n, journal, minihub, modprompt, reducer, schedule, tools
 from core import langdata, limitresume, machines, mcpwatch, owner, ownturns, parking, questions, refusals, secretfold, sessionrows, snapcut, specmode, spoken, system, toolsuggest
 # getattr: a process of v1.4.0 ("Files" during the update's self-check) imports this file with its own core.machines
 # in memory, without these names (tests/test_old_page_server)
@@ -1760,18 +1760,6 @@ def _answerer_text(who):
     return i18n.t("cli.show.who.session", name=who["name"]) if kind == "session" else str(who["name"])
 
 
-def _bus_card(ev, state):
-    """A card of the bus (busstate._card) as the question it is: its qN is the core's bus event, the card an ask of the
-    liaison or the hub (request_id bus-…), answered and closed like any card. No session holds it or its record — no
-    request_id: card_state says only that it no longer waits."""
-    qid = f"q{ev['seq']}"
-    name, held = next(((n, a) for n, s in ((state or {}).get("sessions") or {}).items()
-                       for a in [*(s.get("asks") or []), *(s.get("answered") or [])] if a.get("id") == qid), (None, {}))
-    return {**ev, "type": "permission.requested", "entity": name,
-            "data": {"request_id": held.get("request_id"), "tool": "AskUserQuestion", "interactive": True,
-                     "input": ((ev.get("data") or {}).get("card") or {}).get("input") or {}}}
-
-
 def _card_line(card, tz):
     """The state of a card as a line (cli.show.card_state): no empty brackets and no "?" for what is not known."""
     how = card["state"]
@@ -1830,26 +1818,24 @@ def entry(state_dir, ref, reader=None, tz=None, now=None):
     if not ev:
         return []
     when = _clock(ev["ts"], tz, year=True)
-    if kind == "q" and ev["type"].startswith("core.bus_") and isinstance((data.get("card") or {}).get("input"), dict):
-        # a question card of the bus (busstate._card); a contact's card (core.bus_join, core.bus_link_used) is no question
-        ev = _bus_card(ev, _with_removed(reader))
-        data = ev["data"]
+    if kind == "q" and ev["type"] != "permission.requested":   # a card of the core's own: the bus, a secret, a repository
+        ev = cardentry.of(state_dir, ev, _with_removed(reader)) or ev
+        data = ev.get("data") or {}
     if kind == "q" and ev["type"] == "permission.requested":
         out = [i18n.t("cli.show.entry_head", ref=ref, when=when, frm=ev.get("entity") or "?", to=i18n.t("cli.show.owner"))]
         card = card_state(state_dir, ev, _with_removed(reader), time.time() if now is None else now)
         out.append(_card_line(card, tz))   # right after the first line: `| head` does not hide it
         inp = data.get("input") or {}
         asked = inp.get("questions") if data.get("tool") == "AskUserQuestion" else None
-        if not asked:
+        if not asked and inp:
             out += ["", f"{data.get('tool')}: {json.dumps(inp, ensure_ascii=False)}"]
         for q in asked or []:
             out += ["", f"{q.get('header') + ': ' if q.get('header') else ''}{q.get('question', '')}"]
             out += [f"  - {o.get('label')}" + (f" — {o['description']}" if o.get("description") else "")
                     for o in q.get("options") or []]
         got, words = card.get("at"), card.get("words")
-        if got and got["type"] == "permission.answered":
-            answers = (got.get("data") or {}).get("answers") or {}
-            said = "; ".join(f"{k} → {v}" for k, v in answers.items()) or (got.get("data") or {}).get("behavior") or ""
+        said = cardentry.answer(got) if got else ""
+        if said:
             out += ["", i18n.t("cli.show.answer", when=_clock(got["ts"], tz, year=True), text=said)]
         elif words:   # the owner's words to the session closed it: no form answer in the journal
             out += ["", i18n.t("cli.show.answer", when=_clock(words["created"], tz, year=True),

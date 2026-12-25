@@ -34,6 +34,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   do: a separate secret with the exact address. So are a secret an earlier version saved, one without a value, and a field
   whose label has an invisible character. Before, the refusal spoke of "the secret's version and parts". The page needs
   `hub restart web`
+- `hub show qN` finds the cards the core itself puts up: a secret to another hub, a secret a session asks you for, "make the
+  folder a repository". It said there was nothing in the journal while the card was open, and a session could take it for
+  gone. The card's text and state are shown, never a secret's value. Works right after the update
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page

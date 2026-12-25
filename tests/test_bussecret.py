@@ -145,6 +145,46 @@ class Give(unittest.TestCase):
         for raw in self.wire.raw:
             self.assertNotIn(VALUE.encode(), raw)
 
+    def shown(self, hub, qid):
+        from types import SimpleNamespace
+        from core import views
+        with hub.env():
+            return views.entry(hub.h.state_dir, qid, SimpleNamespace(state=hub.st), tz="UTC")
+
+    def test_hub_show_finds_the_card_open_given_and_declined(self):
+        """`hub show qN` of a card for a secret said "nothing in the journal" while the card was open: a session took
+        it for gone. Its text and state are shown, never a value."""
+        a = self.a
+        ask(a)
+        card = card_of(a)
+        out = self.shown(a, card["id"])
+        self.assertEqual(out[1], "state: open — waits for the owner's answer")
+        text = "\n".join(out)
+        for part in ("deploy-token", "bee", "Recovery", "the stand's deploy", "Do not give"):
+            self.assertIn(part, text)
+        give(a, card)
+        out = self.shown(a, card["id"])
+        self.assertEqual(out[1], "state: answered by the owner (page)")
+        self.assertRegex(out[-1], r"^answer \(.*\): Give$")
+        self.assertIn("deploy-token", "\n".join(out))   # nobody holds it any more: its text is made from the event
+        for v in (VALUE, LOGIN, NOTE_FIELD, SEED):
+            self.assertNotIn(v, text + "\n".join(out))
+        relay_of_secrets(a)
+        ask(a, text="once more")
+        card = card_of(a)
+        give(a, card, "no")
+        self.assertRegex(self.shown(a, card["id"])[-1], r"^answer \(.*\): Do not give$")
+
+    def test_hub_show_finds_no_card_of_the_owners_own_press(self):
+        a = self.a
+        with a.env():
+            meta = vault.items(a.h.state_dir)["deploy-token"]
+        ev = a.rec("bus.secret_requested", {"press": True, "contact": "bee", "text": "k", "item": "deploy-token", "as":
+                                            "deploy-token", "rev": meta["rev"], "parts": bussecretcli.parts_of(meta),
+                                            "channel": "web", "owner": True})
+        self.assertIsNone(a.verdict(ev))
+        self.assertEqual(self.shown(a, f"q{ev['seq']}"), [])
+
     def test_the_session_it_is_passed_to_reads_its_name_and_how_to_use_it(self):
         a, b = self.a, self.b
         ask(a)
