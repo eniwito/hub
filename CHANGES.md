@@ -29,6 +29,11 @@ attaches to each session's next message only what it has not seen yet; the page 
   `cmd.exe` cut it at the first line break, and the sender still read "accepted". Where the rest cannot be put back, the
   command now refuses and names `--file` and stdin instead of sending a part. The `claude -p` of a session gets the same.
   Works right after the update, with no reinstall
+- A secret that cannot go to another hub now says why at once, both to a session (`hub send liaison --to … --secret …`) and
+  on "Give to a hub…" in Settings → Secrets. A site with a pattern (`https://*.stage.example.org`) is named, with what to
+  do: a separate secret with the exact address. So are a secret an earlier version saved, one without a value, and a field
+  whose label has an invisible character. Before, the refusal spoke of "the secret's version and parts". The page needs
+  `hub restart web`
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
