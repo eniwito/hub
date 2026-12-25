@@ -575,7 +575,7 @@ def on_turn(st, name, marker, head=None, fresh=True, now=None, also=None, ended=
         _also_woke(sess, woke, fresh)
         return
     _expect_answer(st, sess, msg, fresh)
-    # the riders of the core's batch (reducer._batch) route as the head, so each asker waits for this turn too. Not any
+    # the riders of the core's batch (queuebatch) route as the head, so each asker waits for this turn too. Not any
     # line read along (Claude Code glues stdin lines): a letter read with an answer that makes the turn a task's is
     # answered by the task's result (test_followup_once)
     for mid in msg.get("batch") or ():
