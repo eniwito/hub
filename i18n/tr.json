@@ -1590,7 +1590,7 @@
  "cli.send.no_session_near": "{name} oturumu yok — belki {near}?; var olanlar için — hub status",
  "cli.send.own_sleeper_woken": "{name} teslim etti ve uykuda: mesaj ona ulaşmaz — sizden aldığı tek görev olan {task} üzerinde yeniden çalışmak için uyandırıldı (hub session wake {name} --about {task} \"…\" ile aynı)",
  "cli.send.passed_minihub": "{ref} {name} yerine {got} oturumuna gitti: sahibin bir mini hub yürütücüsüne yazdıkları mini hub'a gider, o da iletir",
- "cli.send.restart_held": "hub yeniden başlatılmak üzere: {ref}, hemen ardından, en geç {time} itibarıyla {name} adlı alıcıya gider; acilse — hub send --now (hub, sahip)",
+ "cli.send.restart_held": "hub yeniden başlatılmak üzere: {ref}, hemen ardından, en geç {time} itibarıyla {name} adlı alıcıya gider; acilse — hub route {ref} now (hub, sahip)",
  "cli.send.task_or_hub": "--about ve --for bu hub'ın bir görevine ya da oturumuna, --to, --thread ve --attach ise irtibatçı üzerinden başka bir hub'a gider: bir mesajda yalnızca biri",
  "cli.send.to_closed": "{name} oturumu kapalı: mesaj iletilemez. Geri getirmek için — hub session revive {name} (hub); kimler var — hub status",
  "cli.send.to_failed": "{name} oturumu çöktü: mesaj iletilemez. Geri getirmek için — hub session revive {name} (hub); kimler var — hub status",

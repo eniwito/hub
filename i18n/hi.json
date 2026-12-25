@@ -1590,7 +1590,7 @@
  "cli.send.no_session_near": "कोई सत्र {name} नहीं — शायद {near}?; कौन-कौन मौजूद हैं — hub status",
  "cli.send.own_sleeper_woken": "{name} कार्य सौंप चुका है और निद्रा में है: संदेश उस तक नहीं पहुँचता — {task} पर दोबारा काम के लिए जगाया गया, जो आपसे मिला उसका एकमात्र कार्य है (hub session wake {name} --about {task} \"…\" के समान)",
  "cli.send.passed_minihub": "{ref} {name} के बजाय {got} को गया: मिनी-हब के निष्पादक के लिए उपयोगकर्ता के संदेश मिनी-हब को जाते हैं, वह उन्हें आगे भेजता है",
- "cli.send.restart_held": "हब का पुनरारंभ होने वाला है: {ref} उसके तुरंत बाद {name} को जाएगा, अधिकतम {time} तक; ज़रूरी हो तो — hub send --now (हब, उपयोगकर्ता)",
+ "cli.send.restart_held": "हब का पुनरारंभ होने वाला है: {ref} उसके तुरंत बाद {name} को जाएगा, अधिकतम {time} तक; ज़रूरी हो तो — hub route {ref} now (हब, उपयोगकर्ता)",
  "cli.send.task_or_hub": "--about और --for इस हब के किसी कार्य या सत्र को जाते हैं, --to, --thread और --attach दूत के ज़रिए किसी दूसरे हब को: एक संदेश में इनमें से एक ही",
  "cli.send.to_closed": "सत्र {name} बंद है: संदेश नहीं पहुँचाया जा सकता। वापस लाने के लिए — hub session revive {name} (हब); कौन है — hub status",
  "cli.send.to_failed": "सत्र {name} विफल हो गया है: संदेश नहीं पहुँचाया जा सकता। वापस लाने के लिए — hub session revive {name} (हब); कौन है — hub status",

@@ -24,7 +24,7 @@ wait for it.
 """
 import re
 
-from core import chain, coretext, cutout, enginenote, forms, guards, langdata, modrun
+from core import chain, coretext, cutout, cutturn, enginenote, forms, guards, langdata, modrun, parking
 from core.coretext import T
 from core.tools import Rejected
 
@@ -538,10 +538,10 @@ def lets_through(st, m):
 def held_until(st, m, now):
     """Until when the hold keeps this queued message, or None: only at a free session (at a busy one it waits for the
     end of the turn, at a sleeping one for the process) and only while the period lasts. For whoever shows the queue."""
-    if m.get("state") != "queued" or m.get("handover") or not holds_turns(st, now) or lets_through(st, m):
+    if not cutturn.typable(m) or not holds_turns(st, now) or lets_through(st, m):
         return None
     sess = st["sessions"].get(m.get("session") or "") or {}
-    return turns_held_until(st, now) if sess.get("state") == "idle" and not sess.get("compacting") else None
+    return turns_held_until(st, now) if sess.get("state") == "idle" and not parking.compacting(sess, now) else None
 
 
 def _held_at(st, end):

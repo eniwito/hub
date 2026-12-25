@@ -1601,7 +1601,7 @@
  "cli.send.no_session_near": "no existe la sesión {name} — ¿quizá {near}?; para ver cuáles existen — hub status",
  "cli.send.own_sleeper_woken": "{name} ya ha entregado y está dormida: el mensaje no le llega; se ha despertado para rehacer {task}, su única tarea de usted (igual que hub session wake {name} --about {task} \"…\")",
  "cli.send.passed_minihub": "{ref} llegó a {got}, no a {name}: lo que el titular dice a un ejecutor de un minihub va al minihub, que se lo transmite",
- "cli.send.restart_held": "el hub está a punto de reiniciarse: {ref} irá a {name} justo después, como muy tarde a las {time}; si es urgente — hub send --now (el hub, el titular)",
+ "cli.send.restart_held": "el hub está a punto de reiniciarse: {ref} irá a {name} justo después, como muy tarde a las {time}; si es urgente — hub route {ref} now (el hub, el titular)",
  "cli.send.task_or_hub": "--about y --for van a una tarea o una sesión de este hub; --to, --thread y --attach, a otro hub a través del enlace: solo uno de ellos por mensaje",
  "cli.send.to_closed": "la sesión {name} está cerrada: no se puede entregar el mensaje. Para recuperarla: hub session revive {name} (el hub); quién hay: hub status",
  "cli.send.to_failed": "la sesión {name} ha fallado: no se puede entregar el mensaje. Para recuperarla: hub session revive {name} (el hub); quién hay: hub status",

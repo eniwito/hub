@@ -1574,7 +1574,7 @@
  "cli.send.no_session_near": "没有会话 {name} — 或许是 {near}？查看现有会话 — hub status",
  "cli.send.own_sleeper_woken": "{name} 已交付并处于休眠：消息送达不了它——已将其唤醒以返工 {task}，即你交给它的唯一任务（等同于 hub session wake {name} --about {task} \"…\"）",
  "cli.send.passed_minihub": "{ref} 已发给 {got}，而不是 {name}：所有者发给迷你 Hub 执行者的消息会先交给迷你 Hub，由它转达",
- "cli.send.restart_held": "Hub 即将重启：{ref} 将在重启后立即发给 {name}，最迟 {time}；紧急情况请用 hub send --now（仅限 Hub 和所有者）",
+ "cli.send.restart_held": "Hub 即将重启：{ref} 将在重启后立即发给 {name}，最迟 {time}；紧急情况请用 hub route {ref} now（仅限 Hub 和所有者）",
  "cli.send.task_or_hub": "--about 和 --for 发给本 Hub 的任务或会话，--to、--thread 和 --attach 通过联络员发给另一个 Hub：一条消息只能用其中一类",
  "cli.send.to_closed": "会话 {name} 已关闭：消息无法送达。恢复——hub session revive {name}（由 Hub 执行）；查看现有会话——hub status",
  "cli.send.to_failed": "会话 {name} 已失败：消息无法送达。恢复——hub session revive {name}（由 Hub 执行）；查看现有会话——hub status",

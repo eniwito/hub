@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from core import reducer, restart, snapcut, spool
+from core import machines, reducer, restart, snapcut, spool
 from modules.watch import watch
 from tests.test_watch import OWNER, journal
 
@@ -153,6 +153,32 @@ class Said(Base):
         self.assertIsNone(self.record("for the busy one", self.seq))
         self.ev("message.received", None, to="b", text="from the owner", **OWNER)
         self.assertIsNone(self.record("from the owner", self.seq))
+
+    def test_a_line_that_waits_for_more_than_the_restart_is_not_promised(self):
+        self.waiting_restart()
+        self.ev("message.received", None, to="b", text="next step", **FROM_A)
+        (m,) = [m for m in self.st["messages"].values() if m["text"] == "next step"]
+        m["settle"] = True   # a continuation after a crash waits for the core to settle, anew from every start (core/cutturn.py)
+        self.assertIsNone(self.record("next step", self.seq))
+        m.pop("settle")
+        self.st["sessions"]["b"]["compacting"] = self.seq   # /compact runs: the queue waits for it
+        self.assertIsNone(self.record("next step", self.seq))
+        self.st["sessions"]["b"]["compacting"] = self.seq - machines.COMMAND_CONFIRM_SECONDS   # its result never came
+        self.assertIsNotNone(self.record("next step", self.seq))
+
+    def test_the_way_out_it_names_sends_that_very_message(self):
+        self.waiting_restart()
+        self.ev("message.received", None, to="b", text="stop", **FROM_A)
+        (m,) = [m for m in self.st["messages"].values() if m["text"] == "stop"]
+        with mock.patch("time.time", return_value=self.seq):
+            self.assertIn(f"hub route {m['id']} now", restart.held_word(self.st, m, "b", m["id"]))
+        self.assertIsNotNone(self.ev("message.routed", m["id"], route="now", **FROM_A))   # not by a session
+        self.assertIsNone(self.ev("message.routed", m["id"], route="now", channel="session", owner=False, sender="hub"))
+        self.assertEqual(self.msg("stop"), "typing")   # that one, not a second copy
+
+    def test_a_session_may_not_send_urgent_itself(self):
+        self.waiting_restart()
+        self.assertIsNotNone(self.ev("message.received", None, to="b", text="stop", now=True, **FROM_A))
 
     def test_the_terminal_says_it_in_the_owners_zone(self):
         self.ev("owner.settings", None, timezone="Asia/Tokyo")
