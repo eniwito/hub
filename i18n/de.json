@@ -7873,6 +7873,8 @@
  "web.secrets.pin_lock": "Geheimnisse sperren",
  "web.secrets.pin_locked": "Zu viele Fehlversuche: Versuchen Sie es in {minutes} Min. erneut",
  "web.secrets.pin_new": "Neue PIN",
+ "web.secrets.pin_not_added": "Vor dem Speichern gesperrt: Das neue Secret wurde nicht hinzugefügt. Geben Sie die PIN ein und fügen Sie es erneut hinzu",
+ "web.secrets.pin_not_saved": "Vor dem Speichern gesperrt: Die Änderungen an „{name}“ wurden nicht gespeichert. Geben Sie die PIN ein und nehmen Sie sie erneut vor",
  "web.secrets.pin_open": "Öffnen",
  "web.secrets.pin_row": "PIN",
  "web.secrets.pin_row_hint": "Öffnet diesen Tab. Agenten brauchen sie nicht",

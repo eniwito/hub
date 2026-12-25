@@ -7936,6 +7936,8 @@
  "web.secrets.pin_lock": "Bloquear secretos",
  "web.secrets.pin_locked": "Demasiados intentos fallidos: vuelva a intentarlo en {minutes} min",
  "web.secrets.pin_new": "Nuevo PIN",
+ "web.secrets.pin_not_added": "Se bloqueó antes de guardar: el nuevo secreto no se añadió. Introduzca el PIN y vuelva a añadirlo",
+ "web.secrets.pin_not_saved": "Se bloqueó antes de guardar: los cambios en «{name}» no se guardaron. Introduzca el PIN y vuelva a hacerlos",
  "web.secrets.pin_open": "Abrir",
  "web.secrets.pin_row": "PIN",
  "web.secrets.pin_row_hint": "Abre esta pestaña. Los agentes no lo necesitan",

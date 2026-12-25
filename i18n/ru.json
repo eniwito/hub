@@ -5998,6 +5998,8 @@
  "web.secrets.pin_is_set": "PIN уже задан",
  "web.secrets.pin_lock": "Закрыть секреты",
  "web.secrets.pin_locked": "Слишком много неверных попыток: попробуйте через {minutes} мин",
+ "web.secrets.pin_not_saved": "Секреты закрылись раньше сохранения: изменения в «{name}» не сохранены. Введите PIN и внесите их снова",
+ "web.secrets.pin_not_added": "Секреты закрылись раньше сохранения: новый секрет не добавлен. Введите PIN и добавьте его снова",
  "web.secrets.pin_new": "Новый PIN",
  "web.secrets.pin_open": "Открыть",
  "web.secrets.pin_row": "PIN",

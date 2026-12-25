@@ -8341,6 +8341,8 @@
  "web.secrets.pin_lock": "قفل الأسرار",
  "web.secrets.pin_locked": "محاولات خاطئة كثيرة: حاول مجددًا بعد {minutes} دقيقة",
  "web.secrets.pin_new": "رمز PIN جديد",
+ "web.secrets.pin_not_added": "تم القفل قبل الحفظ: لم يُضف السر الجديد. أدخل رمز PIN وأضفه مرة أخرى",
+ "web.secrets.pin_not_saved": "تم القفل قبل الحفظ: لم تُحفظ التغييرات على «{name}». أدخل رمز PIN وأعد إجراءها",
  "web.secrets.pin_open": "فتح",
  "web.secrets.pin_row": "PIN",
  "web.secrets.pin_row_hint": "يفتح علامة التبويب هذه. لا يحتاجه الوكلاء",

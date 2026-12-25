@@ -8106,6 +8106,8 @@
  "web.secrets.pin_is_set": "PIN уже задано",
  "web.secrets.pin_lock": "Закрити секрети",
  "web.secrets.pin_locked": "Забагато невдалих спроб: спробуйте за {minutes} хв",
+ "web.secrets.pin_not_added": "Заблоковано до збереження: новий секрет не додано. Введіть PIN і додайте його знову",
+ "web.secrets.pin_not_saved": "Заблоковано до збереження: зміни в «{name}» не збережено. Введіть PIN і внесіть їх знову",
  "web.secrets.pin_new": "Новий PIN",
  "web.secrets.pin_open": "Відкрити",
  "web.secrets.pin_row": "PIN",

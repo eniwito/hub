@@ -7895,6 +7895,8 @@
  "web.secrets.pin_lock": "Bloquear segredos",
  "web.secrets.pin_locked": "Tentativas erradas demais: tente de novo em {minutes} min",
  "web.secrets.pin_new": "Novo PIN",
+ "web.secrets.pin_not_added": "Bloqueado antes de salvar: o novo segredo não foi adicionado. Digite o PIN e adicione-o novamente",
+ "web.secrets.pin_not_saved": "Bloqueado antes de salvar: as alterações em “{name}” não foram salvas. Digite o PIN e faça-as novamente",
  "web.secrets.pin_open": "Abrir",
  "web.secrets.pin_row": "PIN",
  "web.secrets.pin_row_hint": "Abre esta aba. Os agentes não precisam dele",

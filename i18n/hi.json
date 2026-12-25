@@ -7873,6 +7873,8 @@
  "web.secrets.pin_lock": "सीक्रेट्स बंद करें",
  "web.secrets.pin_locked": "बहुत सारी ग़लत कोशिशें: {minutes} मिनट बाद फिर कोशिश करें",
  "web.secrets.pin_new": "नया PIN",
+ "web.secrets.pin_not_added": "सहेजने से पहले लॉक हो गया: नया सीक्रेट नहीं जोड़ा गया। PIN दर्ज करें और उसे फिर से जोड़ें",
+ "web.secrets.pin_not_saved": "सहेजने से पहले लॉक हो गया: “{name}” में किए बदलाव सहेजे नहीं गए। PIN दर्ज करें और बदलाव फिर से करें",
  "web.secrets.pin_open": "खोलें",
  "web.secrets.pin_row": "PIN",
  "web.secrets.pin_row_hint": "यह टैब खोलता है। एजेंटों को इसकी ज़रूरत नहीं",

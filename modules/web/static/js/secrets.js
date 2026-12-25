@@ -55,8 +55,16 @@ function shut(tell = true) {
   clearTimeout(pinTimer);
   if (tell) chan?.postMessage("lock");
   if (info && info.pin === "open") info = { ...info, pin: "locked", items: [] };
-  if (win) { win.dirty = false; win.dlg.close(); } else draw();
+  if (win) closeLocked(); else draw();
   load(true);
+}
+
+// the window under the PIN's end closes as it does after "Save": what was changed in it and is not saved is said over the
+// PIN's form (the values typed go, as everything shown)
+function closeLocked() {
+  if (win.dirty) pinSaid = t(win.isNew ? "web.secrets.pin_not_added" : "web.secrets.pin_not_saved", { name: win.m.name });
+  win.dirty = false;
+  win.dlg.close();
 }
 
 // a refusal of the PIN (403 code "pin"): this browser is closed — the tab shuts
@@ -103,7 +111,7 @@ async function load(force = false) {
   if (was === "open" && info && info.pin !== "open") {   // the time ran out, or the PIN changed elsewhere
     gen += 1;
     forget();
-    if (win) { win.dirty = false; win.dlg.close(); }   // its close draws
+    if (win) closeLocked();   // its close draws
     else draw();
   } else draw();
   window.dispatchEvent(new Event("hub-secrets"));   // the count in the side column of Settings
@@ -328,7 +336,12 @@ function leave() {
   confirmDlg(t("web.secrets.discard_title"), t("web.secrets.discard_text"), t("web.secrets.discard_ok"), () => win?.dlg.close(), "");
 }
 
-function touched() { if (win) win.dirty = true; }
+// data-unsaved: an updated page waits with its reload (api.js unsaved) — a tick or a kind chosen is no text in a field
+function touched() {
+  if (!win) return;
+  win.dirty = true;
+  win.dlg.dataset.unsaved = "";
+}
 
 // the window's line under its buttons: an error, "Copied"; nothing else is redrawn — what was typed stays
 function say(text, bad) {
