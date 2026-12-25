@@ -57,7 +57,8 @@ attaches to each session's next message only what it has not seen yet; the page 
   before. Works for running sessions right after the update
 - A question card: if you typed your own answer, changed your mind and tapped a ready option, the option goes and the
   leftover text in the field is cleared (before, the text went instead of the option); typing in the field takes the
-  picked option off, so what is shown is what is sent — thanks: @Scremliss (PR #282)
+  picked option off, so what is shown is what is sent. Tapped by accident: take the pick off and your text is back in the
+  field; it also comes back when the answer was refused. Reload the page — thanks: @Scremliss (PR #282)
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the

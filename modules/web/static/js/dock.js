@@ -233,8 +233,7 @@ export function ownerCards(s) {
     const mine = !!on && c.dataset.key === "card:" + on, b = c.querySelector(".card-aim");
     // the aim left a one-question card by any way (a reply, another feed's card): its waiting pick is unmarked, so a
     // tap on the same option answers again
-    if (!mine && c.classList.contains("aimed") && c.classList.contains("instant") && !c.dataset.sending)
-      for (const x of c.querySelectorAll("input[type=radio]:checked")) x.checked = false;
+    if (!mine && c.classList.contains("aimed") && c.classList.contains("instant") && !c.dataset.sending) c.__unpick();
     c.classList.toggle("aimed", mine);
     if (b) {
       const k = c.dataset.key.slice(5);
