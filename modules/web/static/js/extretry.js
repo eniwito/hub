@@ -17,12 +17,15 @@ async function answer(url) {
 }
 
 // until take() says it is done: url() — what to ask for, gone() — nobody needs it any more, idle() — not now, refuse(status) — the hub answers and
-// the file is still of no use (status: its 4xx, or 200)
-async function untilServed({ url, gone, idle = () => false, take, refuse }) {
+// the file is still of no use (status: its 4xx, or 200), unless instead() has one more address for a 4xx
+async function untilServed({ url, gone, idle = () => false, take, refuse, instead = () => false }) {
   for (let n = 0, misses = 0; !gone(); n += 1) {
     const status = idle() ? 0 : await answer(url());
     if (gone()) return;
-    if (status >= 400) return refuse(status);
+    if (status >= 400) {
+      if (instead()) continue;
+      return refuse(status);
+    }
     if (status && await take()) return;
     misses = status ? misses + 1 : 0;
     if (misses === MISSES) return refuse(status);
@@ -45,15 +48,20 @@ export async function load(url) {
 
 // the code of a plugin whose first load failed with `err`: by its own address first. A browser may remember a failed module for
 // the life of the page, a file imported by main.js too, so every second try takes another address for the whole folder, not for
-// main.js alone: "./" in it, its slash escaped (else the browser drops it), is the same folder for the hub, and "./lib.js"
-// imported from there follows (not a file outside the folder: "../../static/…" and "/static/…" come by the plugin's own address)
+// main.js alone: "./" before the plugin's name, its slash escaped (else the browser drops it), is the same folder for the hub
+// (pagecache.plugin_path) and as deep as the plugin's own, so "./lib.js" and "../../static/…" imported from there both follow.
+// A hub not restarted since the update does not know it (a 4xx): then "./" goes after the folder, where only "./lib.js" follows
 const folders = new Map();   // plugin -> how many such addresses were used: one that comes back does not meet a remembered one
 export function codeAgain(name, err, { record, came, failed }) {
-  let other = false;
-  const folder = () => (other ? `${".%2F".repeat(folders.get(name))}/` : "");
-  const url = () => `${record().base}${folder()}${record().main}`;
+  let other = false, older = false;
+  const url = () => {
+    const { base, main } = record(), dots = other ? ".%2F".repeat(folders.get(name)) : "";
+    if (older && other) return `${base}${dots}/${main}`;
+    return `${base.replace(/^\/[^/]+\//, (root) => root + dots)}${main}`;
+  };
+  const instead = () => other && !older && (older = true);
   const next = () => { other = !other; if (other) folders.set(name, (folders.get(name) || 0) + 1); };
-  return untilServed({ url, gone: () => !record(), refuse: () => failed(err),
+  return untilServed({ url, instead, gone: () => !record(), refuse: () => failed(err),
     take: async () => {
       const got = await load(url());
       if (!record()) return true;

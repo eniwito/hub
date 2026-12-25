@@ -473,6 +473,9 @@ class Page(unittest.TestCase):
             f.write(b"0123456789")
         self.assertEqual(h.req("GET", "/mod/todo/web/intro.mp4", headers={"Range": "bytes=2-4"}), (206, b"234"))
         self.assertEqual(h.req("GET", "/mod/todo/web/%2e%2e/module.json")[0], 404)
+        self.assertEqual(h.req("GET", "/mod/.%2Ftodo/web/main.js"), (200, js))   # the page's other address of the same file
+        for bad in ("/mod/..%2Ftodo/web/main.js", "/mod/.%252Ftodo/web/main.js", "/mod/.%2Ftodo/web/..%2Fmodule.json"):
+            self.assertEqual(h.req("GET", bad)[0], 404, bad)
         self.assertEqual(h.req("GET", "/mod/todo/web/intro.exe")[0], 404)
 
 

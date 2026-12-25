@@ -20,14 +20,17 @@ SEE = {"eval": f"{PROBLEMS}.then((p) => {{ window.__problems = p; }}), 1"}
 class PluginRetry(PageInChrome):
     def setUp(self):
         super().setUp()
-        self.fail, self.asked, self.names = {}, [], None
+        self.fail, self.asked, self.names, self.older = {}, [], None, False
         self.dir = os.path.join(self.state, "plug-late")
         os.makedirs(self.dir)
         cls, web = self.server.RequestHandlerClass, self.web
         get, listed = cls.do_GET, web.extensions
 
         def do_GET(h):
-            path = unquote(h.path.split("?")[0]).replace("/./", "/").replace("//", "/")   # /ext/late/.%2F/main.js too
+            path = unquote(h.path.split("?")[0]).replace("/./", "/").replace("//", "/")   # /ext/.%2Flate/main.js too
+            if self.older and h.path.startswith("/ext/.%2F"):   # a page server from before that address
+                self.asked.append(("older", h.path))
+                return h.send(404, b'{"error":"no file"}')
             if path.startswith("/ext/late/"):
                 name = path[len("/ext/late/"):]
                 self.asked.append((name, h.path))
@@ -70,13 +73,14 @@ class PluginRetry(PageInChrome):
         self.assertEqual((got[3]["eval"], got[6]["eval"]), (1, []))
 
     def test_a_file_imported_by_main_comes_back_too(self):
-        self.plugin(self.code("import { n } from './lib.js'; window.__lib = n;"), lib_js="export const n = 7;\n")
+        self.plugin(self.code("import { n } from './lib.js'; import { clock } from '../../static/js/clock.js'; window.__lib = [n, typeof clock];"),
+                    lib_js="export const n = 7;\n")
         self.fail = {"lib.js": 5}
         got = self.open({"until": HERE, "ms": 20000}, {"eval": "[window.__lib, window.__reg]"})
         self.assertTrue(got[1]["until"], self.asked)
-        self.assertEqual(got[2]["eval"], [7, 1])
-        # the plugin's own address, then another one for the whole folder: a browser may remember the failed file
-        self.assertTrue(any("%2F" in raw for n, raw in self.asked if n == "lib.js"), self.asked)
+        self.assertEqual(got[2]["eval"], [[7, "function"], 1])
+        # the plugin's own address, then another one for the whole folder, as deep as its own: a browser may remember the failed file
+        self.assertIn(("lib.js", "/ext/.%2Flate/lib.js"), self.asked)
 
     def test_a_file_from_outside_the_folder_and_the_word_in_plugins_until_the_code_comes(self):
         self.plugin(self.code("import { clock } from '../../static/js/clock.js'; window.__clock = typeof clock;"))
@@ -88,6 +92,16 @@ class PluginRetry(PageInChrome):
                         {"until": "!!window.__problems", "ms": 3000}, {"eval": "[window.__problems.length, window.__clock]"})
         self.assertTrue(got[0]["until"], self.asked)
         self.assertEqual(got[4]["eval"], [0, "function"])
+
+    def test_a_page_server_from_before_the_other_address_still_gives_the_folder(self):
+        self.older = True
+        self.plugin(self.code("import { n } from './lib.js'; window.__lib = n;"), lib_js="export const n = 7;\n")
+        self.fail = {"lib.js": 5}
+        got = self.open({"until": HERE, "ms": 20000}, {"eval": "[window.__lib, window.__reg]"})
+        self.assertTrue(got[1]["until"], self.asked)
+        self.assertEqual(got[2]["eval"], [7, 1])
+        self.assertEqual([raw for n, raw in self.asked if n == "older"], ["/ext/.%2Flate/main.js"])
+        self.assertIn(("lib.js", "/ext/late/.%2F/lib.js"), self.asked)
 
     def test_a_sheet_of_a_running_plugin_comes_back_after_the_plugin_was_away(self):
         self.plugin(self.code(), css=["a.css"], a_css=":root { --column: 333px; }")

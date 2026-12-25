@@ -6,6 +6,9 @@ The "### For sessions" subsection under a date is what changed for the sessions 
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
 ## 2026-12-25
+- A plugin whose code did not come while the hub was restarting now starts by itself in older browsers too (seen in Chrome
+  148 and 153) when it uses files of the page: it stayed out until the page was reloaded. Needs `hub restart web` and a
+  reload of the page — thanks: @visualpharm
 - A chat: a find of the chat's search stays on the screen while the page still looks for the place you had read to before a
   reload; the way back to that place no longer takes you away from it. And a path to a picture that is not there no longer
   shows as a broken preview when you come back to the chat. Needs a reload of the page
@@ -13,6 +16,7 @@ attaches to each session's next message only what it has not seen yet; the page 
   crashed or closed session too, and `hub session revive <name>` starts it in the new folder with the same conversation.
   It was refused as "unknown session", and a revive came up in the old folder and crashed again. Its other settings
   (model, level) say to revive it first. Needs `hub restart` — thanks: @parkjs1362 (issue #277)
+- Security: update. Needs `hub restart`
 - While you are away, the hub's turn on a card a session left for you no longer shows up as a reply. Before, the hub
   often wrote a line such as "I leave card q12 to you" before its «—», so the line appeared in the hub's feed and in
   Telegram, and the card it named was often gone by the time you looked. Now a turn that took only the core's
