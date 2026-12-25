@@ -34,6 +34,7 @@ attaches to each session's next message only what it has not seen yet; the page 
   narrower they are in a sheet under the "⋯" button, with the whole name as its heading. "Code checked" and what the hub
   calls itself are under the name. On a wider screen nothing changes. Reload the page.
   — thanks: @visualpharm (PR #260)
+- On a phone a tap beside the sheet of a menu only closes the sheet. Reload the page.
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page

@@ -29164,9 +29164,53 @@ class PageInChrome(test_web.WebTest):
             got = self.page({"go": "about:blank", "look": None}, {"size": [390, 844]},
                             {"go": f"http://127.0.0.1:{self.port}/#/hub/maps", "init": init, **({"look": None} if look == "clean" else {})},
                             {"until": "document.querySelector('main > .head .bus-more')?.offsetWidth > 0 && document.fonts.status === 'loaded'", "ms": 10000},
-                            more, sheet, more, sheet, more, sheet, {"mclick": "main > .feed, main .bus-feed"}, sheet)
+                            more, sheet, {**more, "under": ".gpop-dim"}, sheet, more, sheet, {"mclick": "main > .feed, main .bus-feed", "under": ".gpop-dim"}, sheet)
             with self.subTest(look=look, how=how):
                 self.assertEqual([x["eval"] for x in got if "eval" in x], [1, 0, 1, 0], got)   # and a press outside closes it as before
+
+    def test_a_tap_on_the_dimmed_page_under_a_sheet_only_closes_the_sheet(self):
+        # the dimming was only the sheet's shadow and took no tap: "Codes match" of a hub not checked yet was pressed through it
+        init = self.feed_stand(rows=[], verified=False) + ("; (() => { const of = window.fetch; window.__acts = []; window.fetch = (u, o) => { "
+            "if (u === '/api/bus/act') { const b = JSON.parse(o.body); if (b.op === 'verify') { window.__acts.push(b.op); "
+            "return Promise.resolve(new Response('{\"ok\":true}')); } } return of(u, o); }; })()")
+        for n in ("maps-dev", "maps-ui"):
+            self.ev("session.requested", n, session_id=n, cwd="/w", channel="cli", owner=True)
+            self.ev("session.started", n, session_id=n)
+        row = lambda n: '#list li:is([data-s="%s"], [data-m="%s"]) > .srow' % (n, n)
+        match = "[...document.querySelectorAll('main .btn')].find((b) => b.textContent === 'Codes match')"
+        state = {"eval": "[document.querySelectorAll('.gpop').length, window.__acts.length, location.hash]"}
+        for look in ("clean", "classic"):
+            base = [{"go": "about:blank", "look": None}, {"size": [390, 844]}, {"motion": "reduce"}]
+            on = {"init": init, **({"look": None} if look == "clean" else {})}
+            got = self.page(*base, {"go": f"http://127.0.0.1:{self.port}/#/hub/maps", **on},
+                            {"until": "document.querySelector('main > .head .bus-more')?.offsetWidth > 0 && !!%s" % match, "ms": 10000},
+                            {"eval": "%s.id = 'match', 1" % match},
+                            {"tap": "main > .head .bus-more"}, state, {"tap": "#match", "under": ".gpop-dim"}, state, {"tap": "#match"}, state)
+            with self.subTest(look=look, sheet="hub"):   # the first tap closes, the next one is a tap on the page again
+                self.assertEqual([x["eval"] for x in got if isinstance(x.get("eval"), list)],
+                                 [[1, 0, "#/hub/maps"], [0, 0, "#/hub/maps"], [0, 1, "#/hub/maps"]], got)
+            at = "(() => { const r = %s.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()" % match
+            x, y = self.page({"size": [390, 844]}, {"eval": at})[-1]["eval"]
+            more, rest = [{"tap": "main > .head .bus-more"}, state], [{"sleep": 600}, state]
+            got = self.page({"size": [390, 844]}, *more, {"swipe": [x, y, x + 9, y]}, *rest,   # a finger that rolls a little is still a tap for the browser
+                            *more, {"swipe": [x, y, x, y], "hold": True}, {"sleep": 700}, {"lift": 1}, *rest,
+                            *more, {"swipe": [x, y, x, y + 90]}, *rest,
+                            *more, {"rclick": "#match"}, *rest)
+            with self.subTest(look=look, sheet="hub, a finger that rolls, stays, moves; a right click"):
+                self.assertEqual([x["eval"][:2] for x in got if "eval" in x], [[1, 1], [0, 1]] * 4, got)
+            got = self.page(*base, {"go": f"http://127.0.0.1:{self.port}/#/sessions", **on},
+                            {"until": "!!document.querySelector('%s')" % row("maps-dev"), "ms": 10000},
+                            {"press": row("maps-ui"), "ms": 700}, {"sleep": 700}, state, {"tap": row("maps-dev"), "under": ".gpop-dim"}, {"sleep": 200}, state,
+                            {"tap": row("maps-dev")}, {"until": "location.hash === '#/s/maps-dev'", "ms": 5000}, state)
+            with self.subTest(look=look, sheet="row"):
+                self.assertEqual([x["eval"] for x in got if "eval" in x],
+                                 [[1, 0, "#/sessions"], [0, 0, "#/sessions"], [0, 0, "#/s/maps-dev"]], got)
+            got = self.page(*base[:1], {"size": [1300, 844]}, base[2], {"go": f"http://127.0.0.1:{self.port}/#/s/maps-ui", **on},
+                            {"until": "!!document.querySelector('%s')" % row("maps-dev"), "ms": 10000},
+                            {"rclick": row("maps-ui")}, state, {"mclick": row("maps-dev")},
+                            {"until": "location.hash === '#/s/maps-dev'", "ms": 5000}, state, {"motion": "no-preference"})
+            with self.subTest(look=look, sheet="a menu on a wide screen"):   # as before: closes, and the click counts
+                self.assertEqual([x["eval"] for x in got if "eval" in x], [[1, 0, "#/s/maps-ui"], [0, 0, "#/s/maps-dev"]], got)
 
     def test_a_right_click_on_a_linked_hub_in_the_list_offers_rename_and_the_contact_like_a_session_row(self):
         # owner 02.11: the menu of the sessions' rows, for an external hub: «Rename» opens its page with the name as a
