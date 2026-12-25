@@ -48,6 +48,9 @@ attaches to each session's next message only what it has not seen yet; the page 
 - `hub show qN` finds the cards the core itself puts up: a secret to another hub, a secret a session asks you for, "make the
   folder a repository". It said there was nothing in the journal while the card was open, and a session could take it for
   gone. The card's text and state are shown, never a secret's value. Works right after the update
+- Files to another hub: a file whose copy is no longer on the sending hub's disk does not hold up the others any more. The
+  two hubs tried it again every minute until its letter expired, and such files took all the places for transfers. Takes
+  effect after `hub restart` on the sending hub
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the
