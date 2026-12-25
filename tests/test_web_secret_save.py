@@ -146,6 +146,14 @@ class SecretSave(E.PageInChrome):
                                  " !!document.querySelector('.sec-pin-said')]"})
         self.assertEqual(got[4]["eval"], [[i18n.tr("en", "cli.secrets.changed_meanwhile", name=NAME)], False])
 
+    def test_a_window_closed_during_a_save_that_the_pin_refused_says_it_is_not_saved(self):
+        self.window({"eval": SLOW}, TICK, pin=True)
+        secretpin._open.clear()
+        got = self.locked(SAVE, {"until": "window.__sent === true", "ms": 8000},
+                          {"eval": "(document.querySelector('.sec-dlg').close(), 1)"})
+        self.assertEqual(got[0], i18n.tr("en", "web.secrets.pin_not_saved"))
+        self.assertFalse(self.allowed())
+
     def test_a_save_on_its_way_when_the_tab_locks_is_not_called_lost(self):
         self.window({"eval": "(window.__old = true, 1)"}, {"eval": SLOW}, TICK, SAVE, {"until": "window.__sent === true", "ms": 8000}, pin=True)
         self.assertTrue(self.allowed())

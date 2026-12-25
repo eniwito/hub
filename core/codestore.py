@@ -353,7 +353,7 @@ def _heal(folder, fresh, listing, planted, only_absent=False):
         if size == -1:
             os.symlink(digest, dst)
         else:
-            os.replace(src, dst)   # whole or not at all: a half-written file would pass for someone's edit (only_absent)
+            platforms.current.replace(src, dst)   # whole or not at all: a half-written file would pass for someone's edit (only_absent)
             listing[rel][1] = os.lstat(dst).st_mtime_ns
     for rel in planted:
         _clear(os.path.join(folder, *rel.split("/")))

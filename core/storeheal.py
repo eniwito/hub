@@ -10,6 +10,7 @@ cleaner). Once at the start of the core (bin/hub-up), not on a session's way:
 hub.json is only read: the same commits, rights and versions. A record without a commit or with a path outside the store
 (the owner's own folder) is not touched. A file that differs from the commit stays as it is, with a line in the log
 (edited): only a reinstall puts it back. The connected catalogs heal in their own pass (core/marketplaces.lost)."""
+import contextlib
 import os
 import re
 import subprocess
@@ -121,7 +122,7 @@ def _heal(state_dir, folder, network, say):
             marketplace.pin(store, url, commit)
             store.unpack(url, commit, part, only_absent=True)
         except RuntimeError:
-            if not (have and network) or _readable(store, url, commit):
+            if not (have and network) or _readable(store, url, commit, part):
                 raise
             _clone_anew(store, url, commit)
             store.unpack(url, commit, part, only_absent=True)
@@ -135,25 +136,34 @@ def _home(cfg, label, folder):
     return os.path.expanduser(str(ext.get("path"))) if isinstance(ext, dict) else folder
 
 
-def _readable(store, url, commit):
-    """The clone has every file of the commit: the unpacking failed for another reason (a full disk, a file held by a
-    process), and the clone — maybe the only copy left — is not to blame."""
-    return not codestore.git(f"--git-dir={store.git_dir(url)}", "archive", "--format=tar", f"--output={os.devnull}", commit,
+def _readable(store, url, commit, part):
+    """The clone has every file that is unpacked (the same tree, codestore.Store.unpack): that failed for another reason
+    (a full disk, a file held by a process), and the clone — maybe the only copy left — is not to blame."""
+    tree = f"{commit}:{part[0] or ''}" if part else commit
+    return not codestore.git(f"--git-dir={store.git_dir(url)}", "archive", "--format=tar", f"--output={os.devnull}", tree,
                              timeout=codestore.GIT_WAIT).returncode
 
 
 def _clone_anew(store, url, commit):
-    """The commit is in the clone, some of its files are not: a new clone takes its place once it is downloaded — a source
-    that does not answer leaves the old one as it is."""
-    repo = store.git_dir(url)
-    fresh = repo + ".new"
-    codestore.remove(fresh)   # of a download that was cut off
+    """The commit is in the clone, some of its files are not: a new clone takes its place once it is downloaded and has
+    the commit — till then, or when the swap fails, the old one stays. The names are an unfinished unpacking's: what a
+    power loss leaves, the store's cleanup takes away."""
+    repo, tmp = store.git_dir(url), os.path.join(store.source_dir(url), f"{commit}.tmp-git-{os.getpid()}")
+    fresh, aside = f"{tmp}-new", f"{tmp}-old"
     try:
-        codestore.fetch_capped(fresh, url, commit, (store.limits or {}).get("clone"))
-        codestore.remove(repo)
-        os.replace(fresh, repo)
+        if codestore.fetch_capped(fresh, url, commit, (store.limits or {}).get("clone"))[0] != commit:
+            raise RuntimeError(f"{codestore.shown(url)} has no commit {commit[:12]}")
+        platforms.current.replace(repo, aside)
+        try:
+            platforms.current.replace(fresh, repo)
+        except OSError:
+            platforms.current.replace(aside, repo)
+            raise
+        with contextlib.suppress(OSError):
+            codestore.remove(aside)
     finally:
-        codestore.remove(fresh)
+        with contextlib.suppress(OSError):
+            codestore.remove(fresh)
 
 
 def _command(state_dir, step):

@@ -697,15 +697,13 @@ async function submit(form) {
   w.saving = true;
   const r = await post("/api/secrets/save", body);
   w.saving = false;
-  if (win !== w && w.locked) {   // locked before the answer: a refusal is said over the PIN's form
-    if (r.error) { pinSaid = t("web.secrets.pin_not_saved"); draw(); }
+  if (win !== w) {   // closed before the answer, by the lock or by the owner: it is said over the PIN's form or the list
+    if (r.error && (w.locked || pinGone(r) || info?.pin === "locked")) { pinSaid = t("web.secrets.pin_not_saved"); draw(); }
+    else if (r.error) { error = r.error; draw(); }
+    else if (!w.locked) { said = t("web.secrets.saved"); await load(true); }
     return;
   }
   if (pinGone(r)) return;
-  if (win !== w) {   // closed by the owner before the answer: it is said over the list
-    if (r.error) { error = r.error; draw(); } else { said = t("web.secrets.saved"); await load(true); }
-    return;
-  }
   if (r.error) {
     if (r.data?.key === "cli.secrets.changed_meanwhile") await takeIn();
     return say(r.error, true);

@@ -250,7 +250,31 @@ class Download(Base):
         os.rename(self.src.bare, self.src.bare + ".gone")
         self.assertEqual(storeheal.heal(self.hub.state, network=True, say=self.said.append), [])
         self.assertTrue(marketplace._have(repo, self.hub.cfg()["extensions"]["shop:owl"]["commit"]))
-        self.assertFalse(os.path.exists(repo + ".new"))
+        self.assertEqual([n for n in os.listdir(os.path.dirname(repo)) if ".tmp-" in n], [])
+
+    def test_a_swap_of_clones_that_fails_puts_the_old_one_back(self):
+        path, repo = self.owl(), self.store().git_dir(self.src.bare)
+        self.drop_trees()
+        os.unlink(os.path.join(path, "main.js"))
+        real = storeheal.platforms.current.replace
+
+        def held(src, dst):
+            if src.endswith("-new"):
+                raise PermissionError("held by a process")
+            real(src, dst)
+
+        with mock.patch.object(storeheal.platforms.current, "replace", side_effect=held):
+            self.assertEqual(storeheal.heal(self.hub.state, network=True, say=self.said.append), [])
+        self.assertTrue(marketplace._have(repo, self.hub.cfg()["extensions"]["shop:owl"]["commit"]))
+        self.assertEqual([n for n in os.listdir(os.path.dirname(repo)) if ".tmp-" in n], [])
+        storeheal.heal(self.hub.state, network=True, say=self.said.append)
+        self.assertTrue(os.path.isfile(os.path.join(path, "main.js")), self.said)
+
+    def test_the_clone_is_judged_by_the_tree_that_is_unpacked(self):
+        with mock.patch.object(codestore, "git", return_value=mock.Mock(returncode=0)) as run:
+            storeheal._readable(self.store(), self.src.bare, "a" * 40, ("plugins/maps", "maps"))
+            storeheal._readable(self.store(), self.src.bare, "a" * 40, None)
+        self.assertEqual([c.args[-1] for c in run.call_args_list], ["a" * 40 + ":plugins/maps", "a" * 40])
 
     def drop_trees(self):
         """The commit object stays, everything else of the clone goes."""
