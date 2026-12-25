@@ -2722,7 +2722,8 @@ settings (no `hub restart`); on the page — Settings → Sessions, "A board car
 single TASK-N in the first line of its task) moves the card from `To Do` to `In Progress` when it gets its task
 (`core/boardfiles.py`):
 
-- Only a `To Do` card, and only on a board that has both statuses; any other card stays as it is.
+- Only a `To Do` card, and only on a board that has both statuses; any other card stays as it is. A `statuses:` list of
+  `config.yml` that is not one line `[…]` is not read, and the hub moves nothing on such a board.
 - Once per launch: a card put back into `To Do` stays there until the next launch. A request that waits in the queue or is
   cancelled moves nothing.
 - The move is nobody's edit: the card file keeps its modification time, so `lag`, `unsorted` and `unknown` of the board's

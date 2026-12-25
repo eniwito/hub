@@ -976,7 +976,7 @@
   "bin/hub": [2924, 85],
   "core/busd.py": [985, 78],
   "core/busstate.py": [2394, 141],
-  "core/daemon.py": [2769, 205],
+  "core/daemon.py": [2770, 205],
   "core/delegations.py": [1030, 88],
   "core/hubexport.py": [1393, 88],
   "core/reducer.py": [6833, 385],

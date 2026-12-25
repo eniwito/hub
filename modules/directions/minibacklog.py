@@ -139,6 +139,17 @@ def statuses_of(base):
     return list(dict.fromkeys(got))   # "Done" and "done" in one list are one column
 
 
+def statuses_unread(base):
+    """True: config.yml has its own list of statuses, in a form statuses_of does not read (a YAML block, a comment after the
+    list) and shows as the default three. The hub sets no status by itself on such a board (Backlog.start)."""
+    try:
+        with open(os.path.join(base, "config.yml"), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return False
+    return bool(re.search(r"^statuses:", text, re.M)) and not re.search(r"^statuses:\s*\[.*\]\s*$", text, re.M)
+
+
 def canon(status, statuses):
     """A status in the spelling of the list, whatever its case: "done" -> "Done". Not in the list - as written (a status of its own)."""
     status = (status or "").strip()
@@ -159,7 +170,7 @@ class Backlog:
             f.write(text)
         if times:
             os.utime(path + ".tmp", ns=times)
-        os.replace(path + ".tmp", path)
+        platforms.current.replace(path + ".tmp", path)   # Windows: waits out a reader of the file (the page)
 
     def statuses(self):
         return statuses_of(self.base)
@@ -318,10 +329,10 @@ class Backlog:
 
     def start(self, ref):
         """The card goes To Do -> In Progress; True if it did. Any other status, a card that is not on the board (archived,
-        gone), a board without one of the two statuses - nothing changes, False. The file keeps its time: a card file's
-        time says when a person or a session last worked on the board (core/board.lag, the "unknown who" mark), and a
-        move made by the hub itself is not that."""
-        known = self.statuses()
+        gone), a board without one of the two statuses or with a list we cannot read - nothing changes, False. The file
+        keeps its time: a card file's time says when a person or a session last worked on the board (core/board.lag, the
+        "unknown who" mark), and a move made by the hub itself is not that."""
+        known = [] if statuses_unread(self.base) else self.statuses()
         try:
             path = self.task_path(ref)
         except Fail:

@@ -11,10 +11,13 @@ it. A failed write is a line in the log: it stops neither the core nor the execu
 gave it and is not repeated by a later fold (a restart, a rotation), so a card the lead puts back into To Do stays there
 until the next launch. What a thread did comes back to the tick (tick below): only the core's loop writes the journal."""
 import collections
+import os
 import threading
+import time
 
 from core import board
 
+STOP_WAIT = 2    # s: a stopping core waits this long for the cards on their way
 LOCK_WAIT = 30   # s: a session's backlog command holds the lock for milliseconds; past this the card is left as it is
 
 
@@ -71,8 +74,10 @@ def _take(hub, action):
     def move():
         try:
             from modules.directions import minibacklog
-            if minibacklog.start(_folder(hub, slug), card, timeout=LOCK_WAIT):
-                done.append({"slug": slug, "card": card})
+            folder = _folder(hub, slug)
+            if minibacklog.start(folder, card, timeout=LOCK_WAIT):
+                # the folder's own name: a renamed direction's lead may keep the former one, the board's facts do not
+                done.append({"slug": os.path.basename(folder), "card": card})
         except Exception as e:  # noqa: BLE001 — a board that cannot be written does not touch the executor
             print(f"hubd: card {card} of {slug} not moved to In Progress: {e!r}", flush=True)
     _run(hub, f"card-{slug}-{card}", move)
@@ -91,3 +96,15 @@ def tick(hub):
     while done:
         hub.record("direction.card", None, {**done.popleft(), "fields": ["status"], "channel": "core", "owner": False,
                                             "sender": board.CORE})
+
+
+def finish(hub):
+    """The core stops: a card moved just now gets its fact before the last snapshot (nobody would say who moved it). A
+    write that waits for the lock longer goes with the process, and its card stays in To Do."""
+    end = time.monotonic() + STOP_WAIT
+    for t in [t for t in getattr(hub, "writers", []) if t.name.startswith("card-")]:
+        t.join(max(0, end - time.monotonic()))
+    try:
+        tick(hub)
+    except Exception as e:  # noqa: BLE001 — it does not hold up the stop and the snapshot
+        print(f"hubd: board cards at stop: {e!r}", flush=True)

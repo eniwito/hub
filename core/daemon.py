@@ -3941,6 +3941,7 @@ def main():
             hub.count_checked(force=True)   # the inbox check count (core/admit.py) — before the stop snapshot
         except Exception as e:  # noqa: BLE001 — it does not hold up the stop and the snapshot
             print(f"hubd: mailbox check count at stop — {e!r}", flush=True)
+        boardfiles.finish(hub)
         hub.snapshot("stop")  # a restart (a new code version) will begin from this state
         stop_sessions(hub.host, state_dir)
         sys.exit(0)

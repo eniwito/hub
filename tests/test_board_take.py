@@ -247,6 +247,18 @@ class Moves(Case):
             self.launch(f"maps-{i}", card)
             self.assertEqual(self.read(card), before)
 
+    def test_a_board_whose_own_statuses_the_hub_cannot_read_is_left_alone(self):
+        # read as the default three, they would take an In Progress the board does not have
+        card, cfg = self.card(), os.path.join(self.path, "backlog", "config.yml")
+        with open(cfg, encoding="utf-8") as f:
+            text = f.read()
+        before = self.read(card)
+        for i, own in enumerate(("statuses:\n  - To Do\n  - Doing\n  - Done", 'statuses: ["To Do", "Doing", "Done"]  # ours')):
+            with open(cfg, "w", encoding="utf-8") as f:
+                f.write(text.replace('statuses: ["To Do", "In Progress", "Done"]', own))
+            self.launch(f"maps-{i}", card)
+            self.assertEqual(self.read(card), before)
+
     def test_the_status_is_read_in_any_case(self):
         card = self.card()
         with open(self.file(card), encoding="utf-8") as f:
@@ -310,6 +322,26 @@ class Once(Case):
         self.h = self.hub()                                    # hubd died: the tail of the journal is folded
         self.tick()
         self.assertEqual(self.status(card), "To Do")
+
+
+class Stop(Case):
+    def test_a_card_moved_right_before_the_stop_has_its_fact(self):
+        from core import boardfiles
+        card = self.card()
+        self.ask("maps-a", card)
+        self.raise_ready()                                     # its writer is on the way, no tick after it
+        boardfiles.finish(self.h)
+        self.assertEqual(self.status(card), "In Progress")
+        self.assertIn("hub", self.rec(card))
+
+    def test_a_held_lock_does_not_hold_the_stop(self):
+        from core import boardfiles
+        card = self.card()
+        with mock.patch.object(boardfiles, "STOP_WAIT", 0.1), minibacklog.writing(self.path):
+            self.ask("maps-a", card)
+            self.raise_ready()
+            boardfiles.finish(self.h)                          # back while the lock is held
+            self.assertEqual(self.status(card), "To Do")
 
 
 class Failures(Case):
@@ -433,6 +465,7 @@ class Folder(Case):
         self.path = os.path.join(self.root, "geo")
         self.tick()
         self.assertEqual(self.status(card), "In Progress")
+        self.assertIn("hub", self.h.state["boards"]["geo"]["cards"][card])   # where the board's facts look for it
 
     def test_the_file_time_survives_to_the_nanosecond(self):
         card = self.card()
@@ -443,6 +476,12 @@ class Folder(Case):
         self.assertFalse(minibacklog.start(self.path, card, timeout=5))   # not To Do any more
         self.backlog("task", "edit", card, "-s", "To Do")
         self.assertGreater(os.path.getmtime(self.file(card)), OLD + 1)   # portable: years apart; a session's edit is fresh
+
+    def test_the_write_waits_out_a_reader_as_the_platform_does(self):
+        card = self.card()
+        with mock.patch.object(platforms.current, "replace", side_effect=platforms.current.replace) as replace:
+            self.assertTrue(minibacklog.start(self.path, card, timeout=5))
+        self.assertEqual(replace.call_count, 1)                # Windows: os.replace alone is refused while the page reads
 
     def test_a_core_started_before_the_update_still_writes_decisions(self):
         # a hubd in memory loads modules/directions late, from the updated tree, beside its earlier core.lock
