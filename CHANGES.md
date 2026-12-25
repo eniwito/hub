@@ -21,6 +21,28 @@ attaches to each session's next message only what it has not seen yet; the page 
   next launch. A task that waits in the queue moves nothing until its executor is raised. With no executor left on the
   card, it says the last edit was made by the hub. The "board lags" and "handed in, not sorted out" marks work as before.
   Needs `hub restart` after the update; the switch itself works without one — thanks: @eniwito (PR #275)
+- The critic (`hub critic`) now reads only what it was given: the draft, the `--evidence` files and one folder (`--dir`,
+  without it your session's own). An evidence file opens itself, not the folder it lies in. The home folder, neighbour
+  folders, the hub's data and what a link or `..` leads to are closed by the engine itself, not by a request in the
+  prompt. On Codex a sandbox does it, checked before a critic starts: a Codex that cannot limit reading (an old one)
+  does not start as a critic, the request goes to the other model and names the reason, with what Codex itself said.
+  Codex behind a version manager (a shim) is one: name the program itself in `HUB_CODEX_BIN`.
+  Keys, conversations and the hub's own folder are refused even when named, by a link too; the folders in it where
+  sessions work, the files you sent, the output of a run and a proof stay available. The same goes for the other hubs of
+  this computer. A busy computer opens nothing either: a check that does not come in time is a refusal. In a git worktree
+  a critic on Codex runs git too, without the other files of the repo it was made from. A new list of files no longer
+  starts the conversation over; one begun before this version is not continued. A session that works in the
+  home folder gives no folder, name one with `--dir`. Needs `hub restart` — thanks: @visualpharm (PR #252)
+- On Windows the critic runs on Claude only: Codex cannot limit what it reads there. With Codex picked, the request goes
+  to Claude and its answer says "instead of", with the reason. Needs `hub restart` — thanks: @visualpharm
+  (PR #252)
+
+### For sessions
+- `hub critic` opens to the critic only the draft, the `--evidence` files and one folder. A file it needs beside them —
+  name it with `--evidence`; `--dir` with the home folder is refused, and so is any file among keys, conversations or
+  the hub's own data (its journal, say): say in your draft, in your own words, what matters from it, never a key or a
+  private message. The output of a `hub run` (its `out.log`) and a file of `hub shot` or `hub video` are open when
+  named, their folders are not.
 
 ## 2026-12-25
 - A plugin whose code did not come while the hub was restarting now starts by itself in older browsers too (seen in Chrome

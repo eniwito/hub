@@ -6,7 +6,7 @@ import shutil
 import sys
 
 import platforms
-from core import hubhome
+from core import criticscope, hubhome
 
 HOOK_EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "SessionEnd")
 # processes by pattern (2026-10-05: `pkill -f x -u <name>` on macOS killed everything with the user name in its command
@@ -63,7 +63,7 @@ def write_hook_settings(path, python=None, liaison=False, spec=False, critic=Fal
     hooks["PreToolUse"] = [{"matcher": "Bash|Monitor", "hooks": [{**hint, "timeout": 10}]}]
     if liaison:
         hooks["PreToolUse"].insert(0, {"matcher": "*", "hooks": [_guard(python, "liaison_guard.py")]})
-    if critic:   # a critic session (core/critic.py): its guard on every tool call — only reading is open
+    if critic:   # a critic session (core/critic.py): its guard on every tool call — only reading of its list is open
         hooks["PreToolUse"].insert(0, {"matcher": "*", "hooks": [_guard(python, "critic_guard.py")]})
     if spec:
         hooks["PreToolUse"].insert(0, {"matcher": "Edit|Write|MultiEdit|NotebookEdit",
@@ -239,6 +239,17 @@ def transcript_entry(cwd, session_id, uuid, claude_dir=None):
     except (OSError, ValueError):   # no file, an empty one (mmap), foreign permissions
         return None
     return None
+
+
+def start_folder(who, cwd, critic=False, state_dir=None):
+    """The folder a session starts in: existing_cwd, with a word in the log when its own is gone. A critic's — its own or
+    an empty one, never home (core/criticscope.place)."""
+    if critic:
+        return criticscope.place(cwd, state_dir)
+    if cwd and not os.path.isdir(cwd):
+        print(f"{who} has no folder {cwd!r} (the work copy removed?) — starting in {existing_cwd(cwd)!r}",
+              file=sys.stderr, flush=True)
+    return existing_cwd(cwd)
 
 
 def existing_cwd(cwd):

@@ -5,6 +5,7 @@ the result goes to whoever started it; after handing in it leaves, and the start
 executor or hub; with the account's weekly limit at 85% or above a new executor starts only on the owner's word."""
 import tests  # noqa: F401 — ignore this machine's settings
 import os
+import platforms
 import subprocess
 import tempfile
 import unittest
@@ -1956,6 +1957,14 @@ class Core(unittest.TestCase):
         self.here_executor("fe-b", cwd=path)
         self.assertIn("taken by fe-b", self.ev("session.wake_requested", "fe-a", **OWNER) or "")
 
+    def on_disk(self, *parts):
+        """A real folder: a critic is started only in one that exists (core/criticscope.py)."""
+        root = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(platforms.current.rmtree, root)
+        path = os.path.join(root, *parts)
+        os.makedirs(path)
+        return path
+
     def critic_of(self, asker, rid="c1", answer=True):
         """The asker called `hub critic`: the core raised critic-<asker> in the asker's folder (core/criticroute.py, the
         daemon played here), the critic answered and fell asleep — the whole way through events, nothing set by hand.
@@ -1965,7 +1974,7 @@ class Core(unittest.TestCase):
         cfg = {"critic": {"enabled": True}, "engines": {"default": "claude", "allowed": list(both)}}
         if rid == "c1":
             self.ev("engines.set", None, main="claude", allowed=list(both), channel="core", owner=False)
-        draft = os.path.join(tempfile.mkdtemp(), "draft.md")
+        state_dir, draft = tempfile.mkdtemp(), os.path.join(tempfile.mkdtemp(), "draft.md")
         with open(draft, "w") as f:
             f.write("Move the cache to Redis.")
         seen = len(self.actions)
@@ -1979,7 +1988,8 @@ class Core(unittest.TestCase):
             while seen < len(self.actions):
                 a, seen = self.actions[seen], seen + 1
                 if a.get("do") == "critic_route":
-                    criticroute.route(self.st, cfg, both, None, lambda e: None, fact, a["id"], a.get("spare"), a.get("why"))
+                    criticroute.route(self.st, cfg, both, None, lambda e: None, fact, a["id"], a.get("spare"), a.get("why"),
+                                      state_dir=state_dir)
                 elif a.get("do") == "critic_done":
                     criticroute.done(fact, a)
 
@@ -2003,7 +2013,7 @@ class Core(unittest.TestCase):
         """(live hub, 08.12) An executor asked the critic, handed in and went to sleep; the critic answered and fell asleep
         in the executor's copy. The critic only reads the folder: the wake of the executor (by the hub, by whoever
         raised it), a `--here` executor into the copy — none is refused as «taken by critic-…»."""
-        path = "/fe/.claude/worktrees/fe-a"
+        path = self.on_disk("fe", ".claude", "worktrees", "fe-a")
         self.assertIsNone(self.run_task("fe-a"))
         for type, entity, data in executors.events_for(self.st, "fe-a", self.st["runs"]["fe-a"], cwd=path,
                                                        worktree={"path": path, "branch": "task/fe-a", "repo": "/fe"}):
@@ -2020,7 +2030,7 @@ class Core(unittest.TestCase):
         """(review) The copy's removal and a branch switch change the files at once: a critic asleep with no request does
         not hold them back; one with a request routed and its brief not yet read does (asleep still), as does one the
         owner took (held)."""
-        self.ev("session.requested", "maps", cwd="/w/m", session_id="s-m", **OWNER)
+        self.ev("session.requested", "maps", cwd=self.on_disk("m"), session_id="s-m", **OWNER)
         self.ev("session.started", "maps")
         name = self.critic_of("maps")
         sess = self.st["sessions"][name]

@@ -10,21 +10,22 @@ import tempfile
 import unittest
 
 import platforms
-from core import specmode
+from core import criticscope, specmode
 from hosts import common
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KINDS = ("liaison", "spec", "critic")
-PASSES = {"liaison": ("Bash", {"command": "hub bus contact ls"}), "critic": ("Read", {"file_path": "/home/x/maps/a.py"})}
+PASSES = {"liaison": ("Bash", {"command": "hub bus contact ls"})}
 
 
 class Guards(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="guards-")
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="guards-"))
         self.addCleanup(platforms.current.rmtree, self.tmp)
         specmode.write_projection(self.tmp, "maps-1", {"task": "d7", "path": "specs/d7/spec.md", "boss": "maps",
                                                        "open": True})
-        self.passes = {**PASSES, "spec": ("Write", {"file_path": specmode.abs_path(self.tmp, "specs/d7/spec.md")})}
+        self.passes = {**PASSES, "spec": ("Write", {"file_path": specmode.abs_path(self.tmp, "specs/d7/spec.md")}),
+                       "critic": ("Read", {"file_path": os.path.join(self.tmp, "a.py")})}
 
     def hook(self, kind, repo=None, python=None):
         """The guard's entry of the settings of this kind of session; repo — a copy of the code it is run from."""
@@ -39,7 +40,8 @@ class Guards(unittest.TestCase):
         argv = [hook["command"], *hook["args"]] if "args" in hook else ["/bin/sh", "-c", hook["command"]]
         if own:   # the guard's own exit code, as in the exec form: without the ending of the shell's line
             argv = argv[:2] + [line.removesuffix(common.ENDS) for line in argv[2:]]
-        env = {**os.environ, "HUB_STATE_DIR": self.tmp, "HUB_SESSION": "maps-1"}
+        env = {**os.environ, "HUB_STATE_DIR": self.tmp, "HUB_SESSION": "maps-1",
+               criticscope.READ_ENV: json.dumps([self.tmp])}
         given = given if isinstance(given, bytes) else json.dumps(given).encode()
         return subprocess.run(argv, input=given, capture_output=True, env=env, timeout=60)
 
@@ -58,7 +60,8 @@ class Guards(unittest.TestCase):
     def test_their_work_goes_on(self):
         for kind in KINDS:
             r = self.run_hook(self.hook(kind), self.call(kind))
-            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""), kind)
+            said = json.loads(r.stdout or b"{}").get("hookSpecificOutput", {}).get("permissionDecision")
+            self.assertEqual((r.returncode, said, r.stderr), (0, "allow" if kind == "critic" else None, b""), kind)
             r = self.run_hook(self.hook(kind), {"tool_name": "Write", "tool_input": {"file_path": "/home/x/a"}})
             self.assertEqual((r.returncode, json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"]), (0, "deny"))
 

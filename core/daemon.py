@@ -19,7 +19,7 @@ import time
 import uuid
 
 import platforms
-from core import admit, appwatch, askexpired, board, boardfiles, budget, busd, busgate, busstate, catalog, codexslot, configwatch, coretext, corewrite, cutout, delegations, engines, executors, forms, i18n, journal, limitresume, lock, mcplogin, \
+from core import admit, appwatch, askexpired, board, boardfiles, budget, busd, busgate, busstate, catalog, codexslot, configwatch, coretext, corewrite, criticroute, cutout, delegations, engines, executors, forms, i18n, journal, limitresume, lock, mcplogin, \
     mcpwatch, minihub, modrun, modstate, modules, news, oldlayout, owner, parking, profcap, profiles, providers, redact, reducer, repocard, restart, specmode, spool, \
     statemark, system, taskrec, workspace, zones
 from core import archivepass, fyifree, keptcopies, keptfiles, machines, ownclaude, questions, routes, runjobs, sessionrows, startsnap
@@ -27,7 +27,7 @@ from core.machines import LIVE
 # getattr: a process of v1.4.0 (the stats report, the watchdog) may import this file during the update's self-check with
 # its own core.machines in memory, without SLEEP (tests/test_old_page_server)
 SLEEP = getattr(machines, "SLEEP", ("asleep", "parked", "retired"))
-from hosts import worktree
+from hosts import codex_critic, worktree
 import subprocess
 
 
@@ -543,12 +543,12 @@ class Hub:
                                                **({"session": action["about"]} if action.get("about") else {})})
             return
         if do in ("critic_route", "critic_done"):   # a critic request: its model and session, or its end (core/criticroute.py)
-            from core import codexcli, criticroute
+            from core import codexcli
             if do == "critic_done":
                 return criticroute.done(self.record, action)
             return criticroute.route(self.state, self.config, reducer.hub_engines(self.state)[1],
                                      codexcli.models(self.state_dir)[0], self.critic_unready, self.record, action["id"],
-                                     spare=bool(action.get("spare")), why=action.get("why"))
+                                     spare=bool(action.get("spare")), why=action.get("why"), state_dir=self.state_dir)
         if do == "repo_make":   # the owner's «Yes» to the card of core/repocard.py: the folder becomes a git repository
             return self.repo_make(action)
         if do == "owner_resolved":   # the core's notice whose cause is gone (reducer._engine_off: the session came up)
@@ -895,8 +895,8 @@ class Hub:
 
     def critic_unready(self, engine):
         """Why a critic cannot start on this engine now, or None (core/criticroute.py): Claude Code with no sign-in on a
-        hub that waits for it (wait_login); Codex with no sign-in of the hub's, or its read-only sandbox not ready; a session
-        host without critics (the tmux host) on either engine."""
+        hub that waits for it (wait_login); Codex with no sign-in of the hub's, its read-only sandbox not ready, or
+        one that does not hold a critic's reading; a session host without critics (the tmux host) on either engine."""
         if not getattr(self.host, "critics", False):   # the tmux host has no reading-only line for a critic
             return "this hub's session host cannot run a critic (only the stream-json host)"
         if engine == engines.CODEX:
@@ -904,7 +904,7 @@ class Hub:
             if not codex_signed_in(self.state_dir, home):
                 return "Codex has no sign-in — «Settings → Accounts»"
             from hosts import codex_sandbox
-            return codex_sandbox.refusal(self.state_dir, "read-only", "a critic", home=home)
+            return codex_sandbox.refusal(self.state_dir, "read-only", "a critic", home=home) or codex_critic.refusal(self.state_dir)
         if self.state.get("login_missing") and not self.worked():
             return "Claude Code has no sign-in — «Settings → Accounts»"
         return None

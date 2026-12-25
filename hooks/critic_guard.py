@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """PreToolUse hook of a critic session only (core/critic.py, spec d3173829 §5; its own settings file,
-hosts/common.write_hook_settings with critic=True): a critic reads, it changes nothing — Read, Grep and Glob go, every
-other tool is refused with the reason. Its command line gives it only those tools already (--tools, dontAsk); this hook
-is the second layer, so a tool Claude Code adds later, or a flag a module puts on the line, does not open a write.
-On Codex the same list stands in the core's hook (hooks/deny_hint.py -> codex_reason) next to the read-only sandbox."""
+hosts/common.write_hook_settings with critic=True): a critic reads, it changes nothing — and reads only what its request
+gave it (core/criticscope: the list comes in its environment) and the long answers of its own calls. Read, Grep and Glob inside the list are allowed here, by
+name of the path they open; outside it, with no list or on any doubt, they are refused; every other tool is refused with
+the reason. Its command line gives it only those tools (--tools, dontAsk) and no permission of its own, so a tool Claude
+Code adds later, or a flag a module puts on the line, does not open a write.
+On Codex the same tools stand in the core's hook (hooks/deny_hint.py -> codex_reason), reading — in its sandbox
+(hosts/codex_critic.py)."""
 import os
 import re
 import sys
@@ -14,7 +17,10 @@ if __name__ == "__main__":   # before the hub's code is imported
     sys.excepthook = lambda *_: os._exit(2)   # until answer.arm puts its own, with a word
     from hooks import answer
     answer.arm()
+from core import criticscope   # noqa: E402
 from core.critic import TOOLS as OPEN   # noqa: E402 — the same list the command line gives (hosts/streamjson)
+OUTSIDE = ("This path is closed to you: a critic reads its draft, its evidence and its folder, nothing else. Do not look "
+           "for another way to it — name what you could not check in your answer.")
 WHY = ("You are a critic: you read and change nothing — only Read, Grep and Glob are open to you; the shell, edits, "
        "the network, hub commands and questions are closed. Put what you would check into your answer as «how to check».")
 # Codex's own reading needs its shell (the read-only sandbox holds the writes and the network); what is refused there is
@@ -22,8 +28,11 @@ WHY = ("You are a critic: you read and change nothing — only Read, Grep and Gl
 CODEX_CLOSED = ("apply_patch", "request_user_input", "request_user_input_async")
 
 
-def reason(tool, tool_input):
-    return None if tool in OPEN else WHY
+def reason(tool, tool_input, cwd=None, roots=()):
+    if tool not in OPEN:
+        return WHY
+    path = criticscope.asked(tool, tool_input, cwd)
+    return None if path and criticscope.opens(path, roots) else OUTSIDE
 
 
 CODEX_WHY = ("You are a critic: you read and change nothing — your shell reads in a read-only sandbox; edits, hub "
@@ -71,5 +80,12 @@ def codex_reason(tool, tool_input):
     return None
 
 
+def of_call(tool, tool_input, hook):
+    """reason, for a call as Claude Code hands it over: with the list of the launch and the critic's own long answers."""
+    return reason(tool, tool_input, hook.get("cwd"),
+                  [*criticscope.roots_of(os.environ),
+                   *criticscope.own_output(hook.get("session_id"), hook.get("transcript_path"))])
+
+
 if __name__ == "__main__":
-    answer.give(lambda tool, tool_input, hook: reason(tool, tool_input))
+    answer.give(of_call, allow=True)
