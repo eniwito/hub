@@ -18,7 +18,15 @@ from pathlib import Path
 
 _CODE = re.compile(rb'"code":"([0-9a-f]+)"')
 _HEAD = 400   # of a snapshot's line: its fields before the state (tens of MB)
+_LIVE = re.compile(rb'"why":"(?:start|periodic|rotate|rotate-start)"')   # snapshots a hubd writes and goes on
 _before = []
+
+
+def unclean(head):
+    """Whether the hubd whose last journal line begins with head left without writing a stop snapshot. The snapshots it
+    writes at its start and as it runs are no stop: a crash right after one was taken for a clean stop, and the sessions
+    it cut were told of a restart."""
+    return bool(head.strip()) and (b'"type":"core.snapshot"' not in head or bool(_LIVE.search(head)))
 
 
 def code_signature():

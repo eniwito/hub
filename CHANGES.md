@@ -34,6 +34,13 @@ attaches to each session's next message only what it has not seen yet; the page 
   hundreds of megabytes each time. Now such a start writes the state once, and the journal goes to the archive only when
   it really grew; no event is lost. If a hub has already been through such a night: `hub journal compact --apply`
   removes what the archives repeat. Takes effect after `hub restart`
+- A core that crashes soon after every start no longer spends a turn of each interrupted session per crash. After every
+  start the core told the session "the hub stopped … and that cut off your turn"; the next crash cut the turn on that very
+  message, so the core said it again, hundreds of times in a bad night, and each one counted against the limits. Now a
+  session whose turn on this message was cut within 10 minutes is told again only once the core has run for 10 minutes,
+  one message however many crashes there were. The interrupted work is not lost, and what you write to the session goes at
+  once. A single restart or crash is as before. The message also no longer says "a hub restart" when the hub crashed right
+  after a start. Takes effect after `hub restart`
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page
