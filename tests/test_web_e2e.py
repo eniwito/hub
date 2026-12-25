@@ -2099,6 +2099,34 @@ class PageInChrome(test_web.WebTest):
             "window.fetch = (u, o) => { if (o && o.method === 'POST') window.__calls.push([u, JSON.parse(o.body)]); "
             "return of(u, o); }; })")
 
+    def test_the_queue_says_that_a_hub_restart_keeps_it_and_until_when(self):
+        for name in ("busy", "a"):
+            self.ev("session.requested", name, session_id=f"s-{name}", cwd="/w")
+            self.ev("session.started", name, session_id=f"s-{name}")
+        self.ev("turn.started", "busy", marker=None)
+        self.ev("hub.restart_requested", None, parts=[], why="new code", channel="cli", owner=True)
+        for i in (1, 2, 3, 4):
+            self.ev("message.received", None, to="a", text=f"step {i} is ready", channel="session", owner=False, sender="busy")
+        rows = "JSON.stringify([...document.querySelectorAll('.strip-row')].map((r) => r.textContent))"
+        hold = "document.querySelector('.strip-hold > .t')"
+        wide = f"[{hold}.scrollWidth - {hold}.clientWidth, document.documentElement.scrollWidth - innerWidth]"
+        soon = ("(() => { const {S, render} = window.__m; for (const m of Object.values(S.snap.messages)) if (m.held_until) "
+                "m.held_until = Date.now() / 1000 + 1; render(); return 1; })()")   # the page's own clock ends it: no event comes
+        go = [{"go": f"http://127.0.0.1:{self.port}/#/s/a"}, {"until": f"!!{hold}", "ms": 8000}, {"eval": self.PREP}, {"sleep": 300}]
+        got = self.page({"size": [1200, 800]}, *go, {"eval": rows}, {"eval": wide}, {"eval": soon},
+                        {"until": f"!{hold}", "ms": 5000}, {"eval": rows})
+        shown = json.loads(got[5]["eval"])
+        self.assertRegex(shown[0], r"^In the queue 4The hub is about to restart: messages go right after it, by \d{1,2}:\d\d( [AP]M)? at the latest$")
+        self.assertTrue(shown[1].startswith("busy: step 1 is ready"), shown)   # the heading is the reason's, not said twice
+        self.assertLessEqual(max(got[6]["eval"]), 0)
+        self.assertTrue(json.loads(got[9]["eval"])[0].startswith("In the queue 4busy: step 1"), got[9])
+        self.page({"go": "about:blank"})   # the same address would not load the page anew
+        phone = self.page({"size": [390, 800]}, *go, {"eval": rows}, {"eval": wide})
+        folded = json.loads(phone[5]["eval"])   # folded, the reason is still in sight
+        self.assertEqual(len(folded), 2, folded)
+        self.assertIn("The hub is about to restart", folded[1])
+        self.assertLessEqual(max(phone[6]["eval"]), 0)
+
     def test_queue_rows_in_the_strip_and_delayed_cancel(self):
         self.ev("session.requested", "a", session_id="s-a", cwd="/w")
         self.ev("session.started", "a", session_id="s-a")

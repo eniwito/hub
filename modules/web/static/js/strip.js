@@ -2,11 +2,12 @@
 // question, an undelivered message, the queue. When empty it is not shown. The question and permission card stays in
 // the feed (the question lives in the scroll); the strip gives it a short link: the decision is made only in the card,
 // which has the reason field. Red is used here only for "Waiting for you".
-import { el, btn, icon, stepNode, chevron } from "./dom.js";
+import { el, btn, icon, stepNode, chevron, time } from "./dom.js";
 import { S, render, isRunner, runningStep, msgOf } from "./state.js";
 import { interrupt, stopping, stopExecutor, stoppingUntil } from "./dialogs.js";
 import { post, banner, newClientId } from "./api.js";
 import { inBubble } from "./outgoing.js";
+import { heldUntil } from "./queuehold.js";
 import { t } from "./i18n.js";
 import { stopTaskLabel } from "./roles.js";
 import { needsOwner } from "./sidebar.js";
@@ -126,7 +127,7 @@ function undoCancel(id) {
   render();
 }
 
-function queueRow(s, it, first, total, all = []) {
+function queueRow(s, it, first, total, all = [], hint = t("web.strip.queue_hint")) {
   const m = stateOf(it), e = cancels.get(it.id), fyi = m.state === "aside";
   const label = first ? (fyi ? HEAD_FYI : HEAD_QUEUE) + (total > 1 ? ` ${total}` : "") : "";   // one row: the heading alone, no "· 1"
   if (e) {
@@ -141,7 +142,7 @@ function queueRow(s, it, first, total, all = []) {
   }
   if (m.state === "queued" && m.removable !== false) acts.push(btn(t("web.strip.remove"), () => startCancel(s, it), "quiet"));
   const from = fromTag(it);
-  const r = line("queue", label, from ? [from, ": ", clip(textOf(it), 90)] : clip(textOf(it), 90), t("web.strip.queue_hint"), ...acts);
+  const r = line("queue", label, from ? [from, ": ", clip(textOf(it), 90)] : clip(textOf(it), 90), hint, ...acts);
   if (s.state === "busy" && m.urgency != null) {
     const u = el("span", "strip-urg", t("web.strip.urgency", { percent: Math.round(m.urgency * 100) }));
     u.dataset.level = m.urgency >= 0.6 ? "high" : m.urgency >= 0.35 ? "mid" : "low";
@@ -221,13 +222,28 @@ function toggle(key, label, open, count = 0) {
   return b;
 }
 
+// a hub restart keeps the queue of a free session (queuehold.js): a row over the queue says why it stands and until when;
+// it goes by itself when the period ends, whether or not a snapshot comes
+let holdTimer = null;
+function holdOf(s, queued) {
+  const end = s.state === "idle" ? heldUntil(queued, stateOf, Date.now() / 1000) : 0;
+  if (end) holdTimer = setTimeout(render, end * 1000 - Date.now() + 50);
+  return end ? t("web.strip.restart_hold", { time: time(end) }) : "";
+}
+function holdRow(label, text) {
+  const r = line("queue", label, text, text);
+  r.classList.add("strip-hold");
+  return r;
+}
+
 // head — "In queue" or "FYI" (hub send --fyi: waits at the session, does not start a turn) — each has its own disclosure
 function queueRows(s, queued, head = HEAD_QUEUE) {
   const key = head === HEAD_QUEUE ? s.name : `${s.name}\n${head}`;
   const open = openQueue.has(key), n = queued.length, sig = queued.map((x) => x.id + stateOf(x).state + (cancels.get(x.id) ? "c" + !!cancels.get(x.id).failed : "")
     + (s.state === "busy" ? (stateOf(x).urgency ?? "") + stateOf(x).injectable : "")).join();
   const fyi = head === HEAD_FYI;
-  const base = `q${head}${sig}|${s.state}|${open}` + (fyi ? `|${fyiSent.has(s.name)}` : "");
+  const hold = fyi ? "" : holdOf(s, queued), hint = hold || undefined;
+  const base = `q${head}${sig}|${s.state}|${open}|${hold}` + (fyi ? `|${fyiSent.has(s.name)}` : "");
   if (phone()) {
     // on a phone the queue must not cover the feed: one row "In queue · N ▸" that expands in place when tapped; the
     // "FYI" one carries its "Send now"
@@ -237,10 +253,12 @@ function queueRows(s, queued, head = HEAD_QUEUE) {
       r.append(toggle(key, head, open, n > 1 ? n : 0), ...(fyi ? fyiSend(s, queued) : []));
       return r;
     } };
-    return open ? [sum, ...queued.map((it, i) => ({ sig: base + "p" + i, make: () => queueRow(s, it, false, n) }))] : [sum];
+    const top = hold ? [sum, { sig: base + "h", make: () => holdRow("", hold) }] : [sum];
+    return open ? [...top, ...queued.map((it, i) => ({ sig: base + "p" + i, make: () => queueRow(s, it, false, n, [], hint) }))] : top;
   }
   const shown = open ? queued : queued.slice(0, SHOWN_QUEUE);
-  const out = shown.map((it, i) => ({ sig: base + i, make: () => queueRow(s, it, i === 0, n, queued) }));
+  const out = shown.map((it, i) => ({ sig: base + i, make: () => queueRow(s, it, i === 0 && !hold, n, queued, hint) }));
+  if (hold) out.unshift({ sig: base + "h", make: () => holdRow(HEAD_QUEUE + (n > 1 ? ` ${n}` : ""), hold) });   // the heading goes to it
   if (n > SHOWN_QUEUE) {
     out.push({ sig: base + "more", make: () => { const r = el("div", "strip-row strip-more"); r.dataset.k = "queue"; r.append(toggle(key, open ? t("web.strip.collapse") : t("web.strip.more", { count: n - SHOWN_QUEUE }), open)); return r; } });
   }
@@ -325,6 +343,7 @@ function foldRows(s, asks) {
 // what is in the strip now: rows in order of importance; the "signature" is there to avoid rebuilding unchanged nodes
 function rows(s) {
   const out = [];
+  clearTimeout(holdTimer);
   // asleep on an engine the hub turned off (spec d3155086 §3.2): the two ways out, first; a message typed meanwhile waits
   // in the queue below and goes once the session is up
   if (s.engine_off) {

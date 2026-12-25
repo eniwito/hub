@@ -10,15 +10,16 @@ import tests  # noqa: F401 - keeps the machine's settings out
 import os
 import tempfile
 import unittest
+from unittest import mock
 
-from core import reducer, restart, spool
+from core import reducer, restart, snapcut, spool
 from modules.watch import watch
 from tests.test_watch import OWNER, journal
 
 FROM_A = {"channel": "session", "owner": False, "sender": "a"}
 
 
-class Hold(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         self.st, self.seq, self.later = reducer.empty(), 0, 0
         self.ev("session.requested", "hub", cwd="/h", session_id="s-hub", kind="hub", **OWNER)
@@ -42,6 +43,8 @@ class Hold(unittest.TestCase):
         self.ev("hub.restart_requested", None, parts=[], why="new code", channel="session", owner=False, sender="hub")
         self.assertEqual(self.st["restart"]["state"], "waiting")
 
+
+class Hold(Base):
     def test_a_free_session_starts_no_new_turn_while_the_whole_hub_waits(self):
         self.waiting_restart()
         self.assertIsNone(self.ev("message.received", None, to="b", text="next step", **FROM_A))
@@ -125,6 +128,44 @@ class Hold(unittest.TestCase):
     def test_no_timer_without_a_held_line(self):
         self.waiting_restart()
         self.assertNotIn(restart.HOLD_TIMER, [t for _, t, _ in reducer.pending_timers(self.st, self.seq)])
+
+
+class Said(Base):
+    """Whoever shows the queue says why it stands: the message's record in the snapshot, `hub show`, `hub send`."""
+
+    def record(self, text, now):
+        (m,) = [m for m in self.st["messages"].values() if m["text"] == text]
+        return snapcut.records(self.st, [m], {}, now)[m["id"]].get("held_until")
+
+    def test_the_record_carries_the_end_of_the_hold_and_loses_it_when_it_passes(self):
+        self.waiting_restart()
+        end = self.st["restart"]["since"] + restart.HOLD_TURNS_MINUTES * 60
+        self.ev("message.received", None, to="b", text="next step", **FROM_A)
+        self.assertEqual(self.record("next step", self.seq), end)
+        self.assertIsNone(self.record("next step", end))   # the restart may still wait, the message does not
+        self.assertIsNone(self.record("next step", None))  # a feed's own records: no clock, nothing said
+        self.ev("hub.restart_cancelled", None, channel="cli", owner=True)
+        self.assertIsNone(self.record("next step", self.seq))
+
+    def test_a_busy_session_keeps_its_own_reason_and_what_goes_at_once_has_none(self):
+        self.waiting_restart()
+        self.ev("message.received", None, to="a", text="for the busy one", **FROM_A)
+        self.assertIsNone(self.record("for the busy one", self.seq))
+        self.ev("message.received", None, to="b", text="from the owner", **OWNER)
+        self.assertIsNone(self.record("from the owner", self.seq))
+
+    def test_the_terminal_says_it_in_the_owners_zone(self):
+        self.ev("owner.settings", None, timezone="Asia/Tokyo")
+        self.waiting_restart()
+        self.ev("message.received", None, to="b", text="next step", **FROM_A)
+        (m,) = [m for m in self.st["messages"].values() if m["text"] == "next step"]
+        with mock.patch("time.time", return_value=self.seq):
+            self.assertIn("09:10", restart.held_word(self.st, m, "b", m["id"]))   # the epoch is 09:00 there
+            self.assertIn(m["id"], restart.held_word(self.st, m, "b", m["id"]))
+            (line,) = restart.held_lines(self.st, "b")
+            self.assertIn("09:10", line)
+            self.assertEqual(restart.held_lines(self.st, "a"), [])
+        self.assertIsNone(restart.held_word(self.st, m, "b", m["id"]))   # long past
 
 
 class Watcher(unittest.TestCase):

@@ -1913,6 +1913,8 @@ html.th-clean .clean-queue .strip-row[data-k="queue"] > .t { font: inherit; }
 html.th-clean .clean-queue .strip-row > .k { flex: none; min-width: 0; font: 400 var(--c-fs-s)/var(--c-lh-s) var(--font); color: var(--c-t2); }
 html.th-clean .clean-queue .strip-row[data-clean="item"] > .k { display: none; }   /* "In the queue · N" is said by the icon and the plate; the labels "For your information", "Removed from the queue", "Running" stay */
 html.th-clean .clean-queue .strip-row > .t { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--c-t2); }
+html.th-clean .clean-queue .strip-row.strip-hold > .k { display: none; }   /* why the queue stands (a hub restart): read whole, over its rows */
+html.th-clean .clean-queue .strip-row.strip-hold > .t { white-space: normal; overflow-wrap: anywhere; color: var(--c-t1); }
 html.th-clean .clean-queue .strip-row > button.t { color: var(--c-t2); font: inherit; }
 html.th-clean .clean-queue .strip-row > .strip-urg { color: var(--c-t2); font: 400 var(--c-fs-s)/var(--c-lh-s) var(--font); }
 /* the queue's quiet buttons: Quiet 24, r8, 12/16 Medium. A text one ("Now", "Send now", "Undo") has 8 at the sides all the time, not

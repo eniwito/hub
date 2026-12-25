@@ -457,6 +457,7 @@ a.card-ref { text-decoration: underline dotted 1px; text-underline-offset: 3px; 
 .strip-row .t .nowrap { white-space: nowrap; }
 .strip-row .strip-from { font-weight: 600; color: var(--foreground); }   /* who a queued row is from, when it is not the owner's own */
 .strip-row.open .t { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--foreground); }
+.strip-row.strip-hold > .t { white-space: normal; overflow-wrap: anywhere; color: var(--foreground); }   /* why the queue stands (a hub restart): whole, it is the answer */
 .strip-row .strip-urg { flex: none; font-size: var(--text-xs); color: var(--muted-foreground); }
 .strip-row .strip-urg[data-level="mid"] { color: var(--warning); }
 .strip-row .strip-urg[data-level="high"] { color: var(--destructive); font-weight: 600; }

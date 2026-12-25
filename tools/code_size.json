@@ -5,7 +5,6 @@
   "bin/hub-up::main.restart_asked": [26, 30],
   "bin/hub::answer": [23, 30],
   "bin/hub::app_cmd": [25, 44],
-  "bin/hub::busy_note": [27, 23],
   "bin/hub::layout_cmd": [64, 77],
   "bin/hub::main": [1103, 1359],
   "bin/hub::marketplace_cmd": [54, 47],

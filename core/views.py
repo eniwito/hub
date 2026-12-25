@@ -10,7 +10,7 @@ import time
 import unicodedata
 import uuid
 from core import appwatch, budget, cardentry, carry, coretext, corewrite, deputies, deputyroute, executors, filerows, flow, forms, hubrun, i18n, journal, minihub, modprompt, reducer, schedule, tools
-from core import langdata, limitresume, machines, mcpwatch, owner, ownturns, parking, questions, refusals, secretfold, sessionrows, snapcut, specmode, spoken, system, toolsuggest
+from core import langdata, limitresume, machines, mcpwatch, owner, ownturns, parking, questions, refusals, restart, secretfold, sessionrows, snapcut, specmode, spoken, system, toolsuggest
 # getattr: a process of v1.4.0 ("Files" during the update's self-check) imports this file with its own core.machines
 # in memory, without these names (tests/test_old_page_server)
 ENDED = getattr(machines, "ENDED", ("done", "archived"))
@@ -685,7 +685,7 @@ class Reader:
             if wait:
                 sessions[-1]["label"] = wait
                 sessions[-1]["label_crew"] = True   # the label is already about executors (the page does not add its own)
-        messages = snapcut.records(st, snapcut.messages(st["messages"].values()), MESSAGE_LABELS)
+        messages = snapcut.records(st, snapcut.messages(st["messages"].values()), MESSAGE_LABELS, clock)
         sessions.sort(key=lambda x: (x.get("kind") != "hub",))  # the hub always first
         # runs: what of a plugin runs code — the owner's card names it (core/catalog._runs); the rest: page_catalog
         catalog = toolsuggest.page_catalog(st)
@@ -1645,7 +1645,7 @@ def show(reader, name, n=20, tz=None, earlier=(), full=False):
         return []
     tz = tz or (reader.state.get("owner") or {}).get("tz")
     out = [f"{name} — {sess['label']} · {sess.get('cwd') or ''}"]
-    out += modprompt.lines(reader.state["sessions"].get(name))   # what modules changed in its prompt (Module API)
+    out += restart.held_lines(reader.state, name) + modprompt.lines(reader.state["sessions"].get(name))   # what modules changed in its prompt (Module API)
     # a helper agent with the model its call named (the page's row says "3 helpers · <model>")
     out += [i18n.t("core.views.line.bg_agent_model", title=b.get("title") or b["id"], model=b["model"])
             if b.get("kind") == "agent" and b.get("model") else

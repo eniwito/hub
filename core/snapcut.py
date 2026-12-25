@@ -3,7 +3,7 @@ delivered messages and finished schedule jobs. Their records no longer change, a
 of the snapshot sent on every connect. The page reads the rest on demand: the feed rows bring their messages' records
 (Reader.message_records), the schedule screen reads every finished job (`GET /api/schedule/ended`)."""
 
-from core import reducer, spoken
+from core import reducer, restart, spoken
 
 MESSAGES_SETTLED_SHOWN = 400  # delivered messages whose records a snapshot carries (the newest by delivery)
 LIVE_JOBS = ("active", "paused", "expired")   # the jobs a screen acts on; expired waits for a decision
@@ -30,9 +30,9 @@ def outrun(line, shown, edit, limit):
     return bool(shown) and len(line) >= limit and all(it.get("rev", 0) > edit for it in line)
 
 
-def records(st, rows, labels):
+def records(st, rows, labels, now=None):
     """The delivery records of these messages as the page reads them (the snapshot's messages, the feed's own records);
-    labels — views.MESSAGE_LABELS."""
+    labels — views.MESSAGE_LABELS; now — the snapshot's clock (without it nothing is said about the restart hold)."""
     # inserted mid-turn and no turn with its mark has started yet (reducer._unread): Claude Code reads stdin only between
     # steps, so "delivered" would say more than the core knows
     unread = {i for s in st["sessions"].values() for i in s.get("inserted_unread") or ()
@@ -48,6 +48,8 @@ def records(st, rows, labels):
                       .get("state") != "typing",
                       "command": bool(m.get("command")),   # /compact etc.: typed means it is being executed
                       "fyi": bool(m.get("fyi")),   # `hub send --fyi`: does not start a turn, rides with the next one
+                      # a waiting hub restart keeps it from a free session until then (the strip says why it waits)
+                      **({"held_until": end} if (end := restart.held_until(st, m, now)) else {}),
                       **spoken.fields(m)}   # said aloud or dictated: "Send again" says so too (js/strip.js resend)
             for m in rows}
 

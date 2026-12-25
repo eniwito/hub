@@ -450,17 +450,27 @@ def busy_note(seq):
     meant = msg.get("relayed_for")
     if not d and meant and who.get("name") and meant != who["name"]:
         print(i18n.t("cli.send.passed_minihub", name=meant, got=who["name"], ref=ref))
+    said = where_it_went(st, msg, who, bool(d))
+    if said:
+        print(i18n.t(said, name=who["name"], ref=ref))
+    elif held := restart.held_word(st, msg, who.get("name"), ref):   # a waiting hub restart keeps it from a free session
+        print(held)
+
+
+def where_it_went(st, msg, who, task):
+    """busy_note: the line about a message to a session in a turn (a catalog key), or None; task — it is a new task."""
     if msg.get("injected"):
-        print(i18n.t("cli.send.busy_injected", name=who['name'], ref=ref))
-    elif msg.get("held"):
-        print(i18n.t("cli.send.busy_held", name=who['name'], ref=ref))
-    elif msg.get("state") == "queued" and who.get("state") in ("busy", "dialog") and minihub.on(st, who):
-        print(i18n.t("cli.send.busy_minihub", name=who['name'], ref=ref))
-    elif d and msg.get("state") == "queued" and who.get("role") == "agent" and who.get("state") in ("busy", "dialog") \
-            and (st["sessions"].get(ME or "") or {}).get("kind") == "hub":
-        print(i18n.t("cli.send.busy_route", name=who['name'], ref=ref))
-    elif msg.get("state") == "queued" and who.get("role") == "agent" and who.get("state") in ("busy", "dialog"):
-        print(i18n.t("cli.send.busy_queued", name=who['name'], ref=ref))
+        return "cli.send.busy_injected"
+    if msg.get("held"):
+        return "cli.send.busy_held"
+    if msg.get("state") != "queued" or who.get("state") not in ("busy", "dialog"):
+        return None
+    if minihub.on(st, who):
+        return "cli.send.busy_minihub"
+    if who.get("role") != "agent":
+        return None
+    by_hub = task and (st["sessions"].get(ME or "") or {}).get("kind") == "hub"
+    return "cli.send.busy_route" if by_hub else "cli.send.busy_queued"
 
 
 UNTIL_SPAN = re.compile(r"(\d+)\s*(min|m|h)")

@@ -535,6 +535,38 @@ def lets_through(st, m):
     return (st["sessions"].get(m.get("sender") or "") or {}).get("kind") == "hub"
 
 
+def held_until(st, m, now):
+    """Until when the hold keeps this queued message, or None: only at a free session (at a busy one it waits for the
+    end of the turn, at a sleeping one for the process) and only while the period lasts. For whoever shows the queue."""
+    if m.get("state") != "queued" or m.get("handover") or not holds_turns(st, now) or lets_through(st, m):
+        return None
+    sess = st["sessions"].get(m.get("session") or "") or {}
+    return turns_held_until(st, now) if sess.get("state") == "idle" and not sess.get("compacting") else None
+
+
+def _held_at(st, end):
+    import datetime
+    from core.zones import zone
+    return datetime.datetime.fromtimestamp(end, zone((st.get("owner") or {}).get("tz"))).strftime("%H:%M")
+
+
+def held_word(st, m, name, ref):
+    """What `hub send` says of a message the hold keeps, or None."""
+    import time
+    from core import i18n
+    end = held_until(st, m, time.time())
+    return end and i18n.t("cli.send.restart_held", name=name, ref=ref, time=_held_at(st, end))
+
+
+def held_lines(st, name):
+    """`hub show <session>`: the line about its messages the hold keeps ([] — none)."""
+    import time
+    from core import i18n
+    now = time.time()
+    ends = [e for m in (st.get("messages") or {}).values() if m.get("session") == name and (e := held_until(st, m, now))]
+    return [i18n.t("cli.show.restart_held", count=len(ends), time=_held_at(st, ends[0]))] if ends else []
+
+
 def hold_timer(st):
     """[(end, HOLD_TIMER, 0)] while the hold keeps a line and its end has not fired yet: with nothing else happening
     (a quiet long turn) the queue would wait for the next event of the journal."""

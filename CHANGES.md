@@ -47,6 +47,12 @@ attaches to each session's next message only what it has not seen yet; the page 
 - A critic at work when the hub restarts gives its answer: it gets the request again after the restart and answers it
   whole. Before, its answer or its error was not passed on, and `hub critic` ended with "did not answer in 15 min".
   Needs `hub restart`
+- Messages that stand above the input field because the hub is about to restart now say so: "The hub is about to restart:
+  messages go right after it, by 22:20 at the latest". While a restart waits for running turns, a free session starts no
+  new one for up to ten minutes; before, the queue stood there with no reason. The line is there on a phone too, with the
+  queue folded, and leaves by itself when the time is up. `hub send` and `hub show <session>` say the same, and the
+  setting "“For your information” goes to a free session by itself" names this exception. How messages are delivered has
+  not changed. Needs `hub restart web`, then reload the page
 
 ### For sessions
 - `hub critic` opens to the critic only the draft, the `--evidence` files and one folder. A file it needs beside them —
