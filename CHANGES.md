@@ -16,6 +16,7 @@ attaches to each session's next message only what it has not seen yet; the page 
   crashed or closed session too, and `hub session revive <name>` starts it in the new folder with the same conversation.
   It was refused as "unknown session", and a revive came up in the old folder and crashed again. Its other settings
   (model, level) say to revive it first. Needs `hub restart` — thanks: @parkjs1362 (issue #277)
+- Security: update. Needs `hub restart`
 
 ## 2026-12-24
 - "Files": a file named as a Windows device ("nul") in a project's folder no longer breaks the links of the whole page

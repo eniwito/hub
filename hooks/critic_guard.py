@@ -4,13 +4,16 @@ hosts/common.write_hook_settings with critic=True): a critic reads, it changes n
 other tool is refused with the reason. Its command line gives it only those tools already (--tools, dontAsk); this hook
 is the second layer, so a tool Claude Code adds later, or a flag a module puts on the line, does not open a write.
 On Codex the same list stands in the core's hook (hooks/deny_hint.py -> codex_reason) next to the read-only sandbox."""
-import json
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+if __name__ == "__main__":   # before the hub's code is imported
+    sys.excepthook = lambda *_: os._exit(2)   # until answer.arm puts its own, with a word
+    from hooks import answer
+    answer.arm()
 from core.critic import TOOLS as OPEN   # noqa: E402 — the same list the command line gives (hosts/streamjson)
 WHY = ("You are a critic: you read and change nothing — only Read, Grep and Glob are open to you; the shell, edits, "
        "the network, hub commands and questions are closed. Put what you would check into your answer as «how to check».")
@@ -68,16 +71,5 @@ def codex_reason(tool, tool_input):
     return None
 
 
-def main():
-    try:
-        hook = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
-        why = reason(hook.get("tool_name"), hook.get("tool_input") or {})
-    except (ValueError, AttributeError):
-        why = WHY
-    if why:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                                 "permissionDecisionReason": why}}))
-
-
 if __name__ == "__main__":
-    main()
+    answer.give(lambda tool, tool_input, hook: reason(tool, tool_input))
