@@ -68,6 +68,10 @@ attaches to each session's next message only what it has not seen yet; the page 
   they were. Only what is missing comes back: a file you changed in a plugin's folder stays, the hub's log names it. A
   catalog without its copy is downloaded at once: it used to stay unreadable for up to a day. Takes effect after
   `hub restart`
+- With "to another hub only on my word" on (`"bus": {"gate": "owner"}`, off by default): when you pressed "Send" and the
+  liaison retyped the text with a slip, its refusal now names your card and the first place where the two texts differ. It
+  used to say that there was no word of yours, and you were asked again. What goes out and what does not is unchanged.
+  Takes effect after `hub restart`
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the
