@@ -42,6 +42,11 @@ attaches to each session's next message only what it has not seen yet; the page 
 - `hub show qN` finds the cards the core itself puts up: a secret to another hub, a secret a session asks you for, "make the
   folder a repository". It said there was nothing in the journal while the card was open, and a session could take it for
   gone. The card's text and state are shown, never a secret's value. Works right after the update
+- Removing an executor no longer keeps gigabytes of build caches. The files git ignores in its working copy move to the
+  `kept` folder of the hub's state, and caches such as `node_modules` or Xcode's `DerivedData` are left out; but when a
+  repo ignores the folder around them (`.build/`), the caches moved along and the disk space did not come back. Now they
+  go with the copy, and the rest of that folder is kept as before. Folders already in `kept` are not changed. Takes
+  effect after `hub restart` — thanks: @ManyLattice (PR #279)
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the

@@ -286,7 +286,7 @@ class Kept(unittest.TestCase):
                     "work/clone/.git/HEAD", "work/clone/node_modules/i.js"):
             self.assertTrue(os.path.isfile(os.path.join(files, rel)), rel)
         self.assertEqual(keptfiles._read_info(f["data"]["kept_files"])["files"],
-                         [".build/run.log", ".build/shots/", "work/"])
+                         [".build/", "work/"])
 
     def test_a_working_copy_inside_a_skipped_cache_keeps_the_copy(self):
         x = self.raise_("maps-x")
@@ -325,6 +325,98 @@ class Kept(unittest.TestCase):
         for rel in (".build/DerivedData/Build/app.o", ".build/shots/one.png"):
             self.assertTrue(os.path.isfile(os.path.join(path, rel)), rel)
         self.assertEqual(os.listdir(os.path.join(self.state, keptfiles.FOLDER)), [])
+
+    def kept_of(self, lines, files):
+        """A removed session's copy with these ignored files -> (its path, the fact's data, the folder's files/)."""
+        path = self.raise_("maps-x")["worktree"]["path"]
+        self.ignore(path, lines)
+        for rel in files:
+            self.put(path, rel, rel)
+        self.removed("maps-x")
+        self.clean()
+        (f,) = self.facts("session.worktree_removed")
+        return path, f["data"], os.path.join(f["data"].get("kept_files") or self.tmp, keptfiles.FILES)
+
+    def test_a_name_that_only_begins_as_an_xcode_cache_is_data(self):
+        path, data, files = self.kept_of("/DerivedData-*\nwork/\n", [
+            "DerivedData-export.csv", "DerivedData-tests/Build/app.o", "DerivedData-2024/table.csv",
+            "work/DerivedData-2024/table.csv", "work/DerivedData-ui/Build/app.o"])
+        self.assertTrue(data["ok"], data)
+        self.assertFalse(os.path.exists(path))
+        for rel in ("DerivedData-export.csv", "DerivedData-2024/table.csv", "work/DerivedData-2024/table.csv"):
+            self.assertTrue(os.path.isfile(os.path.join(files, rel)), rel)
+        self.assertFalse(os.path.exists(os.path.join(files, "DerivedData-tests")))
+        self.assertFalse(os.path.exists(os.path.join(files, "work", "DerivedData-ui")))
+
+    def test_what_a_junction_leads_to_is_not_touched(self):
+        # Windows: os.walk enters a junction, and it may lead to the main checkout's folder
+        dest = os.path.join(self.tmp, "dest")
+        for rel in ("work/linked/node_modules/i.js", "node_link/i.js", "work/node_modules/i.js", "work/a.txt"):
+            self.put(os.path.join(dest, keptfiles.FILES), rel)
+        with mock.patch.object(os.path, "isjunction", lambda p: os.path.basename(p) in ("linked", "node_link")):
+            self.assertTrue(keptfiles._prune(dest))
+        files = os.path.join(dest, keptfiles.FILES)
+        self.assertTrue(os.path.isfile(os.path.join(files, "work", "linked", "node_modules", "i.js")))
+        self.assertTrue(os.path.isfile(os.path.join(files, "node_link", "i.js")))
+        self.assertFalse(os.path.exists(os.path.join(files, "work", "node_modules")))
+
+    def test_a_repository_loses_nothing_wherever_it_lies(self):
+        path, data, files = self.kept_of("work/\n", [
+            "work/venv/src/pkg/.git/HEAD", "work/venv/lib/a.py",             # a package installed for editing
+            "work/Pods/.git/HEAD",                                             # a clone with the name of a cache
+            "work/mirror.git/HEAD", "work/mirror.git/objects/aa/b", "work/mirror.git/refs/heads/venv/fix",   # a bare one
+            "work/DerivedData/SourcePackages/checkouts/lib/.git/HEAD",         # Xcode's own clone: made again
+            "work/node_modules/i.js"])
+        self.assertTrue(data["ok"], data)
+        for rel in ("venv/src/pkg/.git/HEAD", "Pods/.git/HEAD", "mirror.git/refs/heads/venv/fix"):
+            self.assertTrue(os.path.isfile(os.path.join(files, "work", rel)), rel)
+        self.assertEqual(sorted(os.listdir(os.path.join(files, "work"))), ["Pods", "mirror.git", "venv"])
+
+    @unittest.skipUnless(platforms.current.APP_OS == "linux", "a name that is not UTF-8: Linux only")
+    def test_a_name_that_is_not_utf8_is_kept(self):
+        path = self.raise_("maps-x")["worktree"]["path"]
+        self.ignore(path, "work/\n")
+        self.put(path, "work/node_modules/i.js")
+        name = bytes([0xff]) + b".txt"
+        with open(os.path.join(os.fsencode(path), b"work", name), "wb") as f:
+            f.write(b"data")
+        self.removed("maps-x")
+        self.clean()
+        (f,) = self.facts("session.worktree_removed")
+        self.assertTrue(f["data"]["ok"], f)
+        self.assertEqual(os.listdir(os.path.join(os.fsencode(f["data"]["kept_files"]), b"files", b"work")), [name])
+
+    def test_a_cache_that_cannot_be_read_stays(self):
+        dest = os.path.join(self.tmp, "dest")
+        self.put(os.path.join(dest, keptfiles.FILES), "work/venv/closed/a.py")
+        scan = os.scandir
+
+        def closed(p):
+            if os.path.basename(p) == "closed":
+                raise PermissionError(13, "Permission denied")
+            return scan(p)
+        with mock.patch.object(keptfiles.os, "scandir", closed):
+            self.assertTrue(keptfiles._prune(dest))
+        self.assertTrue(os.path.isfile(os.path.join(dest, keptfiles.FILES, "work", "venv", "closed", "a.py")))
+
+    def test_a_hub_stopped_before_the_junk_is_erased_still_tells_of_the_folder(self):
+        path = self.raise_("maps-x")["worktree"]["path"]
+        self.ignore(path, ".build/\n")
+        for rel in (".build/DerivedData/Build/app.o", ".build/shots/one.png"):
+            self.put(path, rel)
+        self.removed("maps-x")
+        info = {"path": path, "repo": self.repo, "branch": "task/maps-x"}
+
+        def killed(dest):
+            raise KeyboardInterrupt   # as a stop: nothing after it runs
+        with mock.patch.object(keptfiles, "_prune", killed), self.assertRaises(KeyboardInterrupt):
+            keptfiles.remove(info, self.state, "maps-x")
+        ok, why = keptfiles.remove(info, self.state, "maps-x")
+        self.assertTrue(ok, why)
+        root = os.path.join(self.state, keptfiles.FOLDER)
+        (folder,) = os.listdir(root)
+        self.assertIn(folder, why)
+        self.assertTrue(os.path.isfile(os.path.join(root, folder, keptfiles.FILES, ".build", "shots", "one.png")))
 
     def test_a_copy_git_cut_to_a_shell_leaves_the_files_in_the_folder_not_in_the_shell(self):
         # Windows: git erased the copy and its .git, a program holds the root: back in the shell they would keep it
