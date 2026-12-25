@@ -55,12 +55,12 @@ attaches to each session's next message only what it has not seen yet; the page 
   `rm -r` and its kin on the hub's state or settings folder, on a folder above them, or on a whole folder of the state. It
   catches a slip in a plain command, not a script or an intent. Temporary files and a session's own folders are deleted as
   before. Works for running sessions right after the update
-- Installed plugins, skill sets, modules and plugin catalogs whose files are gone or damaged come back by themselves, for
-  example after the hub's folder was restored from a backup. At its start the hub checks them and puts back exactly the
-  installed version, from its own copy of the source or, without one, by a download in the background; versions, rights and
-  settings stay as they were. A file of an installed plugin edited by hand is put back too, as by a reinstall; files a
-  plugin added to its folder are no reason for it. A catalog without its copy is downloaded at once: it used to stay unreadable for up to a day. Takes
-  effect after `hub restart`
+- Installed plugins, skill sets, modules and plugin catalogs whose files are gone from the disk come back by themselves, for
+  example after the hub's folder was restored from a backup. At its start the hub puts back exactly the installed version,
+  from its own copy of the source or, without one, by a download in the background; versions, rights and settings stay as
+  they were. Only what is missing comes back: a file you changed in a plugin's folder stays, the hub's log names it. A
+  catalog without its copy is downloaded at once: it used to stay unreadable for up to a day. Takes effect after
+  `hub restart`
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the

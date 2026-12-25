@@ -1,5 +1,5 @@
 """Installed code and catalogs come back by themselves (core/storeheal.py, core/marketplaces.lost): the state folder came
-from a backup without the clones, or with a plugin's files spoiled — hub.json names the commits, and the start of the hub
+from a backup without the clones, or without a plugin's files — hub.json names the commits, and the start of the hub
 puts exactly them back; a session's launch, versions and rights are not touched."""
 import tests  # noqa: F401 — do not see the machine's settings
 import os
@@ -47,10 +47,10 @@ class Base(unittest.TestCase):
 
 
 class Start(Base):
-    def test_spoiled_and_lost_files_come_back_at_the_same_commit_without_the_network(self):
+    def test_lost_files_come_back_at_the_same_commit_without_the_network(self):
         path, before = self.owl(), self.raw()
         with open(os.path.join(path, "main.js"), "w") as f:
-            f.write("****")
+            f.write("// my edit\n")
         os.unlink(os.path.join(path, "main.py"))
         with open(os.path.join(path, "seen.json"), "w") as f:
             f.write("{}")                                                    # the plugin's own data
@@ -58,12 +58,38 @@ class Start(Base):
         self.src.commit = None
         self.start()
         with open(os.path.join(path, "main.js")) as f:
-            self.assertIn("register", f.read())
+            self.assertEqual(f.read(), "// my edit\n")                        # someone's edit: only a reinstall takes it away
         self.assertTrue(os.path.isfile(os.path.join(path, "main.py")))
         self.assertTrue(os.path.isfile(os.path.join(path, "seen.json")))
         self.assertEqual(self.background, [])
         self.assertEqual(self.raw(), before)
-        self.assertEqual(len(self.said), 1, self.said)
+        self.assertEqual(len(self.said), 2, self.said)
+        self.assertIn("main.js", self.said[0])
+        self.assertIn("missing files restored", self.said[1])
+        self.assertTrue(self.store().damage(self.src.bare, self.hub.cfg()["extensions"]["shop:owl"]["commit"]))
+
+    def test_an_edit_alone_is_named_and_starts_no_process(self):
+        path = self.owl()
+        with open(os.path.join(path, "main.js"), "w") as f:
+            f.write("// my edit\n")
+        with mock.patch.object(storeheal.platforms.current, "run", side_effect=AssertionError("a process")):
+            self.start()
+        self.assertEqual((len(self.said), self.background), (1, []))
+        self.assertIn("main.js", self.said[0])
+
+    def test_an_edited_module_keeps_the_edit_and_gets_its_lost_file(self):
+        src = Source(self)
+        modsrc.add(self.hub.state, self.hub.cfg_path, src.bare)
+        commit = self.hub.cfg()["modules"]["sources"][0]["commit"]
+        folder = modsrc.commit_dir(self.hub.state, src.bare, commit)
+        with open(os.path.join(folder, "main.py"), "w") as f:
+            f.write("# my edit\n")
+        os.unlink(os.path.join(folder, "module.json"))
+        self.start()
+        self.assertTrue(os.path.isfile(os.path.join(folder, "module.json")), self.said)
+        with open(os.path.join(folder, "main.py")) as f:
+            self.assertEqual(f.read(), "# my edit\n")
+        self.assertIsNotNone(modsrc.damage(self.hub.state, src.bare, commit))   # still not the approved code
 
     def test_a_whole_hub_starts_no_process(self):
         self.owl()

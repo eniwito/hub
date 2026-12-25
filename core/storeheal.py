@@ -1,15 +1,15 @@
 """What the hub installed from git comes back by itself: plugins, skill set entries and module sources of hub.json whose
-commit folder is gone or damaged (a state folder put together from a backup, a hub moved to another machine, a temp
+commit folder, or files of it, are gone (a state folder put together from a backup, a hub moved to another machine, a temp
 cleaner). Once at the start of the core (bin/hub-up), not on a session's way:
 
-- `at_start` looks first (codestore.damage: sizes and times, a hash only where they differ) — a whole hub costs no process;
-- what is broken is unpacked again from the source's own clone before hubd starts: no network, HEAL_WAIT at most;
+- `at_start` looks first (codestore.Store.wrong: sizes and times, a hash only where they differ) — a whole hub costs no process;
+- what is gone is unpacked again from the source's own clone before hubd starts: no network, HEAL_WAIT at most;
 - a commit the clone does not have is downloaded in the background, exactly that commit; hubd reads the sets and modules
   again by itself (daemon.CATALOG_EVERY), and a plugin's process is asked for. One try per start of the hub.
 
 hub.json is only read: the same commits, rights and versions. A record without a commit or with a path outside the store
-(the owner's own folder) is not touched. How a changed folder is put right is codestore.Store.unpack's business, as in a
-reinstall: a plugin's own data stays. The connected catalogs heal in their own pass (core/marketplaces.lost)."""
+(the owner's own folder) is not touched. A file that differs from the commit stays as it is, with a line in the log
+(edited): only a reinstall puts it back. The connected catalogs heal in their own pass (core/marketplaces.lost)."""
 import os
 import re
 import subprocess
@@ -68,15 +68,22 @@ def installed(state_dir, cfg):
     return out
 
 
-def _damage(store, url, commit, part):
-    """What of the commit's own files is wrong, or None. A file more in a plugin's folder (its venv, a script it wrote)
-    is no loss: without this every start would delete it, as a reinstall does."""
-    return codestore.Store(store.state_dir, store.root, limits=store.limits, fix=store.fix).damage(url, commit, part)
-
-
 def broken(state_dir, cfg):
-    """{folder: installed()'s record} whose files are not the commit's."""
-    return {f: r for f, r in installed(state_dir, cfg).items() if _damage(*r[1:]) is not None}
+    """{folder: installed()'s record} of what is not there: the folder, or files of the commit in it."""
+    return {f: r for f, r in installed(state_dir, cfg).items() if r[1].wrong(*r[2:])[0]}
+
+
+def edited(state_dir, cfg):
+    """Lines about files that differ from the commit: named, never put back at a start — people edit a plugin in place,
+    and only a reinstall, their own act, takes the edit away."""
+    out = []
+    for labels, store, *where in installed(state_dir, cfg).values():
+        names = store.wrong(*where)[1]
+        if names:
+            more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+            out.append(f"installed code: {codestore.shown(', '.join(labels))}: changed since the installation, left as it "
+                       f"is — {', '.join(names[:5])}{more}")
+    return out
 
 
 def _settings(state_dir):
@@ -85,8 +92,8 @@ def _settings(state_dir):
 
 
 def heal(state_dir, network=False, say=print):
-    """Unpack the broken folders again -> [(label, the folder was gone)]. network — download a commit the clone lacks; without it such
-    a one is left. One that fails does not hold the others."""
+    """Bring back what is gone -> [(label, the whole folder was gone)]. network — download a commit the clone lacks;
+    without it such a one is left. One that fails does not hold the others."""
     done = []
     for folder in broken(state_dir, _settings(state_dir)):
         try:
@@ -103,22 +110,22 @@ def _heal(state_dir, folder, network, say):
         return []
     labels, store, url, commit, part = row
     with store.busy():
-        why, gone = _damage(store, url, commit, part), not os.path.isdir(folder)
-        if why is None or folder not in installed(state_dir, _settings(state_dir)):
+        gone = not os.path.isdir(folder)
+        if not store.wrong(url, commit, part)[0] or folder not in installed(state_dir, _settings(state_dir)):
             return []
         have = marketplace._have(store.git_dir(url), commit)
         if not have and not network:
             return []
         try:
             marketplace.pin(store, url, commit)
-            store.unpack(url, commit, part)
+            store.unpack(url, commit, part, only_absent=True)
         except RuntimeError:
             if not (have and network):
                 raise
             codestore.remove(store.git_dir(url))   # the commit is there, its files are not: the clone anew
             marketplace.pin(store, url, commit)
-            store.unpack(url, commit, part)
-    say(f"installed code: {codestore.shown(', '.join(labels))}: restored at {commit[:12]} ({why})")
+            store.unpack(url, commit, part, only_absent=True)
+    say(f"installed code: {codestore.shown(', '.join(labels))}: {'restored' if gone else 'missing files restored'} at {commit[:12]}")
     return [(x, gone) for x in labels]
 
 
@@ -133,7 +140,10 @@ def _command(state_dir, step):
 def at_start(state_dir, say):
     """hub-up, before hubd. Never raises: the hub matters more."""
     try:
-        if not broken(state_dir, _settings(state_dir)):
+        cfg = _settings(state_dir)
+        for line in edited(state_dir, cfg):
+            say(line)
+        if not broken(state_dir, cfg):
             return
         cmd, kw = _command(state_dir, "local")
         try:
