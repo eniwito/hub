@@ -450,7 +450,7 @@ Created by Pavel Malai ([@flagman](https://github.com/flagman))
 With the pull requests, bug reports and ideas of (most first; the whole list with what it counts is in
 [CONTRIBUTORS.md](CONTRIBUTORS.md)):
 
-- [@visualpharm](https://github.com/visualpharm): 218 pull requests, 6 reports and ideas
+- [@visualpharm](https://github.com/visualpharm): 219 pull requests, 7 reports and ideas
 - [@kalimullin](https://github.com/kalimullin): 173 pull requests, 6 reports and ideas
 - [@Eugenius-S](https://github.com/Eugenius-S): 107 pull requests, 1 report or idea
 - [@ManyLattice](https://github.com/ManyLattice): 64 pull requests, 5 reports and ideas
@@ -477,4 +477,5 @@ With the pull requests, bug reports and ideas of (most first; the whole list wit
 - [@aevitas](https://github.com/aevitas): 1 report or idea
 - [@ddenny-s](https://github.com/ddenny-s): 1 report or idea
 - [@masteronecos](https://github.com/masteronecos): 1 report or idea
+- [@parkjs1362](https://github.com/parkjs1362): 1 report or idea
 - [@ujjwalD16](https://github.com/ujjwalD16): 1 report or idea

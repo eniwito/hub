@@ -91,6 +91,39 @@ class AwayTurnIsQuiet(unittest.TestCase):
         self.assertNotEqual(hub.get("quiet_out"), done)
         self.assertEqual(hub.get("owner_out"), done)
 
+    def test_back_between_its_text_and_the_result_the_text_is_its_reply(self):
+        for name, more in (("back", ("owner.back", None, OWNER)),
+                           ("notice", ("turn.started", "hub", {"marker": None, "prompt_head": "<task-notification>"}))):
+            with self.subTest(name):
+                self.setUp()
+                qid, mid = self.away_card()
+                self.ev("turn.started", "hub", marker=mid)
+                said = self.ev("session.said", "hub", text=CHATTY.format(qid=qid))
+                self.assertTrue(self.row(said).get("quiet"))
+                self.ev(*more[:2], **more[2])
+                done = self.ev("turn.result", "hub", text=CHATTY.format(qid=qid))
+                self.assertEqual(self.r.state["sessions"]["hub"].get("owner_out"), done)   # "New" on the hub
+                self.assertNotIn("quiet", self.row(said))   # and the reply it points to is in "Brief"
+                self.assertTrue(self.row(said).get("news"))
+
+    def test_a_command_with_no_row_of_its_own_leaves_the_quiet_line_quiet(self):
+        # Codex: the answer to /model is a result with no text row, and the last row is the away turn's
+        for name, ended in (("answered", {"text": CHATTY}), ("dash", {"text": "\u2014"}), ("cut", None),
+                            ("interrupted", {"text": "", "is_error": True}), ("failed", {"text": "API Error: 500", "is_error": True})):
+            with self.subTest(name):
+                self.setUp()
+                qid, mid = self.away_card(deputies=True)
+                self.ev("turn.started", "hub", marker=mid)
+                said = self.ev("session.said", "hub", text=CHATTY.format(qid=qid))
+                if ended:
+                    self.ev("turn.result", "hub", **ended)
+                else:   # with its process
+                    self.ev("session.exited", "hub", crash=True)
+                    self.ev("session.started", "hub", session_id="s-hub", source="resume")
+                done = self.ev("turn.result", "hub", text="Model: set", turns=0)
+                self.assertEqual(self.r.state["sessions"]["hub"].get("owner_out"), done)
+                self.assertTrue(self.row(said).get("quiet"))
+
     def test_a_card_it_left_open_and_closed_later_is_told_to_the_hub(self):
         # the turn is quiet for the owner, but its text stays in the hub's own context: the note about a card it named and
         # that closed since (reducer._stale_tail) comes with his next message all the same

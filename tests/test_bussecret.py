@@ -14,7 +14,7 @@ from contextlib import redirect_stdout
 from tests.test_hubbus import need_lib, need_ssh
 from tests import test_hubbus_s1 as base
 from tests.test_hubbus_direct import session_put
-from core import bus, buscli, busd, bussecret, busstate, liaison
+from core import bus, buscli, busd, bussecret, bussecretcli, busstate, liaison
 from modules.secrets import vault
 
 VALUE = "dk-" + "Qx7vB2nL9pR4tW8yZ3cF6hJ1mS5"      # the form of a key, not a real one
@@ -31,6 +31,23 @@ def relay_of_secrets(*hubs):
 def put_secret(hub, name="deploy-token", **kw):
     with hub.env():
         vault.save(hub.h.state_dir, name, **{"password": VALUE, "login": LOGIN, "sites": [], "commands": True, **kw})
+
+
+def unfit_secrets(hub):
+    """Puts secrets the vault keeps and a letter does not carry: [(name, the words its refusal has)]."""
+    star = "https://*.stage.example.org"
+    put_secret(hub, name="stage", sites=["https://app.example.org", star])
+    put_secret(hub, name="joined", fields=[{"key": "r", "label": "Re" + chr(0xAD) + "covery", "kind": "secret",
+                                            "value": NOTE_FIELD}])
+    put_secret(hub, name="early")
+    put_secret(hub, name="empty")
+    with hub.env():
+        data = vault.load(hub.h.state_dir)
+        del data["items"]["early"]["rev"]   # as a core before the versions wrote it
+        del data["items"]["empty"]["box"]   # as «Start over» leaves it: the name without a value
+        vault._write(hub.h.state_dir, data)
+    return [("stage", (star, "exact address")), ("joined", ("«r»", "invisible")),
+            ("early", ("earlier version",)), ("empty", ("no value",))]
 
 
 def ask(hub, secret="deploy-token", text="the key of the stand's deploy", session="api", to="bee"):
@@ -127,6 +144,46 @@ class Give(unittest.TestCase):
                 self.assertNotIn(v.encode(), everything(hub))
         for raw in self.wire.raw:
             self.assertNotIn(VALUE.encode(), raw)
+
+    def shown(self, hub, qid):
+        from types import SimpleNamespace
+        from core import views
+        with hub.env():
+            return views.entry(hub.h.state_dir, qid, SimpleNamespace(state=hub.st), tz="UTC")
+
+    def test_hub_show_finds_the_card_open_given_and_declined(self):
+        """`hub show qN` of a card for a secret said "nothing in the journal" while the card was open: a session took
+        it for gone. Its text and state are shown, never a value."""
+        a = self.a
+        ask(a)
+        card = card_of(a)
+        out = self.shown(a, card["id"])
+        self.assertEqual(out[1], "state: open — waits for the owner's answer")
+        text = "\n".join(out)
+        for part in ("deploy-token", "bee", "Recovery", "the stand's deploy", "Do not give"):
+            self.assertIn(part, text)
+        give(a, card)
+        out = self.shown(a, card["id"])
+        self.assertEqual(out[1], "state: answered by the owner (page)")
+        self.assertRegex(out[-1], r"^answer \(.*\): Give$")
+        self.assertIn("deploy-token", "\n".join(out))   # nobody holds it any more: its text is made from the event
+        for v in (VALUE, LOGIN, NOTE_FIELD, SEED):
+            self.assertNotIn(v, text + "\n".join(out))
+        relay_of_secrets(a)
+        ask(a, text="once more")
+        card = card_of(a)
+        give(a, card, "no")
+        self.assertRegex(self.shown(a, card["id"])[-1], r"^answer \(.*\): Do not give$")
+
+    def test_hub_show_finds_no_card_of_the_owners_own_press(self):
+        a = self.a
+        with a.env():
+            meta = vault.items(a.h.state_dir)["deploy-token"]
+        ev = a.rec("bus.secret_requested", {"press": True, "contact": "bee", "text": "k", "item": "deploy-token", "as":
+                                            "deploy-token", "rev": meta["rev"], "parts": bussecretcli.parts_of(meta),
+                                            "channel": "web", "owner": True})
+        self.assertIsNone(a.verdict(ev))
+        self.assertEqual(self.shown(a, f"q{ev['seq']}"), [])
 
     def test_the_session_it_is_passed_to_reads_its_name_and_how_to_use_it(self):
         a, b = self.a, self.b
@@ -233,10 +290,30 @@ class Give(unittest.TestCase):
         a = self.a
         put_secret(a, name="pasted", fields=[{"key": "r", "label": "Re" + chr(0xAD) + "covery", "kind": "secret",
                                              "value": NOTE_FIELD}])
-        ask(a, secret="pasted")
+        with a.env():
+            meta = vault.items(a.h.state_dir)["pasted"]
+        a.up("api")
+        session_put(a, "api", {})("bus.secret_requested", None, {   # past the command, which names it before any card
+            "contact": "bee", "text": "the stand's key", "item": "pasted", "as": "pasted", "rev": meta["rev"],
+            "parts": bussecretcli.parts_of(meta)})
         oid = next(k for k, o in a.bus["out"].items() if (o.get("secret") or {}).get("item") == "pasted")
         give(a, card_of(a))
         self.assertEqual((a.bus["out"][oid]["status"], a.bus["out"][oid]["code"]), ("refused", "bad_secret"))
+
+    def test_what_the_vault_keeps_and_the_bus_does_not_carry_is_named_before_any_card(self):
+        a = self.a
+        for name, words in unfit_secrets(a):
+            with self.subTest(name):
+                code, out, rejected = ask(a, secret=name)
+                self.assertEqual((code, rejected), (1, {}), out)
+                for word in (name, *words):
+                    self.assertIn(word, out)
+                self.assertNotIn("version and parts", out)
+        self.assertFalse([o for o in a.bus["out"].values() if o.get("secret")])
+        put_secret(a, name="exact", sites=["https://app.stage.example.org:8443", "http://[2001:db8::1]:8080"])
+        relay_of_secrets(a)   # the daemon's own relay of the stand has said its version since
+        code, out, _ = ask(a, secret="exact")
+        self.assertEqual(code, 0, out)
 
     def test_key_like_words_with_a_secret_do_not_go(self):
         """The words of the letter pass the check of any send: the command refuses them before a card, and a request
@@ -248,7 +325,6 @@ class Give(unittest.TestCase):
         self.assertFalse([o for o in a.bus["out"].values() if o.get("secret")])
         with a.env():
             meta = vault.items(a.h.state_dir)["deploy-token"]
-        from core import bussecretcli
         session_put(a, "api", {})("bus.secret_requested", None, {
             "contact": "bee", "text": words + chr(0x200B), "item": "deploy-token", "as": "deploy-token",
             "rev": meta["rev"], "parts": bussecretcli.parts_of(meta)})
@@ -292,7 +368,6 @@ class Give(unittest.TestCase):
         a, b = self.a, self.b
         with a.env():
             meta = vault.items(a.h.state_dir)["deploy-token"]
-        from core import bussecretcli
         ev = a.rec("bus.secret_requested", {"press": True, "contact": "bee", "text": "the stand's key", "item":
                                             "deploy-token", "as": "deploy-token", "rev": meta["rev"],
                                             "parts": bussecretcli.parts_of(meta), "channel": "web", "owner": True})
@@ -302,6 +377,27 @@ class Give(unittest.TestCase):
         self.wire.settle()
         with b.env():
             self.assertIn(at_b(b), vault.items(b.h.state_dir))
+
+    def test_the_press_on_the_tab_names_the_same_reason_and_asks_the_core_nothing(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from core import i18n, secretpin
+        from modules.web import bussecretweb
+        a, decided = self.a, []
+        web = SimpleNamespace(state_dir=a.h.state_dir, t=i18n.t, said=str,
+                              decide=lambda *x: decided.append(x) or (7, None, None))
+        press = lambda name: bussecretweb.give(web, None, {"name": name, "contact": "bee", "text": "the key"})  # noqa: E731
+        with mock.patch.object(secretpin, "state", return_value="unset"):
+            for name, words in unfit_secrets(a):
+                with self.subTest(name), a.env():
+                    code, body = press(name)
+                    self.assertEqual(code, 409, body)
+                    for word in (name, *words):
+                        self.assertIn(word, json.loads(body)["error"])
+            self.assertEqual(decided, [])
+            with a.env():
+                self.assertEqual(press("deploy-token")[0], 200)
+        self.assertEqual(len(decided), 1)
 
     def test_secrets_off_there_refuse_it_and_keep_nothing(self):
         a, b = self.a, self.b

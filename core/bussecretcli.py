@@ -14,6 +14,23 @@ def parts_of(meta):
             "sites": list(meta.get("sites") or []), "commands": meta.get("commands") is True}
 
 
+def unfit(name, meta):
+    """What the vault keeps of a secret and a letter does not carry, said before any request (the command and the press
+    on the tab): (a catalog key, its parameters); None — nothing. The rules are the bus's own, none is added here."""
+    from core import bus, bussecret
+    parts = parts_of(meta)
+    if not (parts["password"] or parts["fields"]):   # «Start over» keeps the names without the values
+        return "cli.bus.secret_no_value", {"name": name}
+    site = next((s for s in parts["sites"] if not bussecret.ORIGIN.fullmatch(s)), None)
+    if site is not None:
+        return "cli.bus.secret_site", {"name": name, "site": site}
+    field = next((key for key, _, label in parts["fields"] if not bus._text(label, 40)), None)
+    if field is not None:
+        return "cli.bus.secret_label", {"name": name, "field": field}
+    # last written by a core that kept no versions; the last one: any change the reasons above ask for gives it a version
+    return None if bussecret.REV.fullmatch(meta["rev"]) else ("cli.bus.secret_no_version", {"name": name})
+
+
 def _args(args):
     """(contact, thread, secret, [liaison, words…]) of the command line; a wrong one — SystemExit with the usage."""
     from core import buscli
@@ -72,6 +89,10 @@ def request(cli, args):
         return 1
     meta = _meta(cli, item) if name else None
     if meta is None:
+        return 1
+    bad = unfit(item, meta)
+    if bad:
+        print(i18n.t(bad[0], **bad[1]))
         return 1
     seq = cli.put("bus.secret_requested", None, {"contact": name, "text": text, "item": item,
                                                  "as": there or item, "rev": meta["rev"], "parts": parts_of(meta),

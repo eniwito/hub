@@ -81,6 +81,16 @@ def quiet_row(st, name):
     return {"quiet": True} if _away(st, st["sessions"].get(name) or {}) else {}
 
 
+def told(row, turns):
+    """The page: the core counted the turn's result as "new" for the owner, so its last text is the reply. Its row may
+    be marked quiet all the same: he came back, or a background job's notice came, after the text and before the result.
+    A built-in command's output (turns 0) changes no quiet row: on Codex it has no row of its own, and the last text is
+    of the away turn before it, however that one ended."""
+    row["news"] = True
+    if turns != 0:
+        row.pop("quiet", None)
+
+
 def quiet_data(sess, seq, data):
     """Telegram, as of the result (its send queue): a result marked quiet_out goes on as a «—», a quiet one."""
     return {**(data or {}), "text": "—"} if sess.get("quiet_out") == seq else data

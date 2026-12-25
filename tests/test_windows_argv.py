@@ -124,6 +124,17 @@ class CutArguments(unittest.TestCase):
         self.assertEqual(argv, ["hub", "send", "one\ntwo", "--a", "--b", "--c"])
         self.assertEqual(orig[:len(orig) - len(argv)], ["python", "-B"])
 
+    def test_a_line_that_cannot_be_read_never_stops_the_command(self):
+        """Every `hub` command of Windows comes through restore(): what it cannot read or understand proves no cut."""
+        import ctypes
+        for name, raised in (("_line", ctypes.ArgumentError("argument 3")), ("_line", OSError()), ("whole", IndexError())):
+            with self.subTest(name=name, raised=raised):
+                argv = ["hub", "status"]
+                with mock.patch.object(sys, "argv", argv), mock.patch.object(windows_argv, "_line", return_value=("", 0)), \
+                        mock.patch.object(windows_argv, name, side_effect=raised):
+                    windows_argv.restore()
+                self.assertEqual(argv, ["hub", "status"])
+
     def test_a_claude_cmd_is_not_started_with_a_text_it_would_lose(self):
         """compose() puts the mini-hub's denials after the text: npm's claude.cmd would start without them."""
         deny = ["--disallowedTools", "Bash(git push:*)"]

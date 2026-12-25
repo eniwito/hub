@@ -26,9 +26,11 @@ class ComponentsCatalog(PageInChrome):
         self.seed()
 
     def clean(self):
-        """Steps that open the catalog in Clean, light (a new profile starts in the earlier look)."""
-        base = f"http://127.0.0.1:{self.port}/"
-        return [{"go": base + "#/theme/core:clean-light"}, {"sleep": 400}, {"go": "about:blank"}, {"go": base + "#/x/components"}]
+        """Steps that open the catalog in Clean, light (a new profile starts in the earlier look): the choice is in the
+        browser before the page loads, so a slow machine has no moment to miss. Four steps: the tests count from them."""
+        return [{"local": {"hub.theme": '{"id":"core:clean-light"}'}}, {"go": "about:blank"},
+                {"go": f"http://127.0.0.1:{self.port}/#/x/components"},
+                {"until": "!!document.querySelector('.cat-item')", "ms": 20000}]
 
     def plugins(self):
         return {p["name"]: p for p in json.loads(self.req("GET", "/api/snapshot")[1])["plugins"]}
