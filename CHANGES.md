@@ -78,6 +78,9 @@ attaches to each session's next message only what it has not seen yet; the page 
   commands"), as it already did for typed text. Needs `hub restart web` and a reload of the page
 - The hub's log says why a secret was not saved: a refused "Save" (400, 409) leaves a line with the reason's code and the
   secret's name, without its value or note. Needs `hub restart web`
+- On a phone in Classic the schedule under a session's name ends with "…" instead of being cut mid-letter, and "Waiting for
+  you" (with the tasks over it, if there are any) no longer sticks to the line you are reading. Reload the page
+  — thanks: @kalimullin (PR #283)
 
 ### For sessions
 - `hub show qN` also shows a card the core itself put up (a secret to another hub, a secret asked of the owner, "make the
