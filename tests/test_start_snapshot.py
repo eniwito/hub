@@ -4,12 +4,13 @@ journal to the archive with nothing new in it: a hub that crashed all night left
 import tests  # noqa: F401 — ignore the machine's settings
 import json
 import os
-import shutil
+import pathlib
 import tempfile
 import unittest
 from unittest import mock
 
-from core import journal, reducer
+import platforms
+from core import journal, reader_cache, reducer, startsnap
 from core.daemon import Hub
 from tests.test_snapshot import NullHost
 
@@ -19,7 +20,8 @@ OWNER = {"channel": "web", "owner": True}
 class StartSnapshot(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="startsnap-")
-        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.addCleanup(platforms.current.rmtree, self.dir)
+        self.runs("a" * 16)
         self.path = os.path.join(self.dir, "journal.jsonl")
         hub = Hub(self.dir, NullHost(), registry_dir=self.dir)
         hub.record("session.requested", "s1", {"session_id": "id-1", "cwd": "/w", **OWNER})
@@ -27,6 +29,12 @@ class StartSnapshot(unittest.TestCase):
             hub.record("message.received", None, {"to": "s1", "text": f"{i} " + "word " * 4000, **OWNER})
         hub.save_state()
         self.limit = os.path.getsize(os.path.join(self.dir, journal.STATE_FILE))   # a snapshot is over half the threshold
+
+    def runs(self, code):
+        """hubd is of this code from now on (None: a core without the mark)."""
+        patch = mock.patch.object(startsnap, "mark", lambda: {"code": code} if code else {})
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def crash(self, ticks=1):
         """One life: a start, a look at the size in a tick; then hubd is gone with no stop snapshot."""
@@ -74,11 +82,11 @@ class StartSnapshot(unittest.TestCase):
         self.crash()
         self.crash()
         before = self.whys()
-        with mock.patch("core.startsnap.mark", lambda: {"code": "0" * 16}):   # an update
+        self.runs("b" * 16)   # an update
+        for _ in range(2):
             self.crash(0)
             self.assertEqual(self.whys(), before + ["start"])
-            self.crash(0)
-            self.assertEqual(self.whys(), before + ["start"])
+        self.runs("a" * 16)
         self.in_step(self.crash(0))   # and the way back
         self.assertEqual(self.whys(), before + ["start", "start"])
 
@@ -87,11 +95,34 @@ class StartSnapshot(unittest.TestCase):
         self.limit = 1 << 40
         hub = self.crash()
         hub.snapshot("stop")
-        with mock.patch("core.startsnap.mark", lambda: {}):
-            self.crash(0)   # after a clean stop: no snapshot of its own
+        self.runs(None)
+        self.crash(0)   # after a clean stop: no snapshot of its own
         before = self.whys()
+        self.runs("a" * 16)
         self.crash(0)
         self.assertEqual(self.whys(), before + ["start"])
+
+
+class Mark(unittest.TestCase):
+    """The mark names the code hubd loaded, not the one an update has just put into its folder."""
+
+    def mark(self, changed):
+        folder = tempfile.mkdtemp(prefix="startsnap-src-")
+        self.addCleanup(platforms.current.rmtree, folder)
+        source = pathlib.Path(folder, "reducer.py")
+        source.write_text("x = 1", encoding="utf-8")
+        startsnap.mark.cache_clear()
+        self.addCleanup(startsnap.mark.cache_clear)
+        born = source.stat().st_ctime + changed
+        with mock.patch.object(reader_cache, "sources", lambda: (pathlib.Path(folder), [source])), \
+                mock.patch.object(reader_cache, "code_signature", lambda: "c" * 64), \
+                mock.patch.object(startsnap, "BORN", born):
+            return startsnap.mark()
+
+    def test_sources_changed_as_hubd_loaded_them_give_no_mark(self):
+        self.assertEqual(self.mark(3600), {"code": "c" * 16})
+        self.assertEqual(self.mark(5), {})    # changed a moment before the start
+        self.assertEqual(self.mark(-5), {})   # and after it
 
 
 if __name__ == "__main__":

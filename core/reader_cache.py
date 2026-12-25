@@ -24,11 +24,16 @@ INTERVAL = 300.0
 STORE = os.path.join("cache", "web-reader.pickle")
 
 
+def sources():
+    """(root, the files code_signature reads)."""
+    root = Path(__file__).resolve().parent.parent
+    return root, (sorted((root / "core").rglob("*.py")) + sorted((root / "i18n").glob("*.json"))
+                  + sorted((root / "i18n" / "data").glob("*.json")))
+
+
 def code_signature():
     """All fold/view dependencies, catalogs and language data, not only the entry-point mtimes."""
-    root = Path(__file__).resolve().parent.parent
-    files = (sorted((root / "core").rglob("*.py")) + sorted((root / "i18n").glob("*.json"))
-             + sorted((root / "i18n" / "data").glob("*.json")))
+    root, files = sources()
     if not files or not (root / "core" / "views.py").is_file():
         raise OSError("Reader sources unavailable")
     digest = hashlib.sha256(repr(sys.version_info[:3]).encode())

@@ -11,19 +11,25 @@ The code that folded is written with the fact: a "code" field of hubd's snapshot
 the field between them (an update, a rollback) is another code: the snapshot is written, as before."""
 import functools
 import re
+import time
 
+BORN = time.time()   # hubd loads its code around now
+SETTLED = 60   # s: sources changed later than this long before BORN may not be the ones this process loaded
 _CODE = re.compile(rb'"code":"([0-9a-f]+)"')
 _HEAD = 400   # of a snapshot's line: its fields before the state (tens of MB)
 
 
 @functools.lru_cache(maxsize=None)
 def mark():
-    """{"code": the fold's code this process runs}, asked for first when hubd starts; {} — its sources cannot be read."""
+    """{"code": the fold's code this process runs}, asked for when hubd starts; {} — not known: its sources cannot be
+    read, or they changed as it loaded them (an update into the folder it runs from) and the disk may hold other code."""
     from core import reader_cache
     try:
-        return {"code": reader_cache.code_signature()[:16]}
+        code = reader_cache.code_signature()[:16]
+        changed = max(max(st.st_mtime, st.st_ctime) for st in (p.stat() for p in reader_cache.sources()[1]))
     except OSError:
         return {}
+    return {"code": code} if changed < BORN - SETTLED else {}
 
 
 def covered(path, code):
