@@ -268,16 +268,21 @@ def asker(st, data, now):
         return []
     # only what started the hub's turn: those taken in the same turn (turn_also) did not ask for a restart, nor did a
     # notice inserted mid-turn (turn_head stays the turn's start). Of a batch of its queue in one input
-    # (core/queuebatch.py) any may have asked: the head as before, the others when they wait for an answer
+    # (core/queuebatch.py) any may have asked: the head as before, the others when they wait: what wake() goes by
     out, head = {}, hub.get("turn_head", hub.get("turn_marker"))
     for mid in queuebatch.with_head(st, head):
         who = _wrote(st, mid)
         if who and who["name"] != hub["name"] and (who.get("turn_seq") or 0) < _seq(mid):
             from core import executors
             waits = {"waits": True} if executors.awaits(st, who["name"], who, now) else {}
-            if mid == head or waits:
+            if mid == head or waits or _open_task(st, who["name"]):
                 out.setdefault(who["name"], {"session": who["name"], "turn": who.get("turn_seq"), **waits})
     return list(out.values())
+
+
+def _open_task(st, name):
+    """An assignment of the session without a result: it has something to continue."""
+    return any(d["session"] == name and d["state"] in ("working", "waiting-owner") for d in st["delegations"].values())
 
 
 def _wrote(st, mid):
@@ -316,8 +321,7 @@ def wake(st):
         sess = st["sessions"].get(a["session"])
         if (sess and sess.get("turn_seq") == a["turn"] and sess["state"] == "idle" and sess.get("kind") != "hub"
                 and not sess.get("background") and sess["name"] not in out
-                and (a.get("waits") or any(d["session"] == sess["name"] and d["state"] in ("working", "waiting-owner")
-                                           for d in st["delegations"].values()))):
+                and (a.get("waits") or _open_task(st, sess["name"]))):
             out.append(sess["name"])
     return out
 

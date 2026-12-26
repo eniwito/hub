@@ -209,6 +209,21 @@ class HubQueue(Stand):
         asked = restart.asker(self.st, by("hub"), 1000 + self.seq)
         self.assertEqual([(a["session"], bool(a.get("waits"))) for a in asked], [("geo", False), ("maps", True)])
 
+    def test_a_session_behind_a_note_whose_task_is_open_is_told_to_continue_after_the_restart(self):
+        # no `hub waiting` mark: its open task tells that it waits (restart.wake), as when its letter had a turn of its own
+        self.assertIsNone(self.ev("delegation.created", None, session="maps", context="redraw", **OWNER))
+        did = f"d{self.seq}"
+        self.ev("turn.started", "maps", marker=self.st["delegations"][did]["message"], prompt_head="x")
+        self.busy()
+        self.asleep("zones")
+        self.letter("restart the hub, please", to="hub", sender="maps")
+        self.letter("Done: nothing runs here", to="hub", sender="geo")   # no task, no mark: not told to continue
+        self.free()
+        head = self.typed("hub")[-1]
+        kind, data = catchup.hub_hook.translate({"hook_event_name": "UserPromptSubmit", "prompt": head["text"]})
+        self.ev(kind, "hub", **data)
+        self.assertEqual([a["session"] for a in restart.asker(self.st, by("hub"), 1000 + self.seq)], ["maps"])
+
     def test_letters_behind_a_note_are_another_matter_than_the_hubs_last_task(self):
         for letters in (False, True):
             self.st["sessions"]["hub"]["last_task"] = "d1"
