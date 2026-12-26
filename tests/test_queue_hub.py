@@ -223,6 +223,8 @@ class HubQueue(Stand):
         kind, data = catchup.hub_hook.translate({"hook_event_name": "UserPromptSubmit", "prompt": head["text"]})
         self.ev(kind, "hub", **data)
         self.assertEqual([a["session"] for a in restart.asker(self.st, by("hub"), 1000 + self.seq)], ["maps"])
+        self.st["delegations"][did]["state"] = "waiting-owner"   # his answer wakes it, not the restart
+        self.assertEqual(restart.asker(self.st, by("hub"), 1000 + self.seq), [])
 
     def test_letters_behind_a_note_are_another_matter_than_the_hubs_last_task(self):
         for letters in (False, True):
