@@ -84,8 +84,10 @@ def _left_by_session(path):
 
 
 HOME_KEYS = (".ssh", ".gnupg", ".aws", ".codex", ".claude.json", ".netrc", ".git-credentials", ".config/git/credentials",
-             ".config/gh", ".config/gcloud", ".azure", ".kube", ".docker/config.json", ".npmrc", ".pypirc",
-             "Library/Keychains")
+             ".config/gh", ".config/gcloud", ".azure", ".kube", ".docker/config.json", ".npmrc", ".pypirc", ".pgpass",
+             ".config/sops", "Library/Application Support/sops", ".config/age", ".vault-token", ".password-store",
+             ".cargo/credentials", ".cargo/credentials.toml", ".terraform.d/credentials.tfrc.json", "Library/Keychains",
+             ".local/share/keyrings")
 # in Claude Code's folder: the conversations, what was typed and pasted, the files it changed, copies of its settings
 CLAUDE_KEYS = ("projects", ".credentials.json", ".claude.json", "history.jsonl", "paste-cache", "file-history", "backups",
                "sessions", "session-env", "shell-snapshots")

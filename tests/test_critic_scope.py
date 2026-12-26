@@ -232,9 +232,12 @@ class Opened(Flow):
     def test_what_claude_code_keeps_of_the_owner_and_common_sign_ins_are_closed(self):
         for n, path in enumerate((".claude/history.jsonl", ".claude/file-history/s-1/a", ".claude/backups/.claude.json.1",
                                   ".claude/paste-cache/a.txt", ".netrc", ".git-credentials", ".config/gh/hosts.yml",
-                                  ".kube/config", ".docker/config.json")):
+                                  ".kube/config", ".docker/config.json", ".pgpass", ".config/sops/age/keys.txt",
+                                  "Library/Application Support/sops/age/keys.txt", ".config/age/key.txt", ".vault-token",
+                                  ".password-store/a.gpg", ".cargo/credentials.toml", ".local/share/keyrings/a.keyring",
+                                  ".terraform.d/credentials.tfrc.json")):
             self.closed(f"e{n}", evidence=[self.put("home/" + path, "x")])
-        for path in (".claude/skills/maps/SKILL.md", ".config/tiles/a.toml", ".docker/notes.md"):
+        for path in (".claude/skills/maps/SKILL.md", ".config/tiles/a.toml", ".docker/notes.md", ".cargo/config.toml"):
             self.assertIsNone(criticscope.refused(self.put("home/" + path, "x"), self.state_dir), path)
 
     def test_the_settings_file_this_machine_names_is_closed(self):
