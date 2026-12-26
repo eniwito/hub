@@ -11447,10 +11447,10 @@ class PageInChrome(test_web.WebTest):
         phone = ({"size": [390, 741]}, {"touch": True}, {"go": "about:blank"}, *look, {**go, "init": self.IN_APP}, ready)
         with mock.patch.dict(os.environ, {"VOICE_CMD": "true"}):   # the microphone of the field is there only where voice works
             got = self.page(*phone, {"until": "!!document.querySelector('.ask-card .other-row .dictate')", "ms": 10000},
-                            {"eval": probe}, {"eval": typed}, {"tap": ".ask-card[data-ask=r1] label.opt"}, {"sleep": 200}, {"eval": pick})
+                            {"eval": probe}, {"eval": typed}, self.OPT_STEADY, {"tap": ".ask-card[data-ask=r1] label.opt"}, {"sleep": 200}, {"eval": pick})
             wide = self.page({"size": [1300, 900]}, {"touch": False}, {"go": "about:blank"}, *look, {**go, "init": self.IN_APP}, ready,
                              {"until": "!!document.querySelector('.ask-card .other-row .dictate')", "ms": 10000}, {"eval": probe})
-        seen = got[-5]["eval"]
+        seen = got[-6]["eval"]
         self.assertEqual(seen["clean"], clean, seen)   # the theme this run is about
         for name in ("aim", "x", "ok", "more"):
             self.assertGreaterEqual(min(seen[name]), 44, (name, seen))
@@ -11463,7 +11463,7 @@ class PageInChrome(test_web.WebTest):
         self.assertGreaterEqual(seen["ok"][0], seen["card"][0] - 40, seen)    # ...each the card's width (less its padding)
         self.assertGreaterEqual(seen["more"][0], seen["card"][0] - 40, seen)
         self.assertLessEqual(seen["over"], 0, seen)                            # nothing sticks out of the card
-        self.assertTrue(got[-4]["eval"] and min(got[-4]["eval"]) >= 44, got[-4])   # "Answer" beside the field of a one-question card
+        self.assertTrue(got[-5]["eval"] and min(got[-5]["eval"]) >= 44, got[-5])   # "Answer" beside the field of a one-question card
         self.assertTrue(got[-1]["eval"], "a tap on an option picks it")
         old = wide[-1]["eval"]
         self.assertLess(old["x"][0], 44, old)                                  # a computer's card keeps its pointer-sized controls
