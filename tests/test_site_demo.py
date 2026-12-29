@@ -21,12 +21,16 @@ from a folder of plain files. Built once from this tree, served as a static host
 A change to the page that the demo does not survive (a request the recording has no answer for, a selector of the
 story) turns this red before it reaches the site."""
 import tests  # noqa: F401 — keeps the machine's settings out
+import http.client
 import json
 import os
+import re
 import shutil
+import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 import platforms
 from modules.testchrome import chrome as testchrome
@@ -209,13 +213,26 @@ class SiteDemo(unittest.TestCase):
         self.quiet()
         self.assertEqual(self.page({"errors": 4000})[0]["errors"], [])
 
+    @staticmethod
+    def reachable(doc, css):
+        """An expression: a press in the middle of the element (scrolled into view, as the press does) would reach it. Not
+        yet while it is unseen (a card whose feed still loads) or while one chat dissolves into another."""
+        return (f"(() => {{ const d = {doc}, e = d.querySelector({json.dumps(css)}); if (!e) return false; "
+                "e.scrollIntoView({block: 'nearest'}); const r = e.getBoundingClientRect(); "
+                "return e.contains(d.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()")
+
+    def taps(self, label):
+        """A visitor's tap on an answer of the card, once the tap would reach it."""
+        find, tap = scenes.answer(label)
+        return [{"until": f"{find['until']} && {self.reachable('document', 'label.opt[data-demo-pick]')}", "ms": WAIT}, tap]
+
     def test_every_answer_to_the_card_plays_its_own_branch(self):
         said = {scenes.ANSWERS[0]: "puts the copy Theo approved on the checkout",
                 scenes.ANSWERS[1]: "Asked Theo's studio for a shorter headline"}
         for label, words in said.items():
             with self.subTest(label):
                 self.open("/#/s/hub", expect=scenes.QUESTION)
-                self.page(*scenes.answer(label), self.shows(words, WAIT), {"gone": "waiting for your answer", "ms": WAIT})
+                self.page(*self.taps(label), self.shows(words, WAIT), {"gone": "waiting for your answer", "ms": WAIT})
                 for other in set(said.values()) - {words}:
                     self.assertNotIn(other, self.page({"eval": "document.body.innerText"})[0]["eval"])
                 self.quiet()
@@ -227,7 +244,7 @@ class SiteDemo(unittest.TestCase):
         for label, words in said.items():
             with self.subTest(label):
                 self.open(scenes.OPENS[scenes.NORA], expect=scenes.API_QUESTION)
-                got = self.page(*scenes.answer(label), self.shows(words, WAIT))
+                got = self.page(*self.taps(label), self.shows(words, WAIT))
                 self.assertTrue(got[-1]["until"], f"no branch of {label!r}")
                 text = self.page({"eval": "document.body.innerText"})[0]["eval"]
                 for other in set(said.values()) - {words}:
@@ -686,7 +703,9 @@ class SiteDemo(unittest.TestCase):
                                                         "?.textContent ?? null)"})[0]["eval"]))
         # the link has done its part: plain words, the colour of the text around it, nothing to press or tab to; a
         # press on it starts nothing
-        got = self.page({"eval": f"{NORA}.location.hash = '#/s/hub', 1"}, {"until": f"!!{link}", "ms": WAIT},
+        # its attributes come with the page's next frame after the link itself (player.js spent)
+        got = self.page({"eval": f"{NORA}.location.hash = '#/s/hub', 1"},
+                        {"until": f"{link}?.getAttribute('aria-disabled') === 'true'", "ms": WAIT},
                         {"eval": f"(() => {{ const a = {link}, s = {NORA}.getComputedStyle(a), p = {NORA}.getComputedStyle(a.parentElement); "
                                  "return JSON.stringify([s.color === p.color, s.textDecorationLine, s.pointerEvents, a.tabIndex, "
                                  "a.getAttribute('aria-disabled')]); })()"},
@@ -719,8 +738,10 @@ class SiteDemo(unittest.TestCase):
         self.addCleanup(setattr, self, "window", None)
         self.stage()
         # on a phone Nora's hub opens on its list: the visitor taps the hub's row (its chat holds the card)
+        # the answer comes after the whole chain at the recording's own pace: her card's scene, his, the few seconds the
+        # stage leaves him to tap, his answer's scene and hers. About half a minute, more when the recording machine was slow
         got = self.page({"eval": f"{NORA}.location.hash = '#/s/hub', 1"}, self.nora_shows(scenes.QUESTION),
-                        self.nora_answers(scenes.ANSWERS[1]), self.nora_shows("One tap to yours"))
+                        self.nora_answers(scenes.ANSWERS[1]), {**self.nora_shows("One tap to yours"), "ms": 2 * WAIT})
         self.assertTrue(got[1]["until"], "Nora's card is not in her hub's chat")
         self.assertTrue(got[-1]["until"], "Theo's shorter headline did not come to Nora's hub")
 
@@ -859,19 +880,16 @@ class SiteDemo(unittest.TestCase):
                             {"eval": f"{where}.document.querySelector('main').innerText"})
             self.assertTrue(got[-2]["until"], got[-1]["eval"][:600])
 
-    def press_mic(self, where=""):
-        """The visitor's tap on the microphone of the open session's field and "stop and send" after (the page listens
-        to the press, not a click; the player hears silence and gives the story's words)."""
-        w = f"{where}." if where else ""
+    def press_mic(self, frame):
+        """The visitor's press on the microphone of the open session's field in a window of the stage (frame: its id) and
+        "stop and send" after. A real press: the browser lets a page's sound run only after one, and a recorder fed by a
+        sound that does not run records nothing (the player's microphone is silence, and it gives the story's words)."""
+        d = f"document.getElementById('{frame}').contentWindow.document"
         # the field's own microphone: a card that waits has one of its own (an answer by voice)
-        return [{"until": f"!!{w}document.querySelector('main .composer button.mic')", "ms": WAIT},
-                {"eval": f"(() => {{ const d = {w}document, v = d.defaultView, "
-                         "m = d.querySelector('main .composer button.mic'); "
-                         "m.dispatchEvent(new v.PointerEvent('pointerdown', {button: 0, bubbles: true, pointerId: 7})); "
-                         "v.dispatchEvent(new v.PointerEvent('pointerup', {button: 0, bubbles: true, pointerId: 7})); "
-                         "return 1; })()"},
-                {"until": f"!!{w}document.querySelector('main .composer button.stop')", "ms": WAIT}, {"sleep": 1500},
-                {"eval": f"{w}document.querySelector('main .composer button.stop').click(), 1"}]
+        return [{"until": self.reachable(d, "main .composer button.mic"), "ms": WAIT},
+                {"mclick": "main .composer button.mic", "frame": f"#{frame}"},
+                {"until": f"!!{d}.querySelector('main .composer button.stop')", "ms": WAIT}, {"sleep": 1500},
+                {"eval": f"{d}.querySelector('main .composer button.stop').click(), 1"}]
 
     def test_a_voice_task_survives_the_hubs_restart_once(self):
         # the microphone in the hub's field gives silence, the player the story's words; the hub's answer has the link
@@ -880,7 +898,7 @@ class SiteDemo(unittest.TestCase):
         # (the recorded "accepted" is for those words only)
         self.stage()
         self.page({"eval": f"{NORA}.location.hash = '#/s/hub', 1"}, self.nora_shows(scenes.QUESTION))
-        got = self.page(*self.press_mic(NORA),
+        got = self.page(*self.press_mic("nora"),
                         {"until": f"{NORA}.__demo.past('voice') && !{NORA}.__demo.playing", "ms": WAIT},
                         {"until": f"!!{NORA}.document.querySelector('main a[href=\"{scenes.RESTART_LINK}\"]')",
                          "ms": WAIT},
@@ -1002,6 +1020,86 @@ class SiteDemo(unittest.TestCase):
             # (the hub's own "What is new" may say "fictional" of a test's folder: the mark is of the data)
             self.assertNotRegex(text, r"(?i)\b(invented|fictional|made[- ]up|fake) (data|catalog)\b"
                                       r"|\bon invented\b", name)
+
+
+class Cleaning(unittest.TestCase):
+    """What the cleaner does with the recording's text (tools/sitedemo/clean.py): no browser needed."""
+
+    def test_the_stands_folders_go_whole_by_either_of_their_names(self):
+        # macOS: the temp folder is a link (/var/… to /private/var/…) and the stand names its places both ways. The longer
+        # name holds the shorter one; many folders, as two names taken in no fixed order can come out right by chance
+        resolve = os.path.realpath
+        for n in range(32):
+            work = f"/var/tmp/rec-{n}/pass-0"
+            real = "/private" + work
+            with mock.patch.object(os.path, "realpath", lambda p, work=work, real=real: real if p == work else resolve(p)):
+                for name in (work, real):
+                    self.assertEqual(clean.text(f"{name}/nora/stand-nora/work/shop-web", work), "/work/shop-web")
+                    self.assertEqual(clean.text(f"{name}/relay.log", work), f"{clean.HOME}/relay.log")
+
+    def test_a_contributors_signature_is_not_a_leak_of_this_machine(self):
+        # CHANGES.md signs an item "thanks: @login" and the recording carries it (/api/about): a contributor whose login
+        # is their user name on this machine must be able to build the demo. The same name anywhere else still stops it
+        import readme_demo   # tools/dev, on the path since `clean`
+        with mock.patch.object(readme_demo, "live_names", lambda: ["quillwright"]):
+            def found(words):
+                return clean.check(clean.pack_text({"items": [words]}), domains=set())
+            for signed in ("Fixed — thanks: @quillwright (PR #1)", "Fixed — thanks: @theo, @quillwright (PR #2)",
+                           "Fixed — thanks: @quillwright.", "Fixed — thanks:  @quillwright"):
+                self.assertEqual(found(signed), [], signed)
+            # not under a home folder: publishing refuses those whatever the name, and the name is what is checked here
+            for leak in ("/srv/quillwright/hub", "https://quillwright.example.com/x", "ask @quillwright",
+                         "thanks: quillwright", "@quillwright, thanks", "thanks: @theo (PR #1), quillwright",
+                         "thanks: @quillwright.local", "thanks: @theo, @quillwright/hub",
+                         "thanks: @quillwright (PR #1) in /srv/quillwright/x"):
+                self.assertTrue(found(leak), leak)
+            # the forms publishing refuses are looked for in the whole text, the signature included
+            with mock.patch.object(readme_demo, "deny_forms", lambda: (re.compile("quillwright"),)):
+                self.assertTrue(found("Fixed — thanks: @quillwright (PR #1)"))
+
+
+# a stand under a spy: a call of /usr/bin/security is written down and answered here, the Keychain is never reached
+SPY = """import os, runpy, subprocess, sys
+real = subprocess.run
+def run(args, *a, **k):
+    if args and args[0] == "/usr/bin/security":
+        with open(%(calls)r, "a", encoding="utf-8") as f:
+            f.write(args[1] + chr(10))
+        return subprocess.CompletedProcess(args, 44, "", "")
+    return real(args, *a, **k)
+subprocess.run = run
+sys.argv[0] = %(stand)r
+runpy.run_path(%(stand)r, run_name="__main__")
+"""
+
+
+@unittest.skipUnless(sys.platform == "darwin", "only macOS keeps the vault's key in the Keychain")
+@unittest.skipUnless(LIB, "the vault needs cryptography >= 47: .pylib or HUB_TEST_PYLIB")
+class StandKeys(unittest.TestCase):
+    """The vault of a stand hub (tools/sitedemo/stand.py): no browser needed."""
+
+    def test_a_stand_keeps_its_vaults_key_in_its_own_folder(self):
+        # a stand is a process of its own: the tests' stand-in for the vault's key does not reach into it
+        work = tempfile.mkdtemp(prefix="site-demo-keys-")
+        self.addCleanup(platforms.current.rmtree, work)
+        calls, spy = os.path.join(work, "calls"), os.path.join(work, "spy.py")
+        with open(spy, "w", encoding="utf-8") as f:
+            f.write(SPY % {"calls": calls, "stand": record.STAND})
+        with mock.patch.object(record, "STAND", spy):
+            stand = record.Stand(work, scenes.NORA, record.stand_env(work), LIB)
+        self.addCleanup(stand.stop)
+        web = http.client.HTTPConnection("127.0.0.1", stand.port, timeout=30)
+        self.addCleanup(web.close)
+        web.request("POST", "/api/secrets/add", json.dumps({"session": "", "name": "a-key", "password": "a value",
+                                                            "source": "a test"}),
+                    {"Content-Type": "application/json", "X-Hub": "1"})
+        answer = web.getresponse()
+        said = answer.read().decode()
+        asked = open(calls, encoding="utf-8").read().split() if os.path.exists(calls) else []
+        self.assertEqual((asked, answer.status), ([], 200), said)
+        key = platforms.current.secret_key_file(os.path.join(stand.root, "config"), "linux")
+        self.assertTrue(key.startswith(stand.root + os.sep), key)
+        self.assertEqual(os.stat(key).st_mode & 0o777, 0o600)
 
 
 class Words(unittest.TestCase):
