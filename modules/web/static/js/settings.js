@@ -6,6 +6,7 @@
 // are built once and not reset by new core snapshots.
 import { aboutSection, aboutWarn, localEditsBand } from "./updates.js";
 import { el, icon, placeNodes } from "./dom.js";
+import { keepNode, keepSame } from "./keepsame.js";
 import { goBack } from "./swipeback.js";   // the phone app: "back" moves the screen away
 import { S, render, BRIEF, setBrief, setShortPaths, setFeedAtEnd, foldOn } from "./state.js";
 for (const e of ["hub-modules", "hub-plugins", "hub-about", "hub-secrets"]) window.addEventListener(e, () => { if (S.selected === ":settings") render(); });
@@ -33,12 +34,13 @@ import { canNotify, notifyDenied, notifyOn, setNotify } from "./notify.js";
 const TAB = "hub.settingsTab";
 const shells = {};   // id -> the .feed and .set-page of a kept tab
 const keep = {};   // id -> tab node that is not rebuilt with a snapshot
+let editsBand = null;   // the band about own edits of the core, on the page between snapshots
 let pendingTabFocus = null;   // the focused tab — across several re-renders until the next frame
 // built-in tabs are separate from plugin tabs: settingsTabs() draws those (plugin render)
 const builtinTabs = () => [
   // no «Setup» tab: what is not set up yet (modules/setup) is a card on top of "About" — a page server without it (older,
   // before its restart) has none
-  { id: "about", title: t("web.settings.tab.about"), make: () => (setupOn() ? withSetup(aboutSection()) : aboutSection()),
+  { id: "about", title: t("web.settings.tab.about"), make: () => el("div", "about"), keep: true, refresh: refreshAbout,
     warn: () => aboutWarn() + (setupOn() ? checkWarn() : 0) },   // a failed hub check counts here, not as a band on top
   { id: "general", title: t("web.settings.tab.main"), make: generalSection, keep: true, refresh: refreshGeneral },   // right after "About"
   // «Accounts»: which engines run the sessions and the main one (spec d3155086 §3.2), each engine's sign-in and its pool of
@@ -77,8 +79,12 @@ const SUBTITLE = {
 };
 const tabs = () => [...builtinTabs(), ...settingsTabs()];
 export const sectionNames = () => (S.snap ? builtinTabs().map(({ id, title }) => ({ id, title })) : []);   // for voice control: what can be asked for
-// the browser and the check come first, before the facts and «What's new»: on the app they are what the person comes here for
-const withSetup = (about) => { about.prepend(appSetupSection()); return about; };
+// "About" stays on the page and takes from each new build only what differs (keepsame.js). The browser and the check come
+// first, before the facts and «What's new»: on the app they are what the person comes here for
+function refreshAbout(node) {
+  const setup = setupOn() ? [appSetupSection()] : [];
+  keepSame(node, [...setup, ...aboutSection().childNodes]);
+}
 
 // a plugin's hub.openSettings(tab) (1.28): the tab choice and memory live here, as with a click
 // the sections that met in another one: their address (a link, a plugin's hub.openSettings) opens that one
@@ -484,7 +490,8 @@ export function settingsView() {
   // Look's short line: that its settings belong to this browser (a theme may show it instead of the whole subtitle)
   if (cur.id === "theme") { const kept = el("p", "set-kept", t("web.settings.sub_look_kept")); kept.hidden = true; ph.append(kept); }
   // above every section: the red band about own edits of the core
-  placeNodes(inner, [ph, localEditsBand(), node].filter(Boolean));
+  editsBand = keepNode(editsBand, localEditsBand());
+  placeNodes(inner, [ph, editsBand, node].filter(Boolean));
   placeNodes(f, [inner]);
   if (!shell) wrap.append(h, f);   // appending would take a kept .feed out of the page and put it back
   restoreRowFocus(heldKey);

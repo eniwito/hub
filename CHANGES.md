@@ -5,6 +5,12 @@ An item from someone else's PR ends with thanks: "— thanks: @login".
 The "### For sessions" subsection under a date is what changed for the sessions themselves (commands, rules): the core
 attaches to each session's next message only what it has not seen yet; the page does not show it.
 
+## 2026-12-30
+- Settings → "About the hub": a button under the mouse no longer blinks while the hub works ("Check again", "Check for
+  updates", "Return …" and the others of the section). The section stays on the page now and changes only what differs.
+  "Check again" also keeps its card, with "running", until the check ends: the card used to go from the page at once.
+  A refusal of "Return the released" is no longer lost when the page redraws while the request goes
+
 ## 2026-12-28
 - Every screen of the hub in the phone app was gone through: each has a button that leaves it, and each is laid out for a phone.
   The pages of the ☰ menu ("Usage", "Flow", the pages of plugins) had no way back but a swipe: "‹" with the page's title now

@@ -9,6 +9,7 @@
 // a hub entirely on Codex has `codex` and `codex_login` instead of Claude Code
 // and its sign-in; the sign-in is Codex's device code (POST /api/codex/login, as "Settings → Codex").
 import { el, OWN } from "./dom.js";
+import { keepSame } from "./keepsame.js";
 import { account, post, connect, nextTryAt } from "./api.js";
 import { S, render } from "./state.js";
 import { t, lang } from "./i18n.js";
@@ -23,7 +24,7 @@ setupBar.setAttribute("aria-label", t("web.setup.title"));
 setupBar.hidden = true;
 
 let again = false;   // a load asked for while one runs (About opened): one more right after it
-let st = null, timer = null, busy = false, aboutNode = null, aboutPainted = "", autoDone = false, doctorDone = false, doctorShown = false, stFull = false;
+let st = null, timer = null, busy = false, aboutNode = null, autoDone = false, doctorDone = false, doctorShown = false, stFull = false;
 let langAsked = 0;   // when the check was asked again in this page's language
 const LANG_WAIT = 30000;   // ms: a check of another language is not shown while the one asked in this page's runs
 const drafts = {}, mine = {};   // field drafts and the person's own refusals, kept through redraws
@@ -581,8 +582,9 @@ function teamRow(it) {
   if (it.state === "ok") body.push(p(it.login ? t("web.setup.team_ok_login", { login: it.login }) : t("web.setup.team_ok")));
   else if (it.state === "running" && j.access === "no-access") {
     body.push(p(t("web.setup.team_invite")));
-    const acts = el("div", "su-acts");
-    acts.append(link(t("web.setup.team_invite_open"), j.invite || it.invite, "btn small primary"), button(t("web.setup.cancel"), () => cancel(j.step || "github"), "btn small quiet"));
+    const acts = el("div", "su-acts"), stop = button(t("web.setup.cancel"), () => cancel(j.step || "github"), "btn small quiet");
+    stop.dataset.step = j.step || "github";
+    acts.append(link(t("web.setup.team_invite_open"), j.invite || it.invite, "btn small primary"), stop);
     body.push(acts, p(t("web.setup.team_checking"), "su-text su-wait"));
   } else if (it.state === "running" && j.code) {
     body.push(p(t("web.setup.team_code_how")));
@@ -675,13 +677,10 @@ function paintAbout() {
   if (aboutNode?.isConnected) fillAbout();
 }
 
-// the block is filled before it is inserted too: an empty one grows above the place the person reads after About is
-// rebuilt, and the browser's scroll anchoring moves the page down by its height, on every rebuild
+// the block is filled before it is inserted too: an empty one grows above the place the person reads, and the browser's
+// scroll anchoring moves the page down by its height. A card that looks the same stays as it is (keepsame.js)
 function fillAbout() {
   const chrome = item("chrome"), team = item("team"), doctor = item("doctor");
-  const model = JSON.stringify([chrome, team, doctor, mine]);
-  if (model === aboutPainted) return;
-  aboutPainted = model;
   const out = [];
   if (chrome && chrome.state !== "ok") out.push(chromeRow(chrome));
   if (team && team.visible && team.state !== "ok") out.push(teamRow(team));
@@ -690,13 +689,12 @@ function fillAbout() {
   if (doctorShown) out.push(doctorRow(doctor));
   const err = ["chrome", "doctor", "github", "access"].map((k) => mine[k]).find((m) => m?.error);
   if (out.length && err) out.push(p(err.error, "su-err"));
-  aboutNode.replaceChildren(...out);
+  keepSame(aboutNode, out);
 }
 
+// one block for the page's life: About stays on the page between snapshots (settings.js), and the block with it
 export function appSetupSection() {
-  aboutNode = el("div", "su app-setup");
-  aboutPainted = "";
-  doctorShown = false;
+  aboutNode ||= el("div", "su app-setup");
   fillAbout();
   if (!stFull) setTimeout(load);   // the full list now, not at the next slow round — once the block is in the page (full asks isConnected)
   return aboutNode;

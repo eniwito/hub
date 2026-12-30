@@ -334,6 +334,7 @@ export function claudeCompat() {
 function updateCheck(about = false) {
   const c = S.snap.update_check;
   const box = el("div", "upd-check");
+  box.dataset.at = onCheck(c);   // its buttons hold this check: a newer one that reads the same is another block (keepsame.js)
   const waiting = checkWaiting(c);
   const testing = testingVersion();
   if (failed && onCheck(c) !== failed.on) failed = null;
@@ -421,11 +422,13 @@ function updateCheck(about = false) {
     // on a build of the person's edits the previous is the release it is over: "Return the released" takes them off
     const back = el("button", "btn small", t(c.own ? "web.updates.rollback_own" : "web.updates.rollback", { version: c.previous }));
     back.type = "button";
+    back.dataset.at = onCheck(c);
     back.disabled = sentBack === onCheck(c);   // until the update process answers (the outcome or the check after it)
     back.addEventListener("click", async () => {
       sentBack = onCheck(c); pressed();
       back.disabled = true;
       line.textContent = t("web.updates.sent_rollback", { version: c.previous });
+      if (!line.isConnected) render();   // About keeps this button while the check's block is drawn anew
       const r = await appAct("/api/update/rollback", { version: c.previous }, hub, t("web.updates.msg_rollback", { version: c.previous }));
       if (r.error) { sentBack = null; back.disabled = false; fail(r.error); }
     });
@@ -485,6 +488,7 @@ function switchButton(to, line) {
   const b = el("button", "btn small", off ? t("web.updates.local_edits_off") : t("web.updates.local_edits_on"));
   b.type = "button";
   b.dataset.act = to;
+  if (back.name) b.dataset.branch = back.name;   // the question before "Put back" names it (keepsame.js)
   b.disabled = switchSent > 0 && switchSent > (c.ts || 0) * 1000;   // until a check after the press shows what is left
   b.addEventListener("click", () => confirmDlg(
     off ? t("web.updates.local_edits_off_title") : t("web.updates.local_edits_on_title"),
@@ -566,6 +570,7 @@ function appCodeLine() {
         b.disabled = false;
       }
       line.textContent = res.error ? appNote : t("web.updates.app_restoring");
+      if (!line.isConnected) render();   // the page was redrawn while the request went: the new line shows the answer
     });
     row.append(b, line);
     box.append(row);
